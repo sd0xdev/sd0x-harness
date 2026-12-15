@@ -50,7 +50,8 @@
 
 ### Data Flow
 
-[Claude's analysis: input -> processing -> output]
+[Claude's analysis: input -> processing -> output. When the flow crosses three or more files or
+steps, show it as one Mermaid `sequenceDiagram` or `flowchart` drawn only from what this side read.]
 
 ---
 
@@ -69,7 +70,7 @@
 
 ### Data Flow
 
-[Codex's analysis]
+[Codex's analysis — same diagram rule, drawn from Codex's own findings, never redrawn from Claude's]
 
 ---
 
@@ -105,6 +106,7 @@
 | Prioritize differences| Focus on presenting differing findings  | Divergence points have detailed explanation |
 | Integrated summary   | Provide complete understanding at the end| Has final conclusion section        |
 | Acknowledge gaps     | List potentially overlooked aspects      | Has possible gaps section           |
+| Diagram what was read | A Data Flow diagram per side when the flow spans three or more files or steps; two different pictures are how a divergence shows. Rules: `@skills/create-pr/references/mermaid-diagrams.md` §§ 1–4 | Every node is a file, function or step that side cited |
 
 ## Report Quality Checklist
 

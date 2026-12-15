@@ -97,7 +97,9 @@ Anticipated proposals from Codex:
 The debate status and the option comparison are separate sections because they are separate
 results (`equilibrium.md`). This is the only final report: fill both whatever the status is, and
 when the status is `Diverged` add the sections in `equilibrium.md` § Handling Divergence. Do not label the outcome a Nash
-equilibrium, a mixed strategy or "optimal" — the stopping rule proves none of them.
+equilibrium, a mixed strategy or "optimal" — the stopping rule proves none of them. The Option Map's
+`~~~mermaid` fence renders like a backtick one; it uses tildes only because it sits inside this
+Markdown fence.
 
 ```markdown
 # Brainstorm Report: [Topic]
@@ -129,6 +131,31 @@ Criteria and direction: [criterion 1 — lower is better], [criterion 2 — high
 | [B]    | [value]       | [value]       | Excluded | Dominated by [A]: at least as good on every criterion, strictly better on [criterion 1] |
 | [C]    | [value]       | unknown       | Retained — evidence gap | [criterion 2] not measured |
 | [D]    | [value]       | [value]       | Excluded | Infeasible: breaks [hard constraint] |
+
+### Option Map
+
+Draw it when the comparison has three or more options, or any exclusion, and the report goes where
+Mermaid renders; omit it (heading included) when two options are both retained with nothing excluded —
+the trade-off sentence already says it — or when the shared draw-or-omit rules say omit, reporting
+`Diagrams: omitted — <reason>`.
+Every node and edge restates a row of the table above, so the map adds no claim of its own: an edge
+means "dominates" or "breaks", and an evidence gap is a dashed edge to what would settle it. Label
+and safety rules: `@skills/create-pr/references/mermaid-diagrams.md` §§ 1–4.
+
+One sentence first: [which options stand, and what removed the rest].
+
+~~~mermaid
+flowchart LR
+  a["Option A: retained"]
+  c["Option C: retained, evidence gap"]
+  b["Option B: excluded"]
+  d["Option D: excluded"]
+  h["Hard constraint name"]
+  m["Measurement needed"]
+  a -->|"dominates"| b
+  d -->|"breaks"| h
+  c -.->|"needs"| m
+~~~
 
 ### Trade-off Between Retained Options
 
