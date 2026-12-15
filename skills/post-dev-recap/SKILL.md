@@ -121,6 +121,7 @@ sequenceDiagram
 
 1. Serialise the ScopeReport to a temp file (or pipe via stdin) and invoke `/recap-doc --scope <path> [--focus <focus>] [--depth <depth>]` via the Skill tool.
 2. Capture the output recap path. The default is ephemeral under `<tmp>/sd0x-dev-flow-recap/briefing-recap-<YYYY-MM-DD>.md` (see `@skills/recap-doc/SKILL.md ## Save Behavior`).
+   Capture its `Diagrams:` summary line too. The reader walkthrough's diagrams are the ones `/recap-doc` drew in the briefing's `### How It Works` (§1) — the wrapper draws none of its own, copies none into its terminal summary, and triggers nothing extra for them.
 3. On `/recap-doc` failure, surface its stderr verbatim and exit — do not silently fall through.
 4. **Interactive hook**: when `--interactive`, call `AskUserQuestion` with the recap path and the 4-option set `{繼續 (continue), 提問 (ask), 跳段 (skip-qa-end), 結束 (end)}`. **ask** = prompt the user for a clarifying question about the recap doc itself (not a Q&A turn — that belongs in Phase 3), echo the answer, re-prompt. **skip-qa-end** is the only documented FR-4 bypass — explicit user consent, flagged in session log. **end** closes the session immediately after the doc is written.
 
@@ -161,6 +162,7 @@ Target: **NFR-2 applies to Phase 2 (/recap-doc ≤ 30s)**; Phase 1 scope detecti
 
 **Scope**: <N> files, source=<source>, confidence=<high|medium|low>
 **Recap**: `<path>` (ephemeral | committed)
+**Diagrams**: <n> in §1 How It Works of the recap | omitted — <reason from /recap-doc>   (line left out when Phase 2 was skipped)
 **Q&A**: <N> turns | thread=<codex-threadId> | promote=<yes|no|n/a>
 
 ### Summary
@@ -197,6 +199,7 @@ Target: **NFR-2 applies to Phase 2 (/recap-doc ≤ 30s)**; Phase 1 scope detecti
 - [ ] CWD enforced via `git rev-parse --show-toplevel`; refuses outside repo
 - [ ] Phase 1 emits ⚠️ Need Human + fallback_trace when `source === null` OR `files.length === 0`
 - [ ] Phase 2 passes `--focus` and `--depth` through to `/recap-doc` unchanged
+- [ ] Summary relays `/recap-doc`'s `Diagrams:` line; the wrapper itself draws no Mermaid (the line is left out when Phase 2 was skipped)
 - [ ] Phase 3 always runs in non-interactive mode (FR-4 Must); only interactive `skip-qa-end` can bypass
 - [ ] `--interactive` triggers `AskUserQuestion` between Phase 1↔2 and Phase 2↔3
 - [ ] No git mutations (`git add/commit/push/stash/reset`) are invoked (AS-6)

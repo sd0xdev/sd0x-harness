@@ -21,11 +21,27 @@ The template aligns with tech-spec §3.2.2 and is classified as `ancillary/brief
 
 ## Section Template
 
-```markdown
+````markdown
 ## 1. Overview
 
 {2-4 sentences summarizing the purpose of this round of changes.
 Use `ScopeReport.focus_hint` if present to bias framing.}
+
+### How It Works                         <!-- optional; see Reader Diagrams below -->
+
+{One plain sentence per diagram stating what it shows, then the diagram.}
+
+```mermaid
+flowchart LR
+  subgraph before["Before"]
+    b1["recap-doc Phase 5b"] --> b2["docs/features/key/briefing-recap.md"]
+  end
+  subgraph after["After"]
+    a1["recap-doc Phase 5b"] --> a2{"--output given"}
+    a2 -->|"no"| a3["OS temp dir sd0x-dev-flow-recap"]
+    a2 -->|"yes, inside repo or temp"| a4["explicit path"]
+  end
+```
 
 ## 2. Changed Files
 
@@ -79,13 +95,33 @@ Each decision: 1-line statement + rationale + affected file:line.}
 - **Base ref**: `{ScopeReport.base_ref}`
 - **File index**:
   - `{path}:{line}` — {what it demonstrates}
-```
+````
+
+## Reader Diagrams (§1 How It Works)
+
+The briefing borrows `@skills/create-pr/references/mermaid-diagrams.md` §§ 1–4 — draw or omit,
+one reader question per diagram, conclusion sentence first, the safety table — and places what it
+draws in `### How It Works` under §1, so a reader meets the picture right after the Overview and
+before the file table. The diagrams explain the **change the reader received**; the skill's own
+`## Workflow` sequence never goes into a briefing.
+
+| Situation | Rule |
+|-----------|------|
+| Question order | **Before/after first** — a `flowchart` with `Before` and `After` subgraphs — when the hunks show the old and the new behaviour (removed and added lines). Otherwise, or as a further question, a relationship, sequence, state or failure-path picture, chosen by § 2 of the contract |
+| Evidence | Every node and edge is a file, function, flag, state or command in `{{FILE_EVIDENCE}}`. `/codex-explain` intents and git-log subjects may pick the question, never a node; a commit subject is never pasted into a label |
+| One side only | New code with nothing replaced is not a before/after — draw how it works now, or omit. A "Before" built from intent text alone is a guess |
+| Omit | A one-file wording fix, a rename, a version or config bump, a picture that restates the Overview, or nothing the evidence can back. Leave out the heading and the diagrams together — no placeholder, no "N/A" |
+| Values | A label names things, never their values: no literals, config or environment values, tokens, URLs, hashes |
+| Redaction | Phase 5 redacts the **complete** markdown, diagrams included — there is no second path. A high-confidence hit anywhere aborts the write as before |
+| Plain-text fallback | A fact that cannot be drawn within the rules, or a diagram you cannot vouch parses, goes into the sentence instead, reworded in your own words |
+| Report | The run summary (never the briefing) carries one line: `Diagrams: <n> in §1 How It Works` or `Diagrams: omitted — <reason>` |
 
 ## Depth Matrix
 
 | Section | brief | normal | deep |
 |---------|-------|--------|------|
 | §1 Overview | 2 sentences | 3-4 sentences | 3-4 sentences + context |
+| §1 How It Works | at most 1 diagram, or omitted | at most 2, or omitted | at most 4, or omitted |
 | §2 Changed Files | top-5, no code | top-10, no code | top-15 + inline snippets |
 | §3 Design Decisions | top-3 decisions | full list | full list + alternatives considered |
 | §4 Drift | only ❌ / ⚠️ rows | all rows | all rows + explanation of matches |
@@ -146,3 +182,4 @@ Default output is **ephemeral** — recap files land in the OS temp dir, not the
 - §6 Anticipated Questions is absent under `brief` depth.
 - Depth matrix defines top-N values `5`, `10`, `15` for brief / normal / deep respectively.
 - Every `Changed Files` row carries at least one `file:line` reference.
+- `### How It Works` appears only with at least one diagram, never above the depth's cap, and only inside §1 — a generation requirement; `test/skills/recap-mermaid.test.js` pins its wording, caps and example, not generated briefings.

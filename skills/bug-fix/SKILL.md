@@ -151,6 +151,25 @@ fix marked where it cuts the path. Draw only steps the investigation read or rep
 a fault inside one function — the Root cause line already says it. Rules:
 `@skills/create-pr/references/mermaid-diagrams.md` §§ 1–4.
 
+Example — a config error that used to surface as a misleading timeout, three files apart. The
+sentence states the cut; solid edges are the path before the fix, the dotted edge is where the fix
+stops it:
+
+> `loadConfig` swallowed the parse error and returned an empty object, so the server started on a
+> random port and health checks timed out; it now throws `ConfigError` and startup exits at once.
+
+```mermaid
+flowchart LR
+  n1["config.json with a trailing comma"] --> n2["config/load.js loadConfig"]
+  n2 -->|"before: catch returns empty object"| n3["server.js listen(cfg.port)"]
+  n3 --> n4["random port bound"]
+  n4 --> n5["symptom: health check timeout"]
+  n2 -.->|"after fix: throws ConfigError"| n6["startup exits 1 naming the file"]
+```
+
+Had the fault and its symptom both stayed inside `loadConfig` — say, it threw the wrong error type
+for a missing file — there would be no diagram, only the Root cause line.
+
 ## Verification Checklist
 
 - [ ] Root cause identified and documented

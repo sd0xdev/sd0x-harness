@@ -61,12 +61,21 @@ Emit the recap markdown following `references/output-template.md` exactly:
 
 1. Metadata header — fill every field from ScopeReport.
 2. §1 Overview — 2-4 sentences (see Depth Matrix). Use {{FOCUS}} to bias framing if present; otherwise infer from top-file intents.
+   Optional `### How It Works` under it, per `output-template.md` § Reader Diagrams: Mermaid only
+   when a picture helps the reader see what changed and how it now works, at most 1 / 2 / 4
+   diagrams at brief / normal / deep. Prefer a Before/After flowchart when the hunks show both the
+   removed and the added behaviour; otherwise a relationship, sequence, state or failure-path
+   picture, one reader question each. Precede each with one plain sentence. Every node and edge
+   must be a file, function, flag, state or command in {{FILE_EVIDENCE}}; per-file intents and
+   {{GIT_LOG}} subjects may choose the question but never supply a node or label. Labels: plain
+   quoted text — letters, digits, spaces and . _ / - : ( ) , — no values, no links, no directives.
+   Nothing to gain or nothing the evidence backs: omit the heading and the diagrams together.
 3. §2 Changed Files — one row per file, up to {{TOP_N}}. Every row MUST carry at least one `file:line` reference drawn from evidence; never invent line numbers. Sort by lines_changed.total desc, tiebreak by change_type.
 4. §3 Design Decisions — extract decisions from the per-file intents, not from speculation. Each bullet: one-line decision, rationale, `file:line` reference.
 5. §4 Spec vs Implementation Drift — ONLY if has_tech_spec === true. For each tech-spec WBS item, match against scope files. Mark ✅ / ⚠️ / ❌ with a note.
 6. §5 Blind Spots — ALWAYS present (FR-9 Must, any depth). Apply the heuristics table in `output-template.md`. If zero heuristics trigger, emit the fallback block verbatim (starts with `本輪未偵測到明顯盲點`). At {{DEPTH}} === brief, cap at top-3 heuristic bullets.
 7. §6 Anticipated Questions — OMIT if {{DEPTH}} === brief. Otherwise provide ≥ 3 questions framed from the user's perspective, with short hint answers that redirect to /recap-ask for full context.
-8. §7 Evidence — commit SHAs and file:line index. Add diff stats only at deep.
+8. §7 Evidence — per the Depth Matrix: commit SHAs only at brief; add the file:line index at normal; add diff stats too at deep.
 
 ## Hard constraints
 
@@ -76,6 +85,8 @@ Emit the recap markdown following `references/output-template.md` exactly:
   scanned by scripts/security-redact.js; high-confidence matches abort the write.
 - At brief depth: omit §6 entirely (heading + body).
 - At all depths: §5 heading is mandatory.
+- `### How It Works` is the one optional heading: present only with at least one diagram, never
+  as a placeholder, and the diagrams never repeat the skill's own workflow.
 - If {{FOCUS}} contradicts the scope (e.g. focus="auth" but no auth file in scope),
   note this in §5 as a blind spot rather than dropping the focus silently.
 
@@ -122,6 +133,6 @@ Before invoking the synthesis model, the skill performs these checks:
 The synthesized markdown MUST:
 
 1. Start with `# Recap:` (metadata header) — no preamble before it.
-2. Contain every section heading listed in `output-template.md` (§5 always; §6 omitted only at brief).
+2. Contain every section heading listed in `output-template.md` (§5 always; §6 omitted only at brief; `### How It Works` only when it carries a diagram).
 3. Satisfy every invariant in `output-template.md ## Invariants`.
 4. End with a trailing newline (enforced by Phase 5b write).
