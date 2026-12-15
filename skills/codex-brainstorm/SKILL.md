@@ -135,6 +135,7 @@ be an evidence gap: C stays, and "measure C's latency" goes in the report.
 - [ ] Final report states the debate status (converged, agreed trade-off or diverged) without a formal game-theory claim
 - [ ] Options compared by dominance separately from the debate status; every exclusion names what dominates it or the hard constraint it breaks
 - [ ] Unknown values reported as evidence gaps, not as ties or losses
+- [ ] Option Map drawn from the comparison table when there are three or more options or any exclusion and the report renders Mermaid; otherwise omitted, with the reason reported (`references/templates.md` § Option Map)
 
 ## References
 

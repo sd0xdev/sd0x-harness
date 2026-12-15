@@ -145,6 +145,12 @@ Doc Sync is governed by `@rules/auto-loop.md` (behavior-layer rule). After preco
 - **Gate**: ✅ Fixed / ⛔ Needs further investigation
 ```
 
+**Failure path diagram** — when the failure crosses two or more components or steps, add one Mermaid
+`flowchart` (or `sequenceDiagram`) under **Root cause**: trigger → faulty step → symptom, with the
+fix marked where it cuts the path. Draw only steps the investigation read or reproduced. Omit it for
+a fault inside one function — the Root cause line already says it. Rules:
+`@skills/create-pr/references/mermaid-diagrams.md` §§ 1–4.
+
 ## Verification Checklist
 
 - [ ] Root cause identified and documented

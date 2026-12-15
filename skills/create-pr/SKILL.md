@@ -113,6 +113,8 @@ Format: `<type>: [<TICKET>] <concise summary>`
 
 <3-5 bullet points summarizing changes from commits>
 
+<Step 4a diagrams — the `## How It Works` heading plus the marked region; left out entirely when Step 4a omits them>
+
 ## Ticket
 
 [<TICKET>]({ISSUE_TRACKER_URL}<TICKET>)
@@ -139,6 +141,24 @@ Format: `<type>: [<TICKET>] <concise summary>`
 
 > **Note**: `\|` in the table above is Markdown table escaping. Actual ERE uses unescaped `|`. Only `AI` is `\b`-bounded — it prevents bare `AI` from matching inside ordinary words ("maintainer", "domain") under `-i`. `GPT` and `OpenAI` are intentionally left unbounded so they still match inside `ChatGPT` / `GPT-4` (no English word contains "gpt"). `Generated[ -]` covers the hyphenated `Generated-by:` form, which the earlier space-only version accepted.
 
+### 4a. Reader Diagrams (Mermaid)
+
+The body explains the change with Mermaid diagrams GitHub renders, **by default whenever they help
+the reader** — and only from evidence in the range being described. The full contract is
+`references/mermaid-diagrams.md`; Read it before writing a body that may carry a diagram. Its
+load-bearing parts:
+
+| Decision | Rule |
+|----------|------|
+| Draw or omit | Draw when following the change needs a picture **and** every node and edge points at something in the range (`origin/<base>..origin/<head>` — per layer in `--stack`). Omit for a trivial change, a picture that restates the Summary, or a guess. Omitting leaves no heading or placeholder; the run report says `Diagrams: omitted — <reason>` |
+| How many | One diagram per independent reader question — architecture, sequence, state/branches, before/after, failure path, data model — complementary, never two of the same question; at most 4 |
+| Shape | One plain sentence of conclusion before each diagram; about 15 nodes, at most 50 lines |
+| Placement | `## How It Works` after `## Summary`, with the diagrams between `<!-- create-pr:diagrams:start -->` and `<!-- create-pr:diagrams:end -->` |
+| Safe authoring | Labels are reworded from trusted structured facts — file paths, symbols, states, commands read from the diff — never pasted commit subjects, branch names or issue text; no interaction, link, URL, directive, HTML or remote resource; no text Step 4b's forbidden patterns match (it would strip the whole diagram line); a fact that cannot be said safely in a label goes in the prose sentence instead — `references/mermaid-diagrams.md` § Diagram Safety |
+| Edits | Update mode regenerates the body as before, the marked region included. A Mermaid diagram the author wrote outside the markers is author content: copied over verbatim after the region, never edited, relabelled or re-checked by this skill. Step 4b still sanitizes it; if it strips a line inside a carried-over fence, the run stops with that line number instead of publishing the altered diagram |
+
+No new checker or script: Step 4b sanitizes the whole body exactly as before, and its row 4 gains one outcome for carried-over author diagrams.
+
 ### 4b. AI Content Sanitization
 
 After generating title and body (Step 3-4), scan for forbidden patterns and sanitize **before** any output or execution. Applies to all modes: dry-run/execute, create/update, `--title` override.
@@ -152,7 +172,7 @@ Sanitization is **executed, not paraphrased** — `skills/create-pr/scripts/sani
 | 1 | Allocate the run directory (`mktemp -d`, § Command Rendering step 1) | Nothing was created; stop |
 | 2 | Write `pr-title.txt` and `pr-body-N.md` out of band (Write tool) — stack mode writes one of each **per layer** (`pr-title-N.txt`), see `references/stack-mode.md` | Run the teardown fence, then stop |
 | 3 | `title` mode on the title file | Exit 3 → regenerate once; still 3 → teardown, then hard fail |
-| 4 | `body-inplace` mode on each body file | Exit 2 → teardown, then hard fail |
+| 4 | `body-inplace` mode on each body file | Exit 2 → teardown, then hard fail. *(update mode)* Exit 0 with an `[AI_STRIPPED] line <n>` inside a carried-over author Mermaid fence (Step 4a) → teardown (`<PRIOR_STATUS>` = `0`), then stop and report that line |
 | 5 | Operate (`gh`) — **execute mode only**; dry-run renders the report instead. The `--title` value is **read back from the file step 3 scanned**, not from the generator's copy | The guarded block already cleans and re-raises |
 | 6 | Teardown (§ Command Rendering) — in dry-run this is a step of its own, run after the report is rendered | — |
 
@@ -515,12 +535,15 @@ When user specifies multiple branch pairs (e.g. "A → main, B → A"), create t
 | Auto-detect existing PR | Switch to update mode, show "Existing PR #N detected, switching to update mode" |
 | PR body has manual edits | Re-generate from commits; user reviews before/after diff |
 | Title unchanged after new commits | Skip title update, only update body |
+| Trivial change, or no evidence for a diagram | Omit Step 4a's section entirely; the report says `Diagrams: omitted — <reason>` |
+| Author-written Mermaid outside the generated markers | Author content: copied over verbatim in update mode, never edited or re-checked here; if Step 4b strips a line inside it, stop and report the line |
 
 ## Verification
 
 ### Create and update modes
 
 - [ ] Step 4b: Title and body pass the forbidden-pattern scan before they are output or sent
+- [ ] Step 4a: Diagrams drawn only from evidence in range, one per reader question (≤ 4), each after a one-line conclusion, labels reworded from trusted facts — or omitted with the reason reported
 - [ ] Step 7b: Post-creation / post-edit verify finds no AI attribution (execute-only)
 - [ ] Dry-run commands are valid and runnable in order, with `<PR_BODY_DIR>` the only substitution the user makes
 - [ ] *(create)* Branch exists and is pushed to remote; no existing PR for the same head/base
