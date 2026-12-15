@@ -101,23 +101,25 @@ See `references/prompt-template.md` for the full prompt. Key behaviors:
 2. **Section synthesis (Phase 4b)**: compose §1 Overview through §7 Evidence using the output template (see `references/output-template.md`).
 3. **Blind Spots (FR-9, Must — any depth)**: even if no obvious blind spots are found, emit the §5 heading with the fallback wording `「本輪未偵測到明顯盲點」+ 推論依據`.
 4. **Anticipated Questions (FR-11)**: present ≥ 3 questions at `normal`/`deep`; omit at `brief`.
+5. **Reader diagrams (optional)**: §1 may carry `### How It Works` — Mermaid drawn from `{{FILE_EVIDENCE}}` under `@skills/create-pr/references/mermaid-diagrams.md` §§ 1–4, a before/after first when the hunks show both sides, at most 1 / 2 / 4 by depth. Omit heading and diagrams together when no picture helps or none can be backed (`references/output-template.md` § Reader Diagrams). This governs the briefing, not the `## Workflow` diagram above.
 
 ### Phase 5 — Redaction + Write
 
-1. Load `scripts/security-redact.js` and invoke `redact(text)` on the complete markdown output.
+1. Load `scripts/security-redact.js` and invoke `redact(text)` on the complete markdown output, Mermaid diagrams included.
 2. If `AbortError` is thrown → do **not** write; emit stderr with fingerprint and exit non-zero.
 3. If redacted successfully → validate output path via `fs.realpathSync` on the first existing ancestor (must resolve inside repo root **or** `<tmp>`; no `..` / external symlink).
 4. Write file with trailing newline.
+5. Emit the path and summary; the summary carries `Diagrams: <n> in §1 How It Works` or `Diagrams: omitted — <reason>` (never written into the briefing).
 
 ## Depth Levels
 
 See the full matrix in `references/output-template.md`. Summary:
 
-| Level | Top-N | §5 Blind Spots | §6 Anticipated Q | Code snippets |
-|-------|-------|----------------|-------------------|---------------|
-| brief | 5 | Top-3 only | Omitted | No |
-| normal | 10 | Full list | ≥ 3 | No |
-| deep | 15 | Full list | ≥ 3 | Inline |
+| Level | Top-N | §1 Diagrams | §5 Blind Spots | §6 Anticipated Q | Code snippets |
+|-------|-------|-------------|----------------|-------------------|---------------|
+| brief | 5 | ≤ 1 or omitted | Top-3 only | Omitted | No |
+| normal | 10 | ≤ 2 or omitted | Full list | ≥ 3 | No |
+| deep | 15 | ≤ 4 or omitted | Full list | ≥ 3 | Inline |
 
 ## Save Behavior
 
@@ -164,6 +166,7 @@ See `references/output-template.md` for the canonical markdown template. High-le
 > **Confidence**: ...
 
 ## 1. Overview
+### How It Works                    (optional Mermaid; omitted with no gain or no evidence)
 ## 2. Changed Files (table with file:line references)
 ## 3. Design Decisions
 ## 4. Spec vs Implementation Drift    (if has_tech_spec)
@@ -179,6 +182,7 @@ See `references/output-template.md` for the canonical markdown template. High-le
 - [ ] §5 Blind Spots heading present regardless of depth; fallback wording when no items
 - [ ] §6 Anticipated Questions ≥ 3 at normal/deep; omitted at brief
 - [ ] `/codex-explain` invoked per top-N file (NFR-5 reuse — not reimplemented)
+- [ ] `### How It Works` only with evidence-backed diagrams within the depth cap; otherwise absent, reason in the summary
 - [ ] `security-redact.js` invoked before write (NFR-7)
 - [ ] Output path resolves (via `fs.realpathSync`) inside repo root **or** `<tmp>`; no `..`; no external symlink
 - [ ] Total pipeline ≤ 30s from scope-load to write (NFR-2)

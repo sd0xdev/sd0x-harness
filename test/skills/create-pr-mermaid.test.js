@@ -78,7 +78,12 @@ test('worked PR body shows two complementary diagrams inside one marked region',
 });
 
 test('every shipped example diagram follows its own safety rules', () => {
-  const sources = ['skills/create-pr/references/mermaid-diagrams.md', 'skills/codex-brainstorm/references/templates.md'];
+  const sources = [
+    'skills/create-pr/references/mermaid-diagrams.md',
+    'skills/codex-brainstorm/references/templates.md',
+    'skills/bug-fix/SKILL.md',
+    'skills/recap-doc/references/output-template.md',
+  ];
   for (const rel of sources) {
     const found = diagrams(read(rel));
 
