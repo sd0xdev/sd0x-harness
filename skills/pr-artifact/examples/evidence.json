@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "local": { "tested_oid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "tree": "clean", "isolated": true, "tests": { "total": 128, "pass": 125, "fail": 0, "skipped": 3, "todo": 0, "cancelled": 0 }, "command": "npm test", "runner": "node:test", "at": "2026-12-16T08:00:00Z" },
+  "verify": { "verdict": "pass", "mode": "full", "steps": [ { "name": "test", "status": "pass" } ], "at": "2026-12-16T08:00:00Z" },
+  "reviews": [ { "gate": "code_review", "verdict": "pass", "reviewer": "codex", "at": "2026-12-16T07:50:00Z" }, { "gate": "doc_review", "verdict": "pass", "reviewer": "codex", "at": "2026-12-16T07:55:00Z" }, { "gate": "precommit", "verdict": "pass", "reviewer": "precommit-runner", "at": "2026-12-16T07:58:00Z" } ],
+  "ci": { "source": "ci-readback", "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "verdict": "pass", "reasons": [], "runs": [ { "id": 101, "workflow": "CI", "event": "pull_request", "url": "https://github.com/example-org/widget/actions/runs/101", "state": "pass" } ], "at": "2026-12-16T08:10:00Z" },
+  "extra": [ { "source": "bug-fix", "claim": "Regression test reproduces the stale-cache bug", "result": "fails before the fix, passes after", "ref": "test/cache.test.js" } ],
+  "limits": [ "Local tests ran on macOS only." ],
+  "unknowns": []
+}

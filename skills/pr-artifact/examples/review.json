@@ -1,0 +1,16 @@
+{
+  "verdict": "Ready (no blocking findings)",
+  "reviewer": "codex",
+  "tier": "standard",
+  "at": "2026-12-16T09:00:00Z",
+  "summary": "Expiry logic is correct; one naming nit.",
+  "findings": [
+    {
+      "severity": "Nit",
+      "file": "src/cache.js",
+      "line": 12,
+      "issue": "Rename `t0` to `now` for clarity",
+      "status": "deferred"
+    }
+  ]
+}
