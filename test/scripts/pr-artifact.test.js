@@ -112,7 +112,7 @@ describe('gh provider through the CLI (fake gh, isolated env)', () => {
     assert.equal(puts().length, 2);
   });
 
-  test('AC9: PR before CI — the report first says CI not run; the CI collected later for the same head is merged in', () => {
+  test('AC9: PR before CI — the report first says CI not provided; the CI collected later for the same head is merged in', () => {
     const st = { SD0X_PR_ARTIFACT_STATE: path.join(TMP, 'state-pr-first') };
     const tap = path.join(TMP, 'tap-pr-first.txt');
     fs.writeFileSync(tap, '# tests 2\n# pass 2\n# fail 0\n# skipped 0\n# todo 0\n');
@@ -120,7 +120,8 @@ describe('gh provider through the CLI (fake gh, isolated env)', () => {
     ghState();
     const before = run(['preview', URL, '--evidence', 'pending'], { extraEnv: st });
     assert.equal(before.code, 0, before.out);
-    assert.match(before.out, /# sd0x-verification — CI — not run · local tests ✅ pass/);
+    assert.match(before.out, /# sd0x-verification — CI — not provided · local tests ✅ pass/);
+    assert.match(before.out, /collected \(run time not supplied\) 20\d\d-[^|\s]*Z \|/);
     const ci = path.join(TMP, 'ci-pr-first.json');
     fs.writeFileSync(ci, JSON.stringify({ sha: HEAD, verdict: 'pass', runs: [{ databaseId: 9, headSha: HEAD, event: 'pull_request', status: 'completed', conclusion: 'success', workflowName: 'CI', url: 'https://github.com/acme-labs/billing-api/actions/runs/9' }] }));
     assert.equal(run(['collect', '--head', HEAD, '--watch-ci', ci, '--save'], { extraEnv: st }).code, 0);
@@ -456,6 +457,21 @@ describe('fixture provider, policy, pending evidence and media', () => {
     const sum = path.join(TMP, 'scope-summary.json'); fs.writeFileSync(sum, JSON.stringify({ overallPass: true, mode: 'full', headSha: B, steps: [{ name: 'test', code: 0, logFile: log }] }));
     const ev = JSON.parse(run(['collect', '--head', B, '--tested-oid', A, '--tree', 'clean', '--tap', tapf, '--verify-summary', sum, '--json'], { extraEnv: st }).out).evidence;
     assert.deepEqual([ev.local.tested_oid, ev.local.tests.total, ev.verify.tested_oid], [A, 5, B]);
+    // --at dates the TAP run; an unstamped /verify summary collected beside it is not given that time.
+    const ev2 = JSON.parse(run(['collect', '--head', B, '--tested-oid', A, '--tree', 'clean', '--tap', tapf, '--at', '2026-12-16T12:00:00Z', '--verify-summary', sum, '--json'], { extraEnv: st }).out).evidence;
+    assert.deepEqual([ev2.local.at, ev2.local.at_kind, ev2.verify.at_kind], ['2026-12-16T12:00:00.000Z', 'ran', 'collected']);
+    assert.notEqual(ev2.verify.at, ev2.local.at);
+  });
+
+  test('a review-state record that is missing never erases a failure already collected for that head; a real verdict still replaces it', () => {
+    const st = { SD0X_PR_ARTIFACT_STATE: path.join(TMP, 'state-noerase') };
+    const H = '5'.repeat(40);
+    assert.equal(run(['collect', '--head', H, '--review', 'code_review=fail@codex', '--save'], { extraEnv: st }).code, 0);
+    const rs = path.join(TMP, 'rs-missing.json'); fs.writeFileSync(rs, JSON.stringify({ code_review: { noted: false } }));
+    const ev1 = JSON.parse(run(['collect', '--head', H, '--review-state', rs, '--save', '--json'], { extraEnv: st }).out).evidence;
+    assert.equal(ev1.reviews.find((r) => r.gate === 'code_review').verdict, 'fail');
+    const ev2 = JSON.parse(run(['collect', '--head', H, '--review', 'code_review=pass@codex', '--save', '--json'], { extraEnv: st }).out).evidence;
+    assert.equal(ev2.reviews.find((r) => r.gate === 'code_review').verdict, 'pass');
   });
 
   test('more distinct review gates than the store keeps → refused, nothing stored, nothing dropped', () => {
@@ -657,6 +673,56 @@ describe('fixture provider, policy, pending evidence and media', () => {
     const changed = JSON.parse(run(['preview', URL, '--provider', `fixture:${fx}`, '--ext', 'fake-installed', '--evidence', evidenceFile(), '--attach', img, '--approve-file', sum2, '--json']).out);
     assert.equal(changed.plan.action, 'refuse');
     assert.ok(changed.plan.reasons.includes('media-artifact'), changed.plan.reasons.join());
+  });
+
+  test('collect: /verify\'s own run time is kept as a run time; --tap without --at is a collection time; CI run times travel', () => {
+    const logs = path.join(TMP, 'verify-logs'); fs.mkdirSync(logs, { recursive: true });
+    fs.writeFileSync(path.join(logs, 'unit.log'), 'ℹ tests 3\nℹ pass 3\nℹ fail 0\nℹ skipped 0\nℹ todo 0\nℹ cancelled 0\n');
+    fs.writeFileSync(path.join(logs, 'summary.json'), JSON.stringify({ generatedAt: '2026-12-16T14:00:00Z', mode: 'full', overallPass: true, steps: [{ name: 'test:unit', code: 0, status: 'ok', logFile: path.join(logs, 'unit.log') }] }));
+    const ci = path.join(TMP, 'ci-times.json');
+    fs.writeFileSync(ci, JSON.stringify({ sha: HEAD, verdict: 'pass', runs: [{ databaseId: 9, headSha: HEAD, event: 'pull_request', status: 'completed', conclusion: 'success', workflowName: 'CI', startedAt: '2026-12-16T15:51:38Z', updatedAt: '2026-12-16T15:54:20Z' }] }));
+    const out = path.join(TMP, 'ev-times.json');
+    assert.equal(run(['collect', '--head', HEAD, '--verify-summary', path.join(logs, 'summary.json'), '--tree', 'clean', '--watch-ci', ci, '--out', out], { extraEnv: { SD0X_PR_ARTIFACT_STATE: path.join(TMP, 'state-times') } }).code, 0);
+    const ev = JSON.parse(fs.readFileSync(out, 'utf8'));
+    assert.deepEqual([ev.verify.at, ev.verify.at_kind, ev.local.at_kind], ['2026-12-16T14:00:00.000Z', 'ran', 'ran']);
+    assert.deepEqual([ev.ci.runs[0].started_at, ev.ci.runs[0].updated_at], ['2026-12-16T15:51:38.000Z', '2026-12-16T15:54:20.000Z']);
+    assert.ok(ev.ci.at, 'the collection time is kept, separately');
+    const tap = path.join(TMP, 'tap-times.txt'); fs.writeFileSync(tap, '# tests 1\n# pass 1\n# fail 0\n');
+    const out2 = path.join(TMP, 'ev-times2.json');
+    run(['collect', '--head', HEAD, '--tap', tap, '--out', out2], { extraEnv: { SD0X_PR_ARTIFACT_STATE: path.join(TMP, 'state-times2') } });
+    assert.equal(JSON.parse(fs.readFileSync(out2, 'utf8')).local.at_kind, 'collected');
+    const out3 = path.join(TMP, 'ev-times3.json');
+    run(['collect', '--head', HEAD, '--tap', tap, '--at', '2026-12-16T13:00:00Z', '--out', out3], { extraEnv: { SD0X_PR_ARTIFACT_STATE: path.join(TMP, 'state-times3') } });
+    assert.equal(JSON.parse(fs.readFileSync(out3, 'utf8')).local.at_kind, 'ran');
+    // A /verify whose only test step was skipped ran no local tests: no local row, no borrowed run time.
+    fs.writeFileSync(path.join(logs, 'skip.json'), JSON.stringify({ generatedAt: '2026-12-16T12:00:00Z', mode: 'full', overallPass: true, steps: [{ name: 'test', code: 0, status: 'skip' }] }));
+    const out4 = path.join(TMP, 'ev-times4.json');
+    assert.equal(run(['collect', '--head', HEAD, '--verify-summary', path.join(logs, 'skip.json'), '--tree', 'clean', '--out', out4], { extraEnv: { SD0X_PR_ARTIFACT_STATE: path.join(TMP, 'state-times4') } }).code, 0);
+    const ev4 = JSON.parse(fs.readFileSync(out4, 'utf8'));
+    assert.equal(ev4.local, null);
+    assert.deepEqual([ev4.verify.verdict, ev4.verify.at_kind, ev4.verify.steps[0].status], ['pass', 'ran', 'skipped']);
+  });
+
+  test('examples/media: per-file approval, then a saved visual-diff page that opens offline — its base64 never floods the terminal', () => {
+    const M = path.join(ROOT, 'skills/pr-artifact/examples/media');
+    const files = [path.join(M, 'before.png'), path.join(M, 'after.png')];
+    const sums = JSON.parse(run(['media-check', ...files, '--json']).out).files;
+    assert.deepEqual(sums.map((f) => f.kind), ['png', 'png']);
+    const fx = fixture();
+    const base = ['--provider', `fixture:${fx}`, '--kind', 'visual-diff', '--before', files[0], '--after', files[1]];
+    const pure = run(['preview', URL, ...base]);
+    assert.equal(pure.code, 3);
+    assert.match(pure.out, new RegExp(`media-not-approved: .*--approve-file ${sums[0].sha256}`));
+    const html = path.join(TMP, 'visual-diff.html');
+    const pv = run(['preview', URL, ...base, ...sums.flatMap((f) => ['--approve-file', f.sha256]), '--out', html]);
+    assert.equal(pv.code, 0, pv.out);
+    assert.match(pv.out, /saved locally as visual-diff\.html \(\d+ bytes\) — open it in a browser; nothing was sent/);
+    assert.doesNotMatch(pv.out, /base64,/);
+    const page = fs.readFileSync(html, 'utf8');
+    assert.match(page, /^<!DOCTYPE html>\n<!-- sd0x-pr-artifact:v1 kind=visual-diff /);
+    assert.match(page, /default-src 'none'; img-src data:/);
+    assert.doesNotMatch(page, /<script|https?:\/\/(?!github\.com)/i);
+    assert.equal(JSON.parse(fs.readFileSync(fx, 'utf8')).artifacts['acme-labs/billing-api#87'] || undefined, undefined, 'a preview writes nothing to the provider');
   });
 
   test('walkthrough and review: only files in the PR diff; Q&A and handoff fields refused', () => {

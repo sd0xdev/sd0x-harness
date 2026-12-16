@@ -9,12 +9,13 @@ const fs = require('fs');
 const { OID, LIMITS } = require('./common');
 const { cleanText } = require('./sanitize');
 
-const VERDICTS = new Set(['pass', 'fail', 'pending', 'unknown', 'stale', 'none', 'timeout', 'skipped', 'not-run', 'cancelled']);
+const VERDICTS = new Set(['pass', 'fail', 'pending', 'unknown', 'stale', 'none', 'timeout', 'skipped', 'not-run', 'not-provided', 'cancelled']);
 const verdict = (v) => (VERDICTS.has(String(v)) ? String(v) : 'unknown');
 // null, undefined and '' stay unknown — Number(null) is 0, and an absent count is not a zero count.
 const int = (v) => (v === null || v === undefined || v === '' || typeof v === 'boolean' ? null : Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : null);
 const iso = (v) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null);
 const oid = (v) => (typeof v === 'string' && OID.test(v) ? v : null);
+const atKind = (k) => (['ran', 'collected'].includes(k) ? k : 'recorded');
 const list = (a, f) => (Array.isArray(a) ? a.slice(0, LIMITS.LIST_ITEMS_MAX).map(f).filter(Boolean) : []);
 
 // node:test prints a summary in both reporters: TAP ("# pass 3") and spec ("ℹ pass 3").
@@ -70,18 +71,21 @@ function fromVerifySummary(summary, { readFile = (p) => fs.readFileSync(p, 'utf8
     tests,
     tests_incomplete: incomplete,
     tested_oid: oid(summary.headSha || summary.head || summary.sha),
+    // verify-runner stamps the run itself (`generatedAt`, when it started) — a run time, not a collection time.
+    ran_at: iso(summary.generatedAt),
   };
 }
 
 // review-state.js check --format=json → per-plane verdicts, honest about staleness: a verdict noted
-// against another tree digest is `stale`, never `pass`.
+// against another tree digest is `stale`, never `pass`. `noted: false` covers a missing, unreadable
+// or invalid record, which cannot show the gate never ran: it is `not-provided`, never `not-run`.
 function fromReviewState(check) {
   if (!check || typeof check !== 'object') return [];
   const out = [];
   for (const gate of ['code_review', 'doc_review', 'precommit']) {
     const s = check[gate];
     if (!s || typeof s !== 'object') continue;
-    let v = 'not-run';
+    let v = 'not-provided';
     if (s.noted) v = s.passed ? 'pass' : (s.verdict === 'pass' && !s.digest_match) ? 'stale' : verdict(s.verdict);
     out.push({ gate, verdict: v, reviewer: gate === 'precommit' ? 'precommit-runner' : null, source: 'review-state' });
   }
@@ -102,10 +106,13 @@ function normRun(r) {
   // A run without a usable id still counts: its failure stays a failure, and a pass that cannot be
   // tied to a run is unknown rather than a pass.
   if (id === null && !['fail', 'pending'].includes(state)) state = 'unknown';
-  return { id, workflow: cleanText(r.workflow ?? r.workflowName ?? r.name, { max: 80 }), event: cleanText(r.event, { max: 30 }) || null, url: runUrl(r.url), state: ['pass', 'fail', 'pending', 'skipped', 'unknown'].includes(state) ? state : 'unknown' };
+  // GitHub's own run times (`gh run view --json startedAt,updatedAt`), kept apart from the time the
+  // evidence was collected so neither is ever shown as the other. `createdAt` is not a start: a
+  // queued run has one and has not started.
+  return { id, workflow: cleanText(r.workflow ?? r.workflowName ?? r.name, { max: 80 }), event: cleanText(r.event, { max: 30 }) || null, url: runUrl(r.url), state: ['pass', 'fail', 'pending', 'skipped', 'unknown'].includes(state) ? state : 'unknown', started_at: iso(r.started_at ?? r.startedAt), updated_at: iso(r.updated_at ?? r.updatedAt) };
 }
 
-const RANK = { fail: 6, cancelled: 6, timeout: 5, pending: 4, unknown: 3, stale: 3, 'not-run': 2, none: 2, skipped: 1, pass: 0 };
+const RANK = { fail: 6, cancelled: 6, timeout: 5, pending: 4, unknown: 3, stale: 3, 'not-run': 2, 'not-provided': 2, none: 2, skipped: 1, pass: 0 };
 const worst = (a, b) => (!a ? b : !b ? a : (RANK[a] ?? 3) >= (RANK[b] ?? 3) ? a : b);
 
 // /watch-ci JSON ({ sha, runs[] }) or ci-readback output ({ verdict, reasons, runs[] }).
@@ -153,7 +160,7 @@ function normReviews(e) {
   // `reviews_all` (kept in the local pending store) is the complete gate-keyed set; when present it
   // is the source, so a verdict the display cap dropped is never lost across collections.
   const full = Array.isArray(e.reviews_all);
-  const all = (full ? e.reviews_all : Array.isArray(e.reviews) ? e.reviews : []).map((r) => (r && r.gate ? { gate: cleanText(r.gate, { max: 40 }), verdict: verdict(r.verdict), reviewer: cleanText(r.reviewer, { max: 60 }) || null, at: iso(r.at), source: cleanText(r.source, { max: 30 }) || null } : null)).filter(Boolean);
+  const all = (full ? e.reviews_all : Array.isArray(e.reviews) ? e.reviews : []).map((r) => (r && r.gate ? { gate: cleanText(r.gate, { max: 40 }), verdict: verdict(r.verdict), reviewer: cleanText(r.reviewer, { max: 60 }) || null, at: iso(r.at), at_kind: atKind(r.at_kind), source: cleanText(r.source, { max: 30 }) || null } : null)).filter(Boolean);
   // Worst first (fail before unknown before pass), so the cap drops the mildest verdicts; what it
   // drops is counted per verdict — never assumed to be passing.
   const ordered = all.map((r, i) => [r, i]).sort((a, b) => (RANK[b[0].verdict] ?? 3) - (RANK[a[0].verdict] ?? 3) || a[1] - b[1]).map(([r]) => r);
@@ -181,11 +188,13 @@ function normalizeEvidence(raw) {
     command: cleanText(e.local.command, { max: 80 }) || null,
     runner: cleanText(e.local.runner, { max: 40 }) || null,
     at: iso(e.local.at),
+    at_kind: atKind(e.local.at_kind),
   } : null;
   const v = e.verify && typeof e.verify === 'object' ? {
     verdict: verdict(e.verify.verdict), mode: cleanText(e.verify.mode, { max: 20 }) || null,
     steps: list(e.verify.steps, (s) => ({ name: cleanText(s && s.name, { max: 60 }), status: verdict(s && s.status) })),
     at: iso(e.verify.at),
+    at_kind: atKind(e.verify.at_kind),
     // The verify run's own scope, so a later local test run can never re-label it.
     tested_oid: oid(e.verify.tested_oid),
     tree: ['clean', 'dirty', 'unknown'].includes(e.verify.tree) ? e.verify.tree : 'unknown',

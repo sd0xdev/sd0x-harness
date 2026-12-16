@@ -210,7 +210,10 @@ async function cmdPreview(args) {
   // A body the scan blocked is never shown or written: it may hold the very secret that blocked it.
   const shown = plan.scan.ok ? body : undefined;
   if (args['--out'] && shown !== undefined) fs.writeFileSync(args['--out'], shown, { mode: 0o600 });
-  emit(args, { mode: 'preview', writes: 0, plan, body: shown, notes: c.notes }, planText(plan, { body: shown, mode: 'preview, nothing written', notes: c.notes }));
+  // A visual diff saved with --out is opened in a browser; its base64 body is not echoed to the terminal.
+  const savedHtml = args['--out'] && shown !== undefined && c.kind === 'visual-diff';
+  const text = planText(plan, { body: savedHtml ? undefined : shown, mode: 'preview, nothing written', notes: c.notes });
+  emit(args, { mode: 'preview', writes: 0, plan, body: shown, notes: c.notes }, savedHtml ? `${text}\nContent: the exact page that would be sent was saved locally as ${path.basename(args['--out'])} (${Buffer.byteLength(shown)} bytes) — open it in a browser; nothing was sent.` : text);
   return plan.ok ? 0 : 3;
 }
 
@@ -303,8 +306,10 @@ function cmdCollect(args) {
     ev.base = args['--base'];
   }
   const tested = args['--tested-oid'] || head;
+  const collectedAt = new Date().toISOString();
   if (args['--tap'] || args['--verify-summary']) {
-    ev.local = { tested_oid: tested, tree: args['--tree'] || 'unknown', isolated: !!args['--isolated'], command: args['--command'] || null, runner: 'node:test', at: args['--at'] || new Date().toISOString() };
+    // `--at` is when the run happened; without it the only time known is now, the collection time.
+    ev.local = { tested_oid: tested, tree: args['--tree'] || 'unknown', isolated: !!args['--isolated'], command: args['--command'] || null, runner: 'node:test', at: args['--at'] || collectedAt, at_kind: args['--at'] ? 'ran' : 'collected' };
   }
   if (args['--tap']) {
     const t = parseNodeTestSummary(fs.readFileSync(args['--tap'], 'utf8'));
@@ -315,13 +320,20 @@ function cmdCollect(args) {
   if (args['--verify-summary']) {
     const v = fromVerifySummary(readJson(args['--verify-summary'], 'verify summary'));
     if (v) {
-      ev.verify = { verdict: v.verdict, mode: v.mode, steps: v.steps, at: ev.local.at, tested_oid: v.tested_oid || tested, tree: ev.local.tree, isolated: ev.local.isolated, scoped: true };
+      // /verify's own stamp first. `--at` describes the --tap run when --tap is given, so it is
+      // never lent to a separate /verify summary; without a stamp the time is the collection time.
+      const ran = v.ran_at || (args['--at'] && !args['--tap'] ? args['--at'] : null);
+      ev.verify = { verdict: v.verdict, mode: v.mode, steps: v.steps, at: ran || collectedAt, at_kind: ran ? 'ran' : 'collected', tested_oid: v.tested_oid || tested, tree: ev.local.tree, isolated: ev.local.isolated, scoped: true };
+      // Local tests are evidence only when a test step ran: a summary whose test steps were all
+      // skipped (or that has none) supplies a /verify verdict and no local-test row.
       // The local counts take the summary's commit only when they came from the summary; counts
       // from --tap keep the scope given with them.
       if (!args['--tap']) {
         if (v.tests) ev.local.tests = v.tests;
         if (v.tests_incomplete) ev.unknowns.push('A /verify test step had no readable node:test summary — local test counts unknown.');
         if (v.tested_oid && v.tested_oid !== tested) ev.local.tested_oid = v.tested_oid;
+        if (!v.tests && !v.tests_incomplete) delete ev.local;
+        else if (v.ran_at && !args['--at']) { ev.local.at = v.ran_at; ev.local.at_kind = 'ran'; }
       }
     }
   }
@@ -329,7 +341,7 @@ function cmdCollect(args) {
   for (const r of args['--review'] || []) {
     const m = r.match(/^([a-z_-]+)=([a-z-]+)(?:@(.+))?$/);
     if (!m) throw new ArtifactError('usage', '--review takes gate=verdict[@reviewer]');
-    ev.reviews.push({ gate: m[1], verdict: m[2], reviewer: m[3] || null, at: new Date().toISOString() });
+    ev.reviews.push({ gate: m[1], verdict: m[2], reviewer: m[3] || null, at: new Date().toISOString(), at_kind: 'collected' });
   }
   if (args['--watch-ci']) ev.ci = { ...normCi(readJson(args['--watch-ci'], 'watch-ci JSON'), { source: 'watch-ci' }), source: 'watch-ci' };
   if (args['--ci-readback']) {
@@ -383,7 +395,12 @@ function mergeEvidence(stored, now) {
   if (out.base === undefined && stored.base != null) out.base = stored.base;
   if (out.task_requires_publish === undefined && stored.task_requires_publish) out.task_requires_publish = true;
   const latest = new Map();
-  for (const r of [...(stored.reviews_all || stored.reviews || []), ...(now.reviews || [])]) latest.set(r.gate, r);
+  // A `not-provided` placeholder (no readable record) is absence, not a verdict: it never replaces
+  // a verdict already collected for that gate.
+  for (const r of [...(stored.reviews_all || stored.reviews || []), ...(now.reviews || [])]) {
+    if (r.verdict === 'not-provided' && latest.has(r.gate)) continue;
+    latest.set(r.gate, r);
+  }
   out.reviews = [...latest.values()];
   // Unnamed dropped verdicts from a capped record carry forward (see normReviews).
   const unresolved = stored.reviews_all ? stored.reviews_unresolved : stored.reviews_unresolved || stored.reviews_omitted;

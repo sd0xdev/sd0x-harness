@@ -12,7 +12,7 @@ const LIB = path.resolve(__dirname, '../../skills/pr-artifact/scripts/lib');
 const { resolveTarget, parsePrUrl } = require(path.join(LIB, 'target'));
 const { scanOutbound, cleanText, linkAllowed } = require(path.join(LIB, 'sanitize'));
 const { parseNodeTestSummary, fromVerifySummary, fromReviewState, normalizeEvidence, normCi } = require(path.join(LIB, 'evidence'));
-const { renderVerification, renderWalkthrough, renderReview, seal, parseMarker, checkMermaid } = require(path.join(LIB, 'render'));
+const { renderVerification, renderWalkthrough, renderReview, seal, parseMarker, checkMermaid, evidenceFiles, when } = require(path.join(LIB, 'render'));
 const { sniff, jpegHasMetadata, checkFile, buildVisualDiff } = require(path.join(LIB, 'media'));
 const { createFixtureProvider } = require(path.join(LIB, 'fixture-provider'));
 const engine = require(path.join(LIB, 'engine'));
@@ -82,6 +82,31 @@ describe('walkthrough / review: every entry is checked before the display cap', 
     assert.match(wf, /`test\/cache\.test\.js:7` · node --test/);
     const w = renderWalkthrough({ input: { why: 'w', files: [], evidence: [{ claim: 'a', ref: 'test/cache.test.js:12' }, { claim: 'b', ref: 'CI run on the PR head' }, { claim: 'c', ref: 'test/cache.test.js#L3-L9' }] }, pr, target: T, prFiles: pf });
     assert.match(w, /test\/cache\.test\.js:12/);
+  });
+  test('free-text refs: CI runs, versions, times and test commands are not files; explicit file references still are', () => {
+    const pf = [{ filename: 'src/cache.js', status: 'modified' }, { filename: 'test/cache.test.js', status: 'added' }, { filename: 'docs/old notes.md', status: 'modified' }, { filename: 'test/cache case.test.js', status: 'added' }, { filename: '文件/說明.md', status: 'added' }];
+    const prose = ['CI run:12345', 'v1.2.3', '1.2.3-rc.1', '2026-12-16T15:59:08Z', '2026-12-16 15:59:08 UTC', '15:59:08', 'node --test test/cache.test.js:12',
+      'node --test test/cache.test.js', 'npm test -- --grep expiry', 'https://github.com/acme-labs/billing-api/actions/runs/12345', 'acme-labs/billing-api#87', 'fixed in v2.0.1 (CI run:77)', '`test/cache.test.js:12`,', 'docs/old notes.md:4',
+      'node --test ./test/cache.test.js:12', './src/cache.js', 'https://github.com/acme-labs/billing-api/actions/runs/1 then test/cache.test.js:3',
+      'node --test test/*.test.js', 'node --test test/scripts/*.test.js', 'see #87',
+      'node --test "test/cache case.test.js"', '`node --test test/cache.test.js:12`', "it's test/cache.test.js", '12/16', 'CI/CD run:12345', 'CI/CD pipeline passed', 'I/O bound', 'BACKEND/CLI', 'v1.2.3+build.abc123', 'node --test "test/cache.test.js":12', 'test/cache.test.js:12:3-13:4', 'see test/cache.test.js:12:3:', '2026-12-16T15:00:00', 'test/cache.test.js:12:3', 'src/cache.js#L3C2', '文件/說明.md:2'];
+    for (const ref of prose) {
+      assert.doesNotThrow(() => renderWalkthrough({ input: { why: 'w', files: [], evidence: [{ claim: 'c', ref }] }, pr, target: T, prFiles: pf }), ref);
+    }
+    assert.deepEqual(evidenceFiles('CI run:12345'), []);
+    assert.deepEqual(evidenceFiles('v1.2.3'), []);
+    assert.deepEqual(evidenceFiles('node --test test/cache.test.js:12'), ['test/cache.test.js']);
+    for (const ref of ['Makefile:12', 'LICENSE:5', 'secret.env:3', 'README.md', 'see src/other.js:3', 'node --test test/other.test.js', 'run `lib/x.js:9` first', 'test/old cache.test.js:12', 'docs/other notes.md:4',
+      'src/Makefile', 'scripts/deploy', 'run src/build first', 'see ../outside/x', 'https://github.com/acme-labs/billing-api/actions/runs/123 see src/other.js:12', './src/other.js',
+      'src/a#b.js', 'src/a#b.js:12', 'src/[id].js', 'node --test test/*.test.js src/other.test.js',
+      'src/q?x.js', 'src/q?x.js:12', 'src/q?x.js#L12', 'see src/q?x.js:12',
+      '中文/測試:12', 'src/missing.js:12:2', 'node --test "test/other case.test.js"', 'src/other.js#L3C2',
+      './123/456:12', 'scripts/old deploy:12', '`node --test test/missing.test.js test/*.test.js`',
+      '123/456:12', '123/456#L12', 'ci/cd/deploy', 'test/*.test.js', 'DOCS/README#L12', 'DOCS/README:12', 'CI/CD/DEPLOY#L3', 'CI/CD/DEPLOY', 'SRC/CLI/BUILD:12', 'see SRC/CLI/BUILD:12', 'src/other.js:12:3:', 'src/other.js:12:3-13:4', 'src/other.js:', 'src/other.js:12,13', 'see src/other.js:', './123', '../123', 'node --test "src/other.test.js":12', 'node --test test/[ab].js',
+      // Fail-closed: a lower-case slash in prose reads as a path.
+      'and/or']) {
+      assert.throws(() => renderWalkthrough({ input: { why: 'w', files: [], evidence: [{ claim: 'c', ref }] }, pr, target: T, prFiles: pf }), /not part of this PR's diff/, ref);
+    }
   });
   test('file links encode #, ? and parentheses per path segment', () => {
     const names = ['src/a#b.js', 'src/q?x.js', 'src/(p).js', 'src/100%.js'];
@@ -255,9 +280,14 @@ describe('evidence', () => {
     assert.match(mdC.split('\n')[0], /local tests ❌ fail/);
     assert.doesNotMatch(mdC, /1 fail\b/);
   });
-  test('review-state: a pass noted on an older digest → stale, never pass', () => {
+  test('review-state: a pass noted on an older digest → stale, never pass; no readable record → not provided, never not run', () => {
     const r = fromReviewState({ code_review: { noted: true, verdict: 'pass', passed: false, digest_match: false }, doc_review: { noted: true, verdict: 'pass', passed: true }, precommit: { noted: false } });
-    assert.deepEqual(r.map((x) => x.verdict), ['stale', 'pass', 'not-run']);
+    assert.deepEqual(r.map((x) => x.verdict), ['stale', 'pass', 'not-provided']);
+    const none = fromReviewState({ code_review: { noted: false }, doc_review: { noted: false, verdict: null } });
+    assert.deepEqual(none.map((x) => x.verdict), ['not-provided', 'not-provided']);
+    const md = renderVerification({ ev: normalizeEvidence({ head: HEAD, reviews: none }), pr: { state: 'open', head: HEAD, base: BASE, base_ref: 'main' }, target: T });
+    assert.match(md, /\| Independent review: doc_review \| — not provided \|/);
+    assert.doesNotMatch(md, /not run/);
   });
   test('CI: watch-ci runs derive a verdict; untrusted run URLs are dropped', () => {
     const c = normCi({ sha: HEAD, runs: [{ databaseId: 1, name: 'CI', status: 'completed', conclusion: 'failure', url: 'https://evil.example/runs/1' }, { databaseId: 2, name: 'Lint', status: 'completed', conclusion: 'success', url: 'https://github.com/acme-labs/billing-api/actions/runs/2' }] }, { source: 'watch-ci' });
@@ -275,6 +305,40 @@ describe('render', () => {
     assert.match(lines[0], /CI ❌ fail · local tests ✅ pass/);
     assert.match(lines[2], new RegExp(`head \`${HEAD}\` · base \`${BASE}\``));
     assert.match(md, /\| CI \| ❌ fail \|/);
+  });
+  test('verification: evidence a source did not supply is "not provided", never "not run" — headline, Results, table and Unknowns agree', () => {
+    const md = renderVerification({ ev: normalizeEvidence({ head: HEAD, ci: { source: 'watch-ci', head: HEAD, runs: [{ id: 5, workflow: 'CI', event: 'pull_request', state: 'pass' }] } }), pr, target: T });
+    assert.match(md.split('\n')[0], /CI ✅ pass · local tests — not provided/);
+    assert.match(md, /\*\*Results\*\*: CI ✅ pass · local tests — not provided · verify — not provided · review not provided/);
+    assert.match(md, /\| Verify \| — not provided \|/);
+    assert.match(md, /No \/verify result was supplied to this report \(not provided — it may have run elsewhere\)/);
+    assert.doesNotMatch(md, /not run/);
+    const none = renderVerification({ ev: normalizeEvidence({ head: HEAD }), pr, target: T });
+    assert.match(none.split('\n')[0], /CI — not provided · local tests — not provided/);
+    // A gate that really did not run keeps saying so.
+    const notRun = renderVerification({ ev: evidence({ reviews: [{ gate: 'doc_review', verdict: 'not-run' }] }), pr, target: T });
+    assert.match(notRun, /doc_review — not run/);
+  });
+  test('verification: each time says what it is — GitHub run times apart from the collection time; a collection time is never a run time', () => {
+    const ci = { sha: HEAD, at: '2026-12-16T16:10:00Z', runs: [{ databaseId: 7, headSha: HEAD, event: 'pull_request', status: 'completed', conclusion: 'success', workflowName: 'CI', startedAt: '2026-12-16T15:51:38Z', updatedAt: '2026-12-16T15:54:20Z' }] };
+    const md = renderVerification({ ev: normalizeEvidence({ head: HEAD, ci, local: { tested_oid: HEAD, tree: 'clean', tests: { total: 1, pass: 1, fail: 0 }, at: '2026-12-16T15:00:00Z', at_kind: 'collected' }, verify: { verdict: 'pass', steps: [], at: '2026-12-16T14:00:00Z', at_kind: 'ran' } }), pr, target: T });
+    assert.match(md, /\| Layer \| Result \| What it ran on \| Source \| When \|/);
+    assert.match(md, /GitHub run: started 2026-12-16T15:51:38\.000Z · last updated 2026-12-16T15:54:20\.000Z<br>collected 2026-12-16T16:10:00\.000Z \|/);
+    assert.match(md, /collected \(run time not supplied\) 2026-12-16T15:00:00\.000Z \|/);
+    assert.equal(scanOutbound(md, { owner: 'acme-labs', repo: 'billing-api', number: 87 }).ok, true, 'the time cells pass the outbound scan');
+    assert.match(md, /\| \/verify \| ran 2026-12-16T14:00:00\.000Z \|/);
+    const bare = renderVerification({ ev: normalizeEvidence({ head: HEAD, ci: { ...ci, runs: [{ ...ci.runs[0], startedAt: undefined, updatedAt: undefined }] } }), pr, target: T });
+    assert.match(bare, /run time not supplied<br>collected 2026-12-16T16:10:00\.000Z/);
+    // A record from before the kind was kept says "recorded", claiming neither.
+    assert.equal(when('2026-12-16T15:00:00.000Z', undefined), 'recorded 2026-12-16T15:00:00.000Z');
+    assert.equal(when(null, 'ran'), 'unknown');
+    assert.equal(fromVerifySummary({ generatedAt: '2026-12-16T14:00:00Z', overallPass: true, steps: [] }).ran_at, '2026-12-16T14:00:00.000Z');
+    // A queued run has a creation time and no start: creation is never shown as a start.
+    const queued = normalizeEvidence({ head: HEAD, ci: { sha: HEAD, runs: [{ databaseId: 8, headSha: HEAD, status: 'queued', workflowName: 'CI', createdAt: '2026-12-16T12:00:00Z' }] } });
+    assert.equal(queued.ci.runs[0].started_at, null);
+    const q = renderVerification({ ev: queued, pr, target: T });
+    assert.doesNotMatch(q, /started 2026-12-16T12:00/);
+    assert.match(q, /\| run time not supplied \|/);
   });
   test('verification: evidence for an older head or a dirty tree is labelled, not passed', () => {
     const md = renderVerification({ ev: evidence({ local: { tested_oid: NEW_HEAD, tree: 'clean', tests: { total: 1, pass: 1, fail: 0 } }, ci: { source: 'ci-readback', head: NEW_HEAD, verdict: 'pass', runs: [] } }), pr, target: T });

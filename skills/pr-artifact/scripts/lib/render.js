@@ -7,7 +7,7 @@
 const { MARKER_PREFIX, sha256, short, ArtifactError, LIMITS } = require('./common');
 const { cleanText, cell } = require('./sanitize');
 
-const ICON = { pass: '✅ pass', fail: '❌ fail', pending: '⏳ pending', stale: '⚠️ stale', unknown: '❔ unknown', none: '— none', skipped: '⏭ skipped', timeout: '⏳ timeout', 'not-run': '— not run', cancelled: '❌ cancelled' };
+const ICON = { pass: '✅ pass', fail: '❌ fail', pending: '⏳ pending', stale: '⚠️ stale', unknown: '❔ unknown', none: '— none', skipped: '⏭ skipped', timeout: '⏳ timeout', 'not-run': '— not run', 'not-provided': '— not provided', cancelled: '❌ cancelled' };
 const icon = (v) => ICON[v] || ICON.unknown;
 // Prose: no code fences (no snippet smuggling), no raw HTML.
 const para = (v, max) => cleanText(v, { max }).replace(/```+/g, '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -73,7 +73,7 @@ function localVerdict(local, pr) {
 }
 
 function ciView(ci, pr) {
-  if (!ci) return { verdict: 'not-run', scope: 'not provided', note: null };
+  if (!ci) return { verdict: 'not-provided', scope: 'not provided', note: null };
   if (!ci.head) return { verdict: ci.verdict === 'pass' ? 'unknown' : ci.verdict, scope: 'commit unknown', note: 'CI evidence does not name the commit it ran for' };
   if (ci.head !== pr.head) return { verdict: ci.verdict === 'fail' ? 'fail' : 'stale', scope: `commit \`${short(ci.head)}\` — not the current PR head`, note: `CI evidence is for \`${short(ci.head)}\`; the PR head is now \`${short(pr.head)}\`` };
   const events = new Set([...(ci.events || []), ...ci.runs.map((r) => r.event)].filter(Boolean));
@@ -82,6 +82,27 @@ function ciView(ci, pr) {
   if (events.has('push')) parts.push('`push`: the head commit itself');
   if (!parts.length) parts.push('head `' + short(pr.head) + '`');
   return { verdict: ci.verdict, scope: parts.join('; '), note: ci.reasons.includes('base-moved') ? 'the base moved after the run started — merge result is stale' : null };
+}
+
+// What a time means. `ran` is when the run itself happened (supplied with the result); `collected`
+// is when /pr-artifact gathered a result whose own run time was not supplied — never a run time;
+// `recorded` is an older record that did not say which.
+function when(at, kind) {
+  if (!at) return 'unknown';
+  if (kind === 'ran') return `ran ${at}`;
+  // The time stays last in its cell: the outbound scan reads a timestamp followed by text as a log line.
+  if (kind === 'collected') return `collected (run time not supplied) ${at}`;
+  return `recorded ${at}`;
+}
+
+function ciWhen(ci) {
+  if (!ci) return '—';
+  const starts = ci.runs.map((r) => r.started_at).filter(Boolean).sort();
+  const updates = ci.runs.map((r) => r.updated_at).filter(Boolean).sort();
+  const runTimes = starts.length || updates.length
+    ? `GitHub run${ci.runs.length > 1 ? 's' : ''}: ${starts.length ? `started ${starts[0]}` : 'start unknown'}${updates.length ? ` · last updated ${updates[updates.length - 1]}` : ''}`
+    : 'run time not supplied';
+  return ci.at ? `${runTimes}<br>collected ${ci.at}` : runTimes;
 }
 
 function testsCell(t) {
@@ -97,7 +118,7 @@ function renderVerification({ ev, pr, target, repoInfo }) {
   const revSummary = reviews.length ? reviews.map((r) => `${r.gate} ${icon(r.verdict)}`).join(' · ') : 'not provided';
   const L = [];
   // A failing verify or review is never left out of the headline next to a green CI.
-  const bad = (v) => v && !['pass', 'not-run', 'none'].includes(v);
+  const bad = (v) => v && !['pass', 'not-run', 'not-provided', 'none'].includes(v);
   const omitted = ev.reviews_omitted || {};
   const omittedBad = Object.entries(omitted).filter(([k]) => bad(k)).reduce((n, [, c]) => n + c, 0);
   const omittedAll = Object.values(omitted).reduce((n, c) => n + c, 0);
@@ -106,27 +127,29 @@ function renderVerification({ ev, pr, target, repoInfo }) {
     ...reviews.filter((r) => bad(r.verdict)).map((r) => `${r.gate} ${icon(r.verdict)}`),
     ...(omittedBad ? [`+${omittedBad} more non-passing review(s) not listed`] : []),
   ];
-  L.push(`# sd0x-verification — CI ${icon(ci.verdict)} · local tests ${icon(lv)}${alsoFailed.length ? ` · ${alsoFailed.join(' · ')}` : ''}`);
+  // Absent evidence is "not provided", never "not run": the run may well have happened elsewhere.
+  const lvShown = ev.local ? lv : 'not-provided';
+  L.push(`# sd0x-verification — CI ${icon(ci.verdict)} · local tests ${icon(lvShown)}${alsoFailed.length ? ` · ${alsoFailed.join(' · ')}` : ''}`);
   L.push('');
   L.push(`**Version**: PR [${target.owner}/${target.repo}#${target.number}](https://github.com/${target.owner}/${target.repo}/pull/${target.number}) · head \`${pr.head}\` · base \`${pr.base}\` (\`${cell(pr.base_ref, { max: 100 })}\`)`);
   L.push('');
-  L.push(`**Results**: CI ${icon(ci.verdict)} · local tests ${icon(lv)} · verify ${icon(ev.verify ? ev.verify.verdict : 'not-run')} · review ${revSummary}`);
+  L.push(`**Results**: CI ${icon(ci.verdict)} · local tests ${icon(lvShown)} · verify ${icon(ev.verify ? ev.verify.verdict : 'not-provided')} · review ${revSummary}`);
   L.push('');
-  L.push('| Layer | Result | What it ran on | Source | Time |');
+  L.push('| Layer | Result | What it ran on | Source | When |');
   L.push('|---|---|---|---|---|');
-  if (ev.local) L.push(`| Local tests | ${icon(lv)} — ${testsCell(ev.local.tests)} | ${localScope(ev.local, pr)} | ${cell(ev.local.command || 'unknown command')}${ev.local.runner ? ` (${cell(ev.local.runner)})` : ''} | ${ev.local.at || 'unknown'} |`);
+  if (ev.local) L.push(`| Local tests | ${icon(lv)} — ${testsCell(ev.local.tests)} | ${localScope(ev.local, pr)} | ${cell(ev.local.command || 'unknown command')}${ev.local.runner ? ` (${cell(ev.local.runner)})` : ''} | ${when(ev.local.at, ev.local.at_kind)} |`);
   else L.push('| Local tests | — not provided | — | — | — |');
   // The verify verdict carries its own scope; older evidence without one falls back to the local run's.
   const verifyScope = ev.verify && (ev.verify.scoped || ev.verify.tested_oid || ev.verify.tree !== 'unknown') ? localScope(ev.verify, pr) : localScope(ev.local, pr);
-  if (ev.verify) L.push(`| Verify | ${icon(ev.verify.verdict)}${ev.verify.steps.length ? ` — ${ev.verify.steps.map((s) => `${cell(s.name)} ${icon(s.status)}`).join(', ')}` : ''} | ${verifyScope} | /verify${ev.verify.mode ? ` (${cell(ev.verify.mode)})` : ''} | ${ev.verify.at || 'unknown'} |`);
+  if (ev.verify) L.push(`| Verify | ${icon(ev.verify.verdict)}${ev.verify.steps.length ? ` — ${ev.verify.steps.map((s) => `${cell(s.name)} ${icon(s.status)}`).join(', ')}` : ''} | ${verifyScope} | /verify${ev.verify.mode ? ` (${cell(ev.verify.mode)})` : ''} | ${when(ev.verify.at, ev.verify.at_kind)} |`);
   else L.push('| Verify | — not provided | — | — | — |');
-  for (const r of reviews) L.push(`| ${r.gate === 'precommit' ? 'Gate: precommit' : `Independent review: ${cell(r.gate)}`} | ${icon(r.verdict)} | ${r.verdict === 'stale' ? 'an earlier tree (edited since the verdict)' : 'local tree at review time'} | ${cell(r.reviewer || r.source || 'unknown')} | ${r.at || 'unknown'} |`);
+  for (const r of reviews) L.push(`| ${r.gate === 'precommit' ? 'Gate: precommit' : `Independent review: ${cell(r.gate)}`} | ${icon(r.verdict)} | ${r.verdict === 'stale' ? 'an earlier tree (edited since the verdict)' : 'local tree at review time'} | ${cell(r.reviewer || r.source || 'unknown')} | ${when(r.at, r.at_kind)} |`);
   if (!reviews.length) L.push('| Independent review | — not provided | — | — | — |');
   if (omittedAll) L.push(`| Independent review | +${omittedAll} more verdict(s) not listed: ${Object.entries(omitted).map(([k, c]) => `${c} ${k}`).join(', ')} | — | — | — |`);
   const runName = (r) => cell(r.workflow || (r.id === null ? 'run (no id)' : `run ${r.id}`));
   const runLinks = ev.ci && ev.ci.runs.length ? ev.ci.runs.map((r) => (r.url ? `[${runName(r)} ${icon(r.state)}](${r.url})` : `${runName(r)} ${icon(r.state)}`)).join('<br>') : 'no runs';
   const more = ev.ci && ev.ci.runs_total > ev.ci.runs.length ? `<br>+${ev.ci.runs_total - ev.ci.runs.length} more run(s) not listed (counted in the verdict)` : '';
-  L.push(`| CI | ${icon(ci.verdict)} | ${ci.scope} | ${ev.ci ? `${cell(ev.ci.source)}: ${runLinks}${more}` : '—'} | ${ev.ci && ev.ci.at ? ev.ci.at : 'unknown'} |`);
+  L.push(`| CI | ${icon(ci.verdict)} | ${ci.scope} | ${ev.ci ? `${cell(ev.ci.source)}: ${runLinks}${more}` : '—'} | ${ciWhen(ev.ci)} |`);
   L.push('');
   if (ev.extra && ev.extra.length) {
     L.push('## Supporting evidence');
@@ -147,8 +170,9 @@ function renderVerification({ ev, pr, target, repoInfo }) {
   L.push('## Unknowns');
   L.push('');
   const unknowns = [...(ev.unknowns || [])];
-  if (!ev.local) unknowns.push('No local test evidence was supplied.');
-  if (!ev.ci) unknowns.push('No CI evidence was supplied.');
+  if (!ev.local) unknowns.push('No local test evidence was supplied to this report (not provided — it may have run elsewhere).');
+  if (!ev.verify) unknowns.push('No /verify result was supplied to this report (not provided — it may have run elsewhere).');
+  if (!ev.ci) unknowns.push('No CI evidence was supplied to this report (not provided).');
   L.push(unknowns.length ? unknowns.map((s) => `- ${para(s, 240)}`).join('\n') : '- None recorded.');
   L.push('');
   L.push('Not included by design: raw logs, local paths, credentials, private links, the working tree, recap Q&A and handoff notes.');
@@ -187,16 +211,61 @@ function blobPath(p) {
 }
 
 // `evidence[].file` is the structured file reference and is always checked against the diff.
-// `ref` is free text; a path recognizable in it (a single token with `/` or an extension, or any
-// text before a `:line` / `#Lline` suffix) is checked as well — best effort, since prose cannot be
-// told from a path with certainty.
-function evidenceFile(ref) {
+// `ref` is free text — a test command, a CI run, a version, a time. The file references in it are
+// checked against the diff too, by one closed grammar that fails closed (what could be a path is):
+//   1. Words: Markdown code-span backticks only delimit; a `"…"` / `'…'` argument is one word.
+//      Quote marks and surrounding punctuation are dropped from each word.
+//   2. A location suffix is set aside: `:12`, `:12:3`, `:12:3-13:4`, `:12,13`, `#L3`, `#L3C2-L4`;
+//      a trailing `:` is punctuation.
+//   3. Never a file (closed list): URLs, options (`--test`), issue references (`owner/repo#12`,
+//      `#12`), versions (`v1.2.3`, `1.2.3-rc.1+build.7`), dates and times, digits-only words
+//      (`12/16`, `15:59:08`) unless a `/` and a location both appear or it starts with `./` / `../`
+//      (`123/456:12` and `./123` are paths), two
+//      upper-case words joined by one `/` with no location (`CI/CD`, `I/O`, `BACKEND/CLI`), and —
+//      in a longer ref — a word containing `*` or `?` with no location (`node --test test/*.test.js`).
+//   4. Otherwise a word containing `/` is a path (`scripts/deploy`, `and/or` alike); a word without
+//      `/` is a file with an extension and a location (`cache.js:12`), or — when it is the whole
+//      ref — with either one (`README.md`, `Makefile:12`).
+// A leading `./` is dropped; a path with spaces is recognized quoted, or when the PR diff holds the
+// whole ref (`docs/old notes.md:4`). `file` stays the structured, exact reference.
+const EXT = /\.[A-Za-z][A-Za-z0-9]*$/;
+const LOC = /^(.+?)(#L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?|:\d+(?:[:,-]\d+)*):?$/;
+const trimToken = (t) => t.replace(/"/g, '').replace(/^[(\[{<']+/, '').replace(/[')\]}>,;:]+$/, '').replace(/'(?=[:#])/g, '').replace(/\.$/, '');
+const isUrl = (t) => /^[a-z][a-z0-9+.-]*:\/\//i.test(t);
+const ISSUE_REF = /^(?:[\w.-]+\/[\w.-]+)?#\d+$/;
+const VERSION = /^v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)*$/;
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}(?::\d{2}){0,2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const NUMERIC = /^[\d.,:-]+$/;
+const ACRONYM_PAIR = /^[A-Z][A-Z0-9&]*\/[A-Z][A-Z0-9&]*$/;
+const GLOB = /[*?]/;
+const norm = (p) => p.replace(/^(?:\.\/)+/, '');
+// Shell-style words; a quote opens an argument only at the start of a word, so `it's` stays text.
+const words = (r) => r.replace(/`/g, ' ').match(/(?<!\S)"[^"]*"\S*|(?<!\S)'[^']*'\S*|\S+/g) || [];
+
+function judge(word, single) {
+  const t = trimToken(word);
+  if (!t || t.startsWith('-') || isUrl(t) || ISSUE_REF.test(t) || VERSION.test(t) || DATE_TIME.test(t)) return null;
+  const m = t.match(LOC);
+  const base = m ? m[1] : t;
+  const slash = base.includes('/');
+  if (base.includes(':') || ISSUE_REF.test(base) || VERSION.test(base) || DATE_TIME.test(base)) return null;
+  if (NUMERIC.test(base.replace(/\//g, '')) && !(m && slash) && !/^\.\.?\//.test(base)) return null;
+  if (!m && ACRONYM_PAIR.test(base)) return null;
+  if (!m && !single && GLOB.test(base)) return null;
+  if (slash) return norm(base);
+  if (m && EXT.test(base)) return base;
+  if (single && (m || EXT.test(base))) return base;
+  return null;
+}
+
+function evidenceFiles(ref, allowed = new Set()) {
   const r = String(ref || '').trim();
-  if (!r || /^[a-z][a-z0-9+.-]*:\/\//i.test(r)) return null;
-  const m = r.match(/^(.+?)(#L\d+(-L?\d+)?|:\d+(-\d+)?)$/);
-  if (m) return m[1];
-  if (/\s/.test(r)) return null;
-  return /\//.test(r) || /\.[A-Za-z0-9]+$/.test(r) ? r : null;
+  if (!r) return [];
+  const whole = r.match(LOC);
+  if (allowed.has(norm(r))) return [norm(r)];
+  if (whole && allowed.has(norm(whole[1]))) return [norm(whole[1])];
+  const ws = words(r);
+  return [...new Set(ws.map((w) => judge(w, ws.length === 1)).filter(Boolean))];
 }
 
 function renderWalkthrough({ input, pr, target, prFiles }) {
@@ -205,7 +274,8 @@ function renderWalkthrough({ input, pr, target, prFiles }) {
   const allFiles = Array.isArray(input.files) ? input.files : [];
   filesInDiff(allFiles.map((f) => String(f && f.path)), prFiles);
   const allEvidence = Array.isArray(input.evidence) ? input.evidence : [];
-  filesInDiff(allEvidence.flatMap((e) => [e && e.file ? String(e.file) : null, evidenceFile(e && e.ref)]).filter(Boolean), prFiles);
+  const inDiff = new Set((prFiles || []).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)));
+  filesInDiff(allEvidence.flatMap((e) => [e && e.file ? String(e.file) : null, ...evidenceFiles(e && e.ref, inDiff)]).filter(Boolean), prFiles);
   const files = allFiles.slice(0, LIMITS.LIST_ITEMS_MAX);
   const L = [];
   L.push(`# sd0x-walkthrough — ${para(input.title || `PR #${target.number}`, 120)}`);
@@ -297,4 +367,4 @@ function renderReview({ input, pr, target, prFiles }) {
   return L.join('\n');
 }
 
-module.exports = { renderVerification, renderWalkthrough, renderReview, seal, parseMarker, withoutMarker, icon, localVerdict, ciView, checkMermaid, rejectForbidden };
+module.exports = { renderVerification, renderWalkthrough, renderReview, seal, parseMarker, withoutMarker, icon, localVerdict, ciView, checkMermaid, rejectForbidden, evidenceFiles, when };
