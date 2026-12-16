@@ -13,14 +13,30 @@ flowchart TD
   R["review-state: digest-bound verdicts"] --> C
   W["Ordinary: /push-ci then /watch-ci"] --> C
   G["Goal: push --defer-watch, Draft PR, ci-readback"] --> C
-  C --> P{"PR open for this head?"}
-  P -->|"No: CI before PR"| S["collect --save; publish when the PR exists"]
-  P -->|"Yes"| Q["preview, then publish under a credential"]
+  C --> M{"Delivery mode"}
+  M -->|"Goal"| GP["the task's own PR, after the CI readback: publish only under policy or task"]
+  M -->|"Ordinary"| P{"Open PRs whose head is exactly this SHA"}
+  P -->|"none, search complete: CI before PR"| S["if enabled: collect --save; /create-pr previews it once the PR exists"]
+  P -->|"exactly one, search complete"| Q["preview; publish only under a credential"]
+  P -->|"several, or search hit 100 rows"| L{"No PR is picked: list the matches. Does the user's task name one PR?"}
+  L -->|"yes"| N["publish to that named PR only, under a credential"]
+  L -->|"no"| K["collect --save: the evidence stays local"]
 ```
 
 Text version: local counts, review verdicts and the CI result of either delivery mode are collected
-for one head; if the PR does not exist yet the evidence waits locally, otherwise it is previewed and
-published under a credential.
+for one head. **Goal** publishes to the PR the task itself created, after its CI readback, and only
+under the project policy or the user's task. **Ordinary** delivery searches for open PRs whose head
+is exactly the watched SHA. It picks a PR **by itself** only when that search is complete (under
+its 100-row limit); a PR the user's task names explicitly does not depend on the search:
+
+- **None found**: when the report is enabled the evidence is saved locally (`collect --save`), and
+  `/create-pr` previews it once the PR exists. When nothing enables the report, nothing happens.
+- **Exactly one**: preview it, and publish only under a credential. Without one, a preview is
+  offered and nothing is sent.
+- **Several, or a search that hit 100 rows** (also with `--run-id`): no PR is chosen
+  automatically, and the matching PRs are listed. When the user's task names one PR explicitly, the
+  report is published only to that PR, and still only under a credential. Otherwise the evidence
+  stays local (`collect --save`).
 
 Each `collect` **merges** into the evidence already stored for the same head: what it supplies
 replaces the stored part, reviews keep the latest verdict per gate, limits and unknowns are unioned.

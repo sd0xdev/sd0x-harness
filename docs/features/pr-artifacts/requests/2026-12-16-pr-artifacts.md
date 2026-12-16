@@ -61,7 +61,7 @@ Evidence legend: **lib** = `test/scripts/pr-artifact-lib.test.js`; **CLI** = `te
 
 | 驗收項 | 修訂 |
 |--------|------|
-| walkthrough `evidence[].ref` 自由文字誤判 | `CI run:12345`、版本、時間與合法測試命令（含 `./` 前綴）可正常預覽；明確檔案參照（含無副檔名路徑、URL 後的路徑）仍限 PR diff，`file` 欄位與外送掃描未放寬 |
+| walkthrough `evidence[].ref` 自由文字誤判 | `CI run:12345`、版本號、日期與時間、一般測試命令可正常預覽。`ref` 是自由文字，系統依固定規則從中挑出像檔案的字，再檢查是否在 PR diff 內；像檔案的字有三種：含 `/` 的字，例如 `test/cache.test.js:12`；帶副檔名又帶行號的字，例如 `cache.js:12`；整個 `ref` 只有一個帶副檔名或帶行號的字，例如 `README.md`、`Makefile:12`。URL、日期、版本號，以及 `CI/CD` 這類以 `/` 連接兩個大寫字、且不帶行號的字，不算檔案；選項、issue 參照、純數字的字等其他例外見下述規則細節。規則判斷不了的字一律當成檔案，寧可拒絕也不放行，所以少數純文字（例如 `and/or`）也會被當成路徑而拒絕。規則細節見 `SKILL.md` 的輸入表與 `render.js` § evidence refs。要指向確切檔案，請填在 `file` 欄位（可加 `line`），不要寫在 `ref`。`file` 欄位與外送掃描都沒有放寬 |
 | 驗證報告「not run」與「not provided」混用 | 來源未提供的證據一律 `not provided`；只有實際執行的測試步驟才產生本機測試證據，沒有證據時報告仍保留本機測試列並標示 `not provided` |
 | 時間語意 | 表頭 `When`：`ran` 為執行時間、`collected (run time not supplied)` 為收集時間；CI 列分列 GitHub 的 `startedAt` / `updatedAt` 與收集時間，建立時間不當成開始時間 |
 | `/pr-review`「redacts」措辭 | 改為掃描會**擋下**內容、由作者自行刪減，不會自動遮蔽後送出 |
@@ -69,3 +69,14 @@ Evidence legend: **lib** = `test/scripts/pr-artifact-lib.test.js`; **CLI** = `te
 | 附件與 visual diff 難以預覽 | `references/media.md` § Try it 提供可從 plugin root 照做的離線命令（合成圖 `examples/media/*.png`），分清純預覽、逐檔核准、計畫摘要與送出界線；測試逐字執行該段命令 |
 
 上方「延後的非阻擋項」兩項（redacts 措辭、`ref` 判斷）已於本次處理。真實 artifact 寫入與附件上傳仍未驗證，同上。
+
+### 2026-12-17 第二次追加（文件驗收）
+
+只改文件與文件契約測試，執行引擎與行為不變。
+
+| 驗收項 | 修訂 |
+|--------|------|
+| 同 SHA 多張 PR 時的交付說明 | `references/integration.md` 的 Mermaid 與文字和 `/watch-ci` Step 5 對齊：分成 Goal 與一般交付；一般交付只在搜尋完整時才自行挑選 PR：找到 0 張就存在本機，找到 1 張就預覽並在有憑證時發佈；找到多張或搜尋達 100 筆時不自動挑選並列出符合的 PR，使用者任務明確指名其中一張時只發佈到那一張（仍需憑證），沒有指名才把證據留在本機 |
+| media 拒絕順序 | `references/media.md` 依實際檢查順序列出 `not-authorized` → `policy-off` → `policy-untrusted` → `media-needs-approval` |
+| 容量單位 | `references/media.md` 一律用 MiB，與程式常數一致 |
+| `ref` 判讀限制說明 | 上表第一列改為精確說明，並說明確切檔案請填 `file` |

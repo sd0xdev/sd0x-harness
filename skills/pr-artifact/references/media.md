@@ -17,9 +17,12 @@ metadata (re-export) before approving any photo; crop or re-export anything else
 
 | Accepted (magic bytes, not extension) | Limit | Refused |
 |---------------------------------------|-------|---------|
-| PNG, GIF, WebP, JPEG without EXIF/XMP (APP1) or comment (COM) segments | 5 MB | SVG (can carry script), JPEG with APP1 or COM metadata, anything else |
-| MP4, MOV, WebM (attachments only) | 50 MB | — |
-| A visual diff page as a whole | 8 MiB after base64 (two images ≈ 6 MB raw) | larger pages are refused (`too-large`) — resize or compress the images and preview again |
+| PNG, GIF, WebP, JPEG without EXIF/XMP (APP1) or comment (COM) segments | 5 MiB | SVG (can carry script), JPEG with APP1 or COM metadata, anything else |
+| MP4, MOV, WebM (attachments only) | 50 MiB | — |
+| A visual diff page as a whole | 8 MiB after base64 (about 6 MiB of images in total, raw) | larger pages are refused (`too-large`) — resize or compress the images and preview again |
+
+Limits are binary units (1 MiB = 1,048,576 bytes), the same values `scripts/lib/media.js` and
+`scripts/lib/common.js` enforce.
 
 ## Try it (offline, nothing sent)
 
@@ -50,8 +53,25 @@ last command previews an attachment on a Markdown report, which takes the same t
 file, then the plan digest. Without the official extension that preview lists the image as not
 published (`media-not-sent`); the fixture provider can stand in for the extension with
 `--ext fake-installed`, which shows the `![after.png](./a1.png)` placeholder the upload would
-replace, and `--ext` has no effect with the real `gh` provider. Through a policy or task credential
-media is refused (`media-needs-approval`).
+replace, and `--ext` has no effect with the real `gh` provider.
+
+Media is never published without `--approve`. Which refusal you see depends on the credential, and
+`publish` checks in this order:
+
+1. no credential → `not-authorized`;
+2. `--policy` only: `.claude/pr-artifact.json` as it is in the working tree does not mark this kind
+   `"auto"` (or is missing or invalid) → `policy-off`;
+3. `--policy` only: that file differs from the committed one, or is not committed → `policy-untrusted`;
+4. `--task-authorized`, or a policy that passed 2 and 3 → `media-needs-approval`.
+
+A task credential therefore gets `media-needs-approval`. `--policy` usually stops earlier:
+
+- A visual diff always stops at `policy-off`, because the policy can mark only `verification`,
+  `walkthrough` and `review` as `"auto"`.
+- An attachment on one of those kinds reaches `media-needs-approval` only when the working-tree
+  policy marks the kind `"auto"` and is byte-identical to the committed file.
+
+Nothing is written in any of these cases.
 
 ## Markdown attachments
 
@@ -76,8 +96,9 @@ placeholder fails readback and is reported as `mismatch` (readback-attachments),
 link. Either way the report is not deleted or retried.
 
 A report carrying uploaded media records the attachment bytes in its marker (`media=`). Publishing
-the same content and files again is `unchanged` — provided the stored report still carries one
-uploaded link per attachment and no `./aN` placeholder, otherwise it is refused
+the same content and files again, while the PR head and base are unchanged, is `unchanged` —
+provided the stored report still carries one uploaded link per attachment and no `./aN`
+placeholder, otherwise it is refused
 (`media-links-broken`) and left as it is; anything else is refused (`media-artifact`) rather
 than updated in place, because the uploaded links sit outside the content digest and a hand edit to
 one could not be told apart. Publish the new version under a fresh preview after removing the old

@@ -105,6 +105,76 @@ test('watch-ci Step 5: several open PRs on one SHA are never chosen between — 
   assert.match(i, /reported as \*\*not provided\*\*, never as not run/);
 });
 
+test('integration.md Delivery: the diagram and its text say when no PR is chosen, matching /watch-ci Step 5', () => {
+  const i = read('skills/pr-artifact/references/integration.md');
+  const delivery = i.split('## Delivery: which evidence, when')[1].split('\nEach `collect` **merges**')[0];
+  const diagram = delivery.match(/```mermaid\n([\s\S]*?)```/)[1];
+  // Goal is its own branch: it publishes to the task's PR, never through the SHA search.
+  assert.match(diagram, /M -->\|"Goal"\| GP\["the task's own PR, after the CI readback: publish only under policy or task"\]/);
+  assert.match(diagram, /P -->\|"none, search complete: CI before PR"\| S\["if enabled: collect --save/);
+  assert.match(diagram, /P -->\|"exactly one, search complete"\| Q\["preview; publish only under a credential"\]/);
+  // Several matches or a truncated search: nothing is picked automatically, but a PR the user's task
+  // names is still published to (watch-ci Step 5); only without one does the evidence stay local.
+  assert.match(diagram, /P -->\|"several, or search hit 100 rows"\| L\{"No PR is picked: list the matches\. Does the user's task name one PR\?"\}/);
+  assert.match(diagram, /L -->\|"yes"\| N\["publish to that named PR only, under a credential"\]/);
+  assert.match(diagram, /L -->\|"no"\| K\["collect --save: the evidence stays local"\]/);
+  assert.doesNotMatch(diagram, /L\["no PR is chosen: collect --save/, 'saving locally is the no-named-PR branch only');
+  assert.doesNotMatch(diagram, /PR open for this head\?/, 'the old two-way question implied any PR is picked');
+  const text = delivery.split('```').pop();
+  assert.match(text, /\*\*Several, or a search that hit 100 rows\*\* \(also with `--run-id`\): no PR is chosen\n {2}automatically/);
+  assert.match(text, /It picks a PR \*\*by itself\*\* only when that search is complete \(under\nits 100-row limit\); a PR the user's task names explicitly does not depend on the search:/);
+  assert.match(text, /When the user's task names one PR explicitly, the\n {2}report is published only to that PR, and still only under a credential\. Otherwise the evidence\n {2}stays local \(`collect --save`\)\./);
+  assert.doesNotMatch(text, /acts only on a complete search/, 'completeness gates automatic selection, not a named PR');
+  assert.match(text, /When nothing enables the report, nothing happens/);
+  assert.match(text, /\*\*Goal\*\* publishes to the PR the task itself created, after its CI readback, and only\nunder the project policy or the user's task/);
+});
+
+test('media.md: limits use the binary units the code enforces, and the refusal order matches cmdPublish', () => {
+  const m = read('skills/pr-artifact/references/media.md');
+  assert.doesNotMatch(m, /\d+ MB\b/, 'no decimal MB beside MiB limits');
+  const mediaJs = read('skills/pr-artifact/scripts/lib/media.js');
+  assert.match(mediaJs, /const IMAGE_MAX = 5 \* 1024 \* 1024;/);
+  assert.match(mediaJs, /const VIDEO_MAX = 50 \* 1024 \* 1024;/);
+  assert.match(read('skills/pr-artifact/scripts/lib/common.js'), /HTML_MAX: 8 \* 1024 \* 1024,/);
+  for (const row of ['segments | 5 MiB |', '(attachments only) | 50 MiB |', '| 8 MiB after base64']) assert.ok(m.includes(row), row);
+  // The documented order is the order the guards appear in cmdPublish.
+  const cli = read('skills/pr-artifact/scripts/pr-artifact.js');
+  const body = cli.slice(cli.indexOf('async function cmdPublish'));
+  const order = ["refuse(['not-authorized'])", "refuse(['policy-off'])", "refuse(['policy-untrusted'])", "refuse(['media-needs-approval'])"].map((s) => body.indexOf(s));
+  assert.ok(order.every((n) => n > 0) && order.every((n, k) => k === 0 || n > order[k - 1]), `guard order in cmdPublish: ${order}`);
+  assert.ok(m.includes([
+    '1. no credential → `not-authorized`;',
+    '2. `--policy` only: `.claude/pr-artifact.json` as it is in the working tree does not mark this kind',
+    '   `"auto"` (or is missing or invalid) → `policy-off`;',
+    '3. `--policy` only: that file differs from the committed one, or is not committed → `policy-untrusted`;',
+    '4. `--task-authorized`, or a policy that passed 2 and 3 → `media-needs-approval`.',
+  ].join('\n')), 'the four refusals, worded as cmdPublish checks them');
+  // Step 2 reads the working tree and step 3 compares it with HEAD: readPolicy parses the file on
+  // disk, and committed is a separate flag cmdPublish checks after policy.publish[kind].
+  const localJs = read('skills/pr-artifact/scripts/lib/local.js');
+  assert.match(localJs, /raw = fs\.readFileSync\(file, 'utf8'\);/);
+  assert.match(localJs, /committed: isCommitted\(root, '\.claude\/pr-artifact\.json', raw\)/);
+  assert.match(m, /A visual diff always stops at `policy-off`/);
+  assert.match(read('skills/pr-artifact/scripts/lib/local.js'), /for \(const k of \['verification', 'walkthrough', 'review'\]\) if \(j\.publish\[k\] === 'auto'\)/);
+});
+
+test('request doc: the ref row states the recognition limits and sends exact files to `file`', () => {
+  const r = read('docs/features/pr-artifacts/requests/2026-12-16-pr-artifacts.md');
+  const row = r.split('\n').find((l) => l.startsWith('| walkthrough `evidence[].ref` 自由文字誤判 |'));
+  assert.ok(row, 'ref row present');
+  assert.doesNotMatch(row, /無副檔名路徑/, 'the imprecise extensionless wording is gone');
+  assert.match(row, /寧可拒絕也不放行/);
+  assert.match(row, /要指向確切檔案，請填在 `file` 欄位（可加 `line`），不要寫在 `ref`/);
+  // Every example the row gives behaves as the row says.
+  const { evidenceFiles } = require(join(ROOT, 'skills/pr-artifact/scripts/lib/render.js'));
+  for (const [ref, files] of [
+    ['CI run:12345', []], ['v1.2.3', []], ['2026-12-16', []], ['CI/CD pipeline', []],
+    ['node --test test/cache.test.js:12', ['test/cache.test.js']], ['see cache.js:12 now', ['cache.js']],
+    ['README.md', ['README.md']], ['Makefile:12', ['Makefile']], ['and/or', ['and/or']],
+  ]) assert.deepEqual(evidenceFiles(ref), files, ref);
+  for (const ex of ['`CI run:12345`', '`test/cache.test.js:12`', '`cache.js:12`', '`README.md`', '`Makefile:12`', '`CI/CD`', '`and/or`']) assert.ok(row.includes(ex), ex);
+});
+
 test('pr-review and the review hand-off never claim redaction: the scan blocks and the author trims', () => {
   const pr = read('skills/pr-review/SKILL.md');
   assert.doesNotMatch(pr, /which redacts them/);
