@@ -138,14 +138,14 @@ monitored run once more for its final fields (`event` says whether it tested the
 commit) and look for the PR:
 
 ```bash
-gh run view <run-id> --json databaseId,headSha,event,status,conclusion,workflowName,url   # each monitored run
+gh run view <run-id> --json databaseId,headSha,event,status,conclusion,workflowName,url,startedAt,updatedAt   # each monitored run
 # With --run-id the run's own full headSha is the SHA from here on (no usable one → skip this
 # optional hand-off); otherwise Step 1's HEAD_SHA.
 if [ -n "${ARG_RUN_ID:-}" ]; then
   REPORT_SHA=$(gh run view "$ARG_RUN_ID" --json headSha --jq .headSha)
   [[ "$REPORT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "run $ARG_RUN_ID has no usable headSha — report hand-off skipped"; exit 0; }
 else REPORT_SHA=$HEAD_SHA; fi
-gh pr list --search "$REPORT_SHA" --state open --json number,url,headRefOid   # keep only headRefOid == REPORT_SHA
+gh pr list --search "$REPORT_SHA" --state open --limit 100 --json number,url,headRefOid   # keep only headRefOid == REPORT_SHA; 100 rows back = list not known complete
 ```
 
 With `--run-id`, that run's own `headSha` (`REPORT_SHA`) is the SHA used for the PR search, the
@@ -157,10 +157,11 @@ beside passing ones leave a pass); the runs listed are capped, worst first, and 
 
 | Case | Action |
 |------|--------|
-| A PR whose `headRefOid` equals the SHA, and the project policy or the user's task enables `sd0x-verification` | invoke `/pr-artifact` via Skill: `collect --head <sha> --watch-ci <ci.json> --out <file>`, then `publish <pr> --evidence <file>` with `--policy` / `--task-authorized` |
-| Such a PR, nothing enabled | one line: the report can be previewed with `/pr-artifact` (`collect … --out <file>`, then `preview <pr> --evidence <file>`) — no menu |
-| No PR yet (CI before PR), enabled | `/pr-artifact` stores the evidence for the head (`collect --head <sha> --watch-ci <ci.json> --save`) for `/create-pr` to use; nothing is published |
-| No PR yet, nothing enabled | nothing |
+| The search returned 100 rows (incomplete — other matches may exist, whatever matched), **or** more than one open PR whose `headRefOid` equals the SHA — with or without `--run-id` | never pick one: list them, and publish only to a PR the user's task names (`publish <that pr> …`); otherwise keep the evidence local (`collect --head <sha> --watch-ci <ci.json> --save`) and say which PRs matched — nothing is published |
+| Complete search (fewer than 100 rows), exactly one PR whose `headRefOid` equals the SHA, and the project policy or the user's task enables `sd0x-verification` | invoke `/pr-artifact` via Skill: `collect --head <sha> --watch-ci <ci.json> --out <file>`, then `publish <pr> --evidence <file>` with `--policy` / `--task-authorized` |
+| Complete search, exactly one such PR, nothing enabled | one line: the report can be previewed with `/pr-artifact` (`collect … --out <file>`, then `preview <pr> --evidence <file>`) — no menu |
+| Complete search, no such PR yet (CI before PR), enabled | `/pr-artifact` stores the evidence for the head (`collect --head <sha> --watch-ci <ci.json> --save`) for `/create-pr` to use; nothing is published |
+| Complete search, no such PR yet, nothing enabled | nothing |
 
 The report result is printed after the CI verdict as its own line and never changes it: a failing CI
 is reported as failing, and a report that could not be published does not fail this skill (when the

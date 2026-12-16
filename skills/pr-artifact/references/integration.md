@@ -41,19 +41,32 @@ collected again. So `/verify` stores its part with `--save`, and the later CI `c
 | Caller | Point | Command | Credential |
 |--------|-------|---------|------------|
 | `/verify` | after its verdict | `collect --head "$(git rev-parse HEAD)" --verify-summary <logs-directory>/summary.json --tree clean\|dirty --save` (add `--review-state <file>` from `review-state.js check --format=json`) | none needed (local) |
-| `/watch-ci` | after Step 4 verdict, when the report is enabled | PR for the watched SHA: `collect --head <sha> --watch-ci <ci.json> --out <file>` then `preview` / `publish <pr> --evidence <file>`; no PR yet: `collect … --save` | policy or task; else offer the preview |
+| `/watch-ci` | after Step 4 verdict, when the report is enabled | the PR search is complete (under its 100-row limit) and finds exactly one open PR for the watched SHA: `collect --head <sha> --watch-ci <ci.json> --out <file>` then `preview` / `publish <pr> --evidence <file>`; complete and no PR yet: `collect … --save`; **several** open PRs on that SHA, or a PR search that hit its 100-row limit (also with `--run-id`): no PR is chosen — only one the user's task names is published to, otherwise `collect … --save` and the matches are listed | policy or task; else offer the preview |
 | `/push-ci` (ordinary) | through `/watch-ci` | as above | as above |
 | Goal publish | the **delivery orchestrator**, after step 4's CI readback (`scripts/ci-readback.js`) returned for the pushed OID | `collect --head <pushed-oid> --ci-readback <that readback's JSON> --base <recorded pr-base> --out <file>` — `--base` only when the task's recorded `pr-base-for` equals the pushed OID (the base the readback confirmed against); without it, a base stored earlier for the same head (`collect --save`) is inherited, otherwise the evidence base stays unbound — check the `base` of the resulting evidence before publishing: a stale one makes `publish` refuse `evidence-base-mismatch`, never mislabel — then `publish <pr> --evidence <file> --policy` or `--task-authorized` | policy or task only — Goal publish is not one |
 | `/create-pr` | after Step 7b, once the PR exists, **ordinary flow only** | `preview <pr> --evidence pending` — evidence `/watch-ci` saved before the PR existed | as above |
 
 `/watch-ci`'s CI JSON is `{ "sha": "<watched sha>", "verdict": "<its Step 4 verdict>", "runs": [ … ] }`
 — the runs it monitored, each read once more after completion with
-`gh run view <id> --json databaseId,headSha,event,status,conclusion,workflowName,url`; never a fresh,
+`gh run view <id> --json databaseId,headSha,event,status,conclusion,workflowName,url,startedAt,updatedAt`; never a fresh,
 page-limited `gh run list`, which could miss a monitored failure. The report's CI verdict is the
 worst of that verdict and every run (runs skipped beside passing ones leave a pass); the listed runs
 are capped, worst first, and the rest are counted. `event` is what lets the report say whether a run tested the
 merge result (`pull_request`) or the commit itself (`push`); every run's event is kept even when the
 listed runs are capped.
+
+Times say what they are. A CI row shows GitHub's own run times (`startedAt`, `updatedAt`) when the
+CI JSON carries them, and the time the evidence was collected on a separate line — a collection time
+is never shown as a run time. Local counts and `/verify` show `ran <time>` when the run's own time is
+known (`/verify`'s `summary.json` stamps it; `collect --at <iso>` supplies it for `--tap`), and
+`collected (run time not supplied) <time>` otherwise; a `--review` verdict shows when it was
+collected, and evidence saved before these labels existed shows `recorded <time>`. Several CI runs
+show the earliest start and latest update among the runs listed. Evidence a source did not supply
+is reported as **not provided**, never as not run: a CI-only collect leaves local tests and
+`/verify` "not provided" even when they ran elsewhere, and a review gate with no readable
+`review-state` record is "not provided" too — when no verdict was collected for that gate and
+head before; a missing record keeps a verdict already collected, and only a newly supplied verdict
+replaces it. `not run` appears only when a source says so.
 
 Order independence: **CI then PR** — `/watch-ci` finds no PR, runs `collect --save`, and
 `/create-pr` picks it up with `--evidence pending`. **PR then CI** — `/watch-ci` sees the PR and
@@ -76,7 +89,11 @@ otherwise — all entries are checked, then the first 40 are listed and the rest
 
 `/pr-review` stays local. Only when the user asks to share it: `review` input with verdict as
 reported, reviewer, tier, time and findings on PR-diff files (severity, file, line, issue, status).
-The artifact says it is not a GitHub review, approval or thread.
+The artifact says it is not a GitHub review, approval or thread. Nothing rewrites the findings for
+you: input fields are cleaned of recognised local paths and e-mail addresses, and the outbound scan
+then **blocks** — never redacts and sends — anything that still looks like a credential, path,
+private link or raw log. Write the findings for a PR audience, preview, and trim whatever the scan
+names until the preview passes; only an explicit publish sends it.
 
 ## Supporting evidence (`/bug-fix`, `/code-investigate`, `/feature-verify`)
 

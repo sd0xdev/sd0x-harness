@@ -23,9 +23,12 @@ allowed-tools: Bash(git:*), Read, Grep, Glob, Edit
 3. PR checklist: tests, rollout, compatibility
 4. Discover new rules -> update CLAUDE.md or `.claude/rules/`
 
-This review stays local. Only when the user asks to share it on the PR, pass its findings (on files
-in the PR diff) to `/pr-artifact --kind review`, which redacts them and publishes `sd0x-review` — a
-summary that is not a GitHub review, approval or thread.
+This review stays local. Only when the user asks to share it on the PR, write its findings (on files
+in the PR diff) for a PR audience and preview them with `/pr-artifact --kind review`. Only recognised local paths
+and e-mail addresses are replaced by placeholders; the outbound scan then **blocks** a preview that
+still carries a credential, local path, private link or raw log — nothing else is redacted for
+you, so you prepare and read the findings and trim them until the preview passes. Only an explicit publish
+then sends `sd0x-review` — a summary that is not a GitHub review, approval or thread.
 
 ## Output
 

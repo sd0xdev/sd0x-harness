@@ -21,6 +21,38 @@ metadata (re-export) before approving any photo; crop or re-export anything else
 | MP4, MOV, WebM (attachments only) | 50 MB | — |
 | A visual diff page as a whole | 8 MiB after base64 (two images ≈ 6 MB raw) | larger pages are refused (`too-large`) — resize or compress the images and preview again |
 
+## Try it (offline, nothing sent)
+
+`examples/media/before.png` and `after.png` are synthetic 240×120 PNGs with no metadata. Run
+everything from the **plugin root** (in plugin-dev mode, this repository's root), where
+`scripts/run-skill.sh` lives. With the fixture provider nothing leaves the machine, and the fixture
+is a private copy (it records writes, so never point it at the original).
+
+| Step | Writes | Authorizes |
+|------|--------|------------|
+| 1. `media-check` prints each file's SHA-256 and kind | none | nothing |
+| 2. Open both images yourself — the scanners read bytes, not pixels | none | nothing |
+| 3. `preview` with one `--approve-file <sha>` per file you looked at | `visual-diff.html` locally | nothing — the file approvals only let those exact bytes into the preview; without them it stops at `media-not-approved` and names the digest |
+| 4. `publish` with the same arguments plus `--approve <plan digest printed by step 3>` | one artifact (here: the fixture copy) | exactly that page to that PR and audience; any change → `plan-changed` |
+
+Steps 1 and 3, with each `<sha of …>` replaced by the digest step 1 printed for that file:
+
+```bash
+X=skills/pr-artifact/examples
+FX="$(mktemp -d)/fixture.json" && cp "$X/fixture.json" "$FX"
+bash scripts/run-skill.sh pr-artifact pr-artifact.js media-check "$X/media/before.png" "$X/media/after.png"
+bash scripts/run-skill.sh pr-artifact pr-artifact.js preview https://github.com/example-org/widget/pull/42 --kind visual-diff --before "$X/media/before.png" --after "$X/media/after.png" --approve-file '<sha of before.png>' --approve-file '<sha of after.png>' --out visual-diff.html --provider "fixture:$FX"
+bash scripts/run-skill.sh pr-artifact pr-artifact.js preview https://github.com/example-org/widget/pull/42 --evidence "$X/evidence.json" --attach "$X/media/after.png" --approve-file '<sha of after.png>' --provider "fixture:$FX"
+```
+
+Open `visual-diff.html` in a browser: it is the exact page step 4 would send, marker included. The
+last command previews an attachment on a Markdown report, which takes the same two approvals — per
+file, then the plan digest. Without the official extension that preview lists the image as not
+published (`media-not-sent`); the fixture provider can stand in for the extension with
+`--ext fake-installed`, which shows the `![after.png](./a1.png)` placeholder the upload would
+replace, and `--ext` has no effect with the real `gh` provider. Through a policy or task credential
+media is refused (`media-needs-approval`).
+
 ## Markdown attachments
 
 Uploading needs the official `github/gh-pr-artifact` extension; the skill only detects it:
