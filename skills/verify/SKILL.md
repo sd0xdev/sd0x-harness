@@ -92,7 +92,16 @@ For Node.js projects, auto-detect package manager from lockfile.
 | No `lint` script | Skip, log "no lint script — skipped" |
 | No `typecheck` script | Skip, log "no typecheck script — skipped" |
 | No `test:unit` or `test` script | Skip, log "no test script — skipped" |
-| No `package.json` | Report error, cannot run checks |
+| No `package.json` | Node.js checks only: skip them; report an error only when no supported project manifest (Step 2) exists |
+
+## Evidence for a PR report (optional)
+
+The runner's `summary.json`, inside the directory printed as `logs:`, is what `/pr-artifact` reads
+for local counts and step verdicts — `collect --head "$(git rev-parse HEAD)" --verify-summary
+<logs-directory>/summary.json --tree clean|dirty --save`, stored for that head so the later CI
+`collect` merges it in. It
+extracts counts from the step logs locally and drops every path. A run on a dirty tree is labelled
+as such in the report, never as the PR head. This skill itself publishes nothing.
 
 ## Output
 

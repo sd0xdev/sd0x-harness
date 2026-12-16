@@ -23,6 +23,10 @@ allowed-tools: Bash(git:*), Read, Grep, Glob, Edit
 3. PR checklist: tests, rollout, compatibility
 4. Discover new rules -> update CLAUDE.md or `.claude/rules/`
 
+This review stays local. Only when the user asks to share it on the PR, pass its findings (on files
+in the PR diff) to `/pr-artifact --kind review`, which redacts them and publishes `sd0x-review` — a
+summary that is not a GitHub review, approval or thread.
+
 ## Output
 
 ```markdown

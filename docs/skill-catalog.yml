@@ -167,6 +167,11 @@ skills:
     category: development
     featured: false
     public: true
+  - command: /pr-artifact
+    category: development
+    featured: false
+    public: true
+    description: "List, preview and publish GitHub PR verification reports, walkthroughs, review summaries and visual diffs"
   - command: /jira
     category: development
     featured: false

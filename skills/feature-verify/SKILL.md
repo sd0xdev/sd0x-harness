@@ -123,7 +123,7 @@ Generate test cases dynamically from P1 results:
 | ---- | ---- | ---- |
 | **L1 Regression** | Affected API returns expected results | L2-API+ (N/A for L2-OBS) |
 | **L2 Active Trigger** | New code path exercised, verify response | L2-API+ (N/A for L2-OBS) |
-| **L3 Passive Observe** | Background service running, check logs | L3+ only |
+| **L3 Passive Observe** | Background service running, check logs | L2-OBS or L3+ |
 | **M1 Metrics** | Metrics correctly emitted with right labels | L4 only |
 
 **User approval gate**: Present charter table to user for confirmation before proceeding to P3. User may add/remove/modify cases.
@@ -143,7 +143,8 @@ For each test case:
 ```bash
 # Example execution pattern
 make_headers
-REQ_ID=$(extract_request_id)
+# The id make_headers just put in HEADERS (references/environments.md) — one per request, for P4.
+REQ_ID=$(printf '%s\n' "${HEADERS[@]}" | sed -n 's/^X-Request-ID: //p')
 # Timing comes from curl, not from `date`: `date +%s%3N` is GNU-only and on macOS prints a literal
 # `3N`, so the subtraction that used to live here produced garbage on the platform this repo runs on.
 RESP=$(curl -s -w "\n%{http_code}\n%{time_total}" -X {{ METHOD }} "$HOST/{{ ENDPOINT }}" \
@@ -254,6 +255,8 @@ Codex must independently verify (see `references/blackbox-testing.md` § P5 prom
 Generate report using [output-template.md](references/output-template.md).
 
 **Verdict is independent**: Report may recommend follow-up skills (`/codex-review-fast`, `/verify`, `/codex-test-review`) but does NOT auto-invoke them.
+
+**Optional PR hand-off**: on request, per-endpoint verdicts can travel to `/pr-artifact` as `extra` evidence (`source: feature-verify`, claim, result, reference) — never request/response bodies, logs, hosts or credentials.
 
 ## Production Guardrails
 

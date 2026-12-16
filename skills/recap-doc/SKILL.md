@@ -111,6 +111,15 @@ See `references/prompt-template.md` for the full prompt. Key behaviors:
 4. Write file with trailing newline.
 5. Emit the path and summary; the summary carries `Diagrams: <n> in §1 How It Works` or `Diagrams: omitted — <reason>` (never written into the briefing).
 
+### Optional — share a walkthrough on the PR
+
+Only when the user asks and the scope is exactly one PR's diff: build `/pr-artifact --kind walkthrough`
+input from **selected** sections — why (§3), before/after, the changed-file guide (§2, files in the PR
+diff only), checkable evidence (§7), and at most one §1 diagram together with its text version. Never
+the whole briefing, §6 Anticipated Questions, deep-mode snippets, handoff notes or working-tree
+content. `/pr-artifact` refuses files outside the PR diff and any Q&A/handoff field, previews the
+exact body, and publishes only under its own credentials.
+
 ## Depth Levels
 
 See the full matrix in `references/output-template.md`. Summary:

@@ -106,12 +106,19 @@ Please grep/read and explore on your own, then provide your analysis.
 - **Confidence**: High / Medium / Low
 ```
 
+Optional hand-off: on request, an integrated conclusion that a PR change relies on can travel to
+`/pr-artifact` as `extra` evidence — a JSON entry such as
+`{ "source": "code-investigate", "claim": "Cache key includes tenant ID", "result": "Confirmed in key builder", "ref": "lib/cache.js" }`
+(a repository-relative `ref`), passed through `collect --extra <file>` (shape and what
+each report shows: the `/pr-artifact` skill's integration contract, § Supporting evidence) — never the
+raw Claude/Codex transcripts.
+
 ## Verification Checklist
 
 | Check                     | Standard                                      |
 | ------------------------- | --------------------------------------------- |
 | Claude independent conclusion | Phase 2 forms conclusion, not output to user |
-| Codex prompt is clean     | Contains only question + project path, no Claude findings |
+| Codex prompt is clean     | Contains only the question, the project path and the repository-derived tech stack — no Claude findings |
 | Report perspectives separated | Claude / Codex conclusions presented separately |
 | Integration is complete   | Marks agreement, differences, possible gaps   |
 
