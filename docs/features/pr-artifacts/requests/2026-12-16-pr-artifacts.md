@@ -54,3 +54,18 @@ Evidence legend: **lib** = `test/scripts/pr-artifact-lib.test.js`; **CLI** = `te
 | 真實 GitHub | 僅唯讀：本 repo #34 與 `github/pr-artifacts-getting-started#1` 的 list / preview / read |
 
 尚待驗證：真實 artifact 寫入（create / update / readback）與官方 `gh pr-artifact` 擴充的附件上傳，皆待維護者確認外送範圍後，以真實帳號在測試 PR 上驗證；在此之前只以 fake provider 與 fixture 驗證。延後的非阻擋項：`skills/pr-review/SKILL.md` 中「redacts」的措辭，以及 evidence `ref` 對時間戳的最佳努力判斷。
+
+### 2026-12-17 追加修訂（PM 使用者入口驗收）
+
+同一 Draft PR 上的追加提交；上方紀錄保留原樣。
+
+| 驗收項 | 修訂 |
+|--------|------|
+| walkthrough `evidence[].ref` 自由文字誤判 | `CI run:12345`、版本、時間與合法測試命令（含 `./` 前綴）可正常預覽；明確檔案參照（含無副檔名路徑、URL 後的路徑）仍限 PR diff，`file` 欄位與外送掃描未放寬 |
+| 驗證報告「not run」與「not provided」混用 | 來源未提供的證據一律 `not provided`；只有實際執行的測試步驟才產生本機測試證據，沒有證據時報告仍保留本機測試列並標示 `not provided` |
+| 時間語意 | 表頭 `When`：`ran` 為執行時間、`collected (run time not supplied)` 為收集時間；CI 列分列 GitHub 的 `startedAt` / `updatedAt` 與收集時間，建立時間不當成開始時間 |
+| `/pr-review`「redacts」措辭 | 改為掃描會**擋下**內容、由作者自行刪減，不會自動遮蔽後送出 |
+| `/watch-ci` 多 PR 同 SHA | 不自動挑選（含 `--run-id`）；搜尋結果達 100 筆上限亦同；僅發佈至使用者指名的 PR，否則證據留在本機 |
+| 附件與 visual diff 難以預覽 | `references/media.md` § Try it 提供可從 plugin root 照做的離線命令（合成圖 `examples/media/*.png`），分清純預覽、逐檔核准、計畫摘要與送出界線；測試逐字執行該段命令 |
+
+上方「延後的非阻擋項」兩項（redacts 措辭、`ref` 判斷）已於本次處理。真實 artifact 寫入與附件上傳仍未驗證，同上。

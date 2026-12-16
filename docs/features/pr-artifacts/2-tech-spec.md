@@ -63,7 +63,6 @@ official `gh pr-artifact` extension; without it the core works and media degrade
 | Goal: `/push-ci --goal-publish --defer-watch` → Draft PR → `ci-readback.js` | the delivery orchestrator, after step 4's readback returned, from that readback's JSON (`/create-pr` has returned by then and takes no report step) | policy or task — Goal publish is not one |
 | CI before PR (ordinary) | `/watch-ci` finds no PR → `collect --save` by head; `/create-pr` § 7c uses `--evidence pending` | as above |
 | PR before CI | `/watch-ci` publishes directly; under Goal, the orchestrator after the readback | as above |
-
 | Walkthrough / review summary (no media) | on request only | any of the three: approved preview, committed policy, or task |
 | Anything with media (attachments, visual diff) | on request only | approved preview only, with each file approved |
 
@@ -103,7 +102,12 @@ their tests (`test/scripts/pr-artifact-lib.test.js`, `test/scripts/pr-artifact.t
    are computed over every run before the display list is capped (a supplied verdict is never better
    than a failing, pending or unknown run among its own runs; skipped runs beside passing ones
    leave a pass). `/watch-ci` hands over the runs it monitored and its own verdict, never a
-   fresh page-limited list.
+   fresh page-limited list. Evidence a source did not supply reads `not provided` — never
+   `not run` or `skipped` — and every time says what it is: when a run happened (`ran`, GitHub's
+   `startedAt` / `updatedAt`), or only when the evidence was collected (`collected`); a run's
+   creation time is never shown as its start. `/watch-ci` publishes only when exactly one open PR
+   has the SHA as its head and its search was complete; several, or a truncated search, keep the
+   evidence local unless the user names the PR.
 7. The project policy authorizes only PRs of the checkout's own repository, resolved from its
    remotes with `GH_REPO` / `GH_HOST` removed, and only when the policy file is a regular file whose
    bytes equal the committed blob at `HEAD` (a symlink or a local edit does not count).
