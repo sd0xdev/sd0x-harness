@@ -13,7 +13,7 @@ Claude 在一个封闭、由测试钉住的 anchor 集合之内拥有自由裁�
 完整控制平面运行在 Claude Code 上。对 Codex CLI 与其他兼容 agent 提供 skills-only 分发。
 
 <!-- BEGIN:HERO-COUNT -->
-102 bundled · 102 public skills · 16 agents — 详细流程按需加载
+103 bundled · 103 public skills · 16 agents — 详细流程按需加载
 <!-- END:HERO-COUNT -->
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![npm](https://img.shields.io/badge/npx-skills%20add-blue)](https://www.npmjs.com/package/skills)
@@ -45,8 +45,8 @@ $codex-setup init
 <!-- BEGIN:INSTALL-COVERAGE -->
 | 方式 | 适用工具 | 覆盖范围 |
 |------|---------|---------|
-| 插件安装 | Claude Code | 完整（102 bundled skills、hooks、rules、auto-loop） |
-| `npx skills add` | Codex CLI、Cursor、Windsurf、Aider | 仅 Skills（102 public skills） |
+| 插件安装 | Claude Code | 完整（103 bundled skills、hooks、rules、auto-loop） |
+| `npx skills add` | Codex CLI、Cursor、Windsurf、Aider | 仅 Skills（103 public skills） |
 | `$codex-setup init` | Codex CLI | AGENTS.md kernel + commit-msg hook（pre-push 守卫为 opt-in） |
 <!-- END:INSTALL-COVERAGE -->
 
@@ -152,8 +152,8 @@ sd0x-dev-flow 是一个 reference implementation。下表的每一行都把一�
 | 1 | **Tool loop control** | 终态完成不变量——change class 所要求的每一道 gate 都必须在最后一次编辑之后通过；何时、如何执行由模型决定 | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
 | 2 | **Digest-bound reminder state** | Verdict 由模型记录（`node scripts/review-state.js note <plane> <pass\|fail>`）并与 tree digest 绑定——一次编辑会因 digest 变化而重新打开其 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）保持为行为层信号 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | SessionStart(compact) 之后重新注入 git 基线（分支 + 未提交文件）与待偿 gate 提醒 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
-| 4 | **Lifecycle interceptors** | 5 类 hook 事件分派到 7 个脚本——4 个建议性提醒 hook、1 个自动格式化、2 个会阻断的守卫（敏感路径编辑；启动方式错误的 Codex dispatch）（SessionStart 另外执行 `scripts/namespace-hint.sh`）：PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 个脚本) + [`.claude/settings.json`](.claude/settings.json) |
-| 5 | **Capability-based tool gating** | Skill frontmatter 的 `allowed-tools` — 例如 `/ask` 不具备 Edit/Write 权限 | 102 个公开 skills 中有 94 个声明了 `allowed-tools` |
+| 4 | **Lifecycle interceptors** | 5 类 hook 事件分派到 7 个脚本——4 个建议性提醒 hook、1 个自动格式化、2 个会阻断的守卫（敏感路径编辑；启动方式错误的 Codex dispatch）（SessionStart 另外执行 `scripts/namespace-hint.sh`）：PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 个脚本) + [`hooks/hooks.json`](hooks/hooks.json) |
+| 5 | **Capability-based tool gating** | Skill frontmatter 的 `allowed-tools` — 例如 `/ask` 不具备 Edit/Write 权限 | 103 个公开 skills 中有 95 个声明了 `allowed-tools` |
 | 6 | **Defense-in-depth safety** | 已安装的 git 层守卫保持硬性——commit-msg-guard 在 `/codex-setup init` 安装过的地方生效（Claude 插件加 `/project-setup` 不会安装它），走 `/dev/tty` 的 pre-push-gate 则在 opt-in 后生效；编辑期的 pre-edit-guard 仍会阻断敏感路径编辑（安全守卫，非工作流强制——需要 `jq`，缺 jq 时守卫不会启动）；Stop hook 只做提醒——把守不可逆操作的那几层保留了牙齿，审查层则按设计转为建议性 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator split** | Codex 审查 Claude 写的东西，自行研究 repo——绝不喂结论让它确认 | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
 | 8 | **Incremental progress tracking** | 证据驱动的卡壳纪律：连续三轮 review 都没关掉任何 finding——由模型根据 review 报告自行计数——触发结构化的停滞分类与一次有边界的调整。按 tier 的轮次预算（默认 6 / 15 / 30，可覆写为 3–50）退居 runaway backstop，首次触发上限时跑同一套诊断，并保留列举出的人类出口 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis；详见 `skills/codex-code-review/references/loop-diagnostics.md`) |
@@ -259,8 +259,8 @@ Gate：`✅ Ready` 或 `⛔ Blocked` — 由模型据以行动的行为层信号
 
 | 工作流 | 命令 | Gate | 状态 |
 |--------|------|------|------|
-| 功能开发 | `/feature-dev` → `/verify` → `/codex-review-fast` → `/precommit` | ✅/⛔ | 与 digest 绑定的提醒（记录 verdict） |
-| 缺陷修复 | `/issue-analyze` → `/bug-fix` → `/verify` → `/precommit` | ✅/⛔ | 与 digest 绑定的提醒（记录 verdict） |
+| 功能开发 | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | ✅/⛔ | 与 digest 绑定的提醒（记录 verdict） |
+| 缺陷修复 | `/issue-analyze` → `/bug-fix` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | ✅/⛔ | 与 digest 绑定的提醒（记录 verdict） |
 | Auto-Loop | 代码编辑 → `/codex-review-fast` → `/precommit` | ✅/⛔ | 与 digest 绑定的提醒（记录 verdict） |
 | 文档审查 | `.md` 编辑 → `/codex-review-doc` | ✅/⛔ | 与 digest 绑定的提醒（记录 verdict） |
 | 规划 | `/codex-brainstorm` → `/feasibility-study` → `/tech-spec` | — | — |
@@ -274,7 +274,8 @@ flowchart TD
     subgraph feat ["🔨 Feature Development"]
         F1["/feature-dev"] --> F2["Code + Tests"]
         F2 --> F3["/verify"]
-        F3 --> F4["/codex-review-fast"]
+        F3 --> FT["/codex-test-review"]
+        FT --> F4["/codex-review-fast"]
         F4 --> F5["/precommit"]
         F5 --> F6["/update-docs"]
     end
@@ -283,7 +284,8 @@ flowchart TD
         B1["/issue-analyze"] --> B2["/bug-fix"]
         B2 --> B3["Fix + Regression test"]
         B3 --> B4["/verify"]
-        B4 --> B5["/codex-review-fast"]
+        B4 --> BT["/codex-test-review"]
+        BT --> B5["/codex-review-fast"]
         B5 --> B6["/precommit"]
     end
 
@@ -333,7 +335,7 @@ flowchart TD
 <!-- BEGIN:WHATS-INCLUDED-COUNT -->
 | 类别 | 数量 | 示例 |
 |------|------|------|
-| Skills | 102 public (102 bundled) | `/project-setup`, `/codex-review-fast`, `/verify`, `/smart-commit`, `/deep-research` |
+| Skills | 103 public (103 bundled) | `/project-setup`, `/codex-review-fast`, `/verify`, `/smart-commit`, `/deep-research` |
 | 代理 | 16 | strict-reviewer, verify-app, coverage-analyst, architecture-designer |
 | 钩子 | 7 | pre-edit-guard, pre-bash-codex-launch-guard, auto-format, stop reminder, post-compact-auto-loop, post-skill-auto-loop, user-prompt-review-guard |
 | 规则 | 16 | auto-loop, auto-loop-project, codex-invocation, scope-discipline, security, testing, git-workflow, self-improvement, context-management |
@@ -370,9 +372,9 @@ flowchart TD
 
 <!-- BEGIN:FULL-CATALOG -->
 <details>
-<summary>全部 102 个 public skills</summary>
+<summary>全部 103 个 public skills</summary>
 
-### 开发 (36)
+### 开发 (37)
 
 | Skill | Description |
 |-------|-------------|
@@ -404,6 +406,7 @@ flowchart TD
 | `/merge-prep` | Pre-merge analysis and preparation. |
 | `/next-step` | Change-aware next step advisor. |
 | `/post-dev-test` | Post-development test completion. |
+| `/pr-artifact` | List, preview and publish GitHub PR verification reports, walkthroughs, review summaries and visual diffs |
 | `/pr-comment` | Post friendly review comments to a GitHub PR — prepare locally, preview, then submit as atomic review. |
 | `/project-setup` | Project configuration initialization. |
 | `/push-ci` | Push to remote and monitor CI. |
