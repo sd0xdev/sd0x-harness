@@ -1,0 +1,36 @@
+{
+  "title": "Cache entries expire on time",
+  "why": "Entries outlived their TTL because the clock was read once at start-up.",
+  "before": "`get()` compared against a start-up timestamp.",
+  "after": "`get()` reads the clock on every call; expired entries are dropped.",
+  "files": [
+    {
+      "path": "src/cache.js",
+      "change": "modified",
+      "note": "expiry check in get()"
+    },
+    {
+      "path": "test/cache.test.js",
+      "change": "modified",
+      "note": "fake-clock regression test"
+    }
+  ],
+  "diagram": {
+    "mermaid": "flowchart LR\n  A[\"get(key)\"] --> B{\"expired now?\"}\n  B -->|\"yes\"| C[\"drop, return miss\"]\n  B -->|\"no\"| D[\"return value\"]",
+    "text": "get() checks expiry against the current time on every call; an expired entry is dropped and reported as a miss."
+  },
+  "evidence": [
+    {
+      "claim": "Regression test fails before the fix, passes after",
+      "file": "test/cache.test.js",
+      "ref": "node --test test/cache.test.js"
+    }
+  ],
+  "extra": [
+    {
+      "source": "bug-fix",
+      "claim": "Stale read reproduced with a fake clock",
+      "result": "Fixed"
+    }
+  ]
+}

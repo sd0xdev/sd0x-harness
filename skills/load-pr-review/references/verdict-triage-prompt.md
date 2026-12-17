@@ -20,8 +20,8 @@ For each unresolved thread, construct the `/seek-verdict` finding:
 | `severity` | Derive from reviewer comment (keyword heuristic; fallback P2) | — |
 | `original_finding_text` | Reviewer's comment body (max 500 chars) | Strip secrets/tokens per `@rules/logging.md` |
 | `origin_thread_id` | N/A (no prior review session) | — |
-| `current_head_sha` | `git rev-parse HEAD` | — |
-| `relevant_diff` | `git diff HEAD -- <thread.path>` | Sent to Codex unredacted; **never recorded in audit log** |
+| `current_head_sha` | The reviewed PR's head: `headRefOid` from `gh pr view <pr-url> --json baseRefOid,headRefOid` (the resolved PR URL, so a cross-repository review keeps its target) — never the local checkout's HEAD | — |
+| `relevant_diff` | The PR's own change to the file: `git diff <baseRefOid>...<headRefOid> -- <thread.path>`; if either commit is not available locally, `gh pr diff <pr-url>` limited to that file's hunks; if neither works, the literal `unavailable` (say so in the verdict table) — never the working tree | Sent to Codex unredacted; **never recorded in audit log** |
 
 ## Invocation
 

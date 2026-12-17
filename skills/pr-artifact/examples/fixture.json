@@ -1,0 +1,19 @@
+{
+  "user": "octo-dev",
+  "checkout_repo": "example-org/widget",
+  "repos": { "example-org/widget": { "visibility": "public", "default_branch": "main" } },
+  "prs": {
+    "example-org/widget#42": {
+      "state": "open", "draft": true, "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "head_ref": "codex/widget-cache", "base_ref": "main", "author": "octo-dev",
+      "files": ["src/cache.js", "test/cache.test.js", "docs/cache.md"]
+    }
+  },
+  "artifacts": {
+    "example-org/widget#42": [
+      { "id": 900001, "number": 1, "name": "Copilot Code Review", "type": "generic", "body": "# Review\nLooks fine.", "commit_oid": null, "creator": "Copilot", "updated_by": "Copilot", "created_at": "2026-12-15T10:00:00Z", "updated_at": "2026-12-15T10:00:00Z" },
+      { "id": 900002, "number": 2, "name": "sd0x-verification", "type": "generic", "body": "# someone else's report", "commit_oid": "cccccccccccccccccccccccccccccccccccccccc", "creator": "other-dev", "updated_by": "other-dev", "created_at": "2026-12-15T11:00:00Z", "updated_at": "2026-12-15T11:00:00Z" }
+    ]
+  },
+  "faults": {}
+}

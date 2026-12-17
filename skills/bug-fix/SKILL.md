@@ -131,6 +131,16 @@ If code changes after the latest `✅ Tests sufficient` gate (e.g., fixes from c
 Fix → Review → Issues found → Fix again → ... → ✅ Pass → Next step
 ```
 
+## Evidence hand-off (optional)
+
+When the user wants the fix's proof beside the PR, write the entries to a file and pass it to `/pr-artifact` (`collect --extra <file>`):
+
+```json
+[{ "source": "bug-fix", "claim": "Regression reproduced", "result": "Fails before the fix, passes after", "ref": "test/cache.test.js" }]
+```
+
+Report only what was observed — a baseline that was never run is "unknown". A verification report shows the source skill, claim, result and repository-relative reference; a walkthrough shows the source skill, claim and result. Raw logs and transcripts never travel.
+
 ## Doc Sync
 
 Doc Sync is governed by `@rules/auto-loop.md` (behavior-layer rule). After precommit pass, triggers conditionally when changes map to `docs/features/`.

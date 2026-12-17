@@ -81,7 +81,7 @@ sequenceDiagram
         opt --interactive
             W->>U: AskUserQuestion — "Recap ready at <path>. 繼續 (continue) / 提問 (ask) / 跳段 (skip-qa-end) / 結束 (end)?"
             U-->>W: 繼續 (continue) | 提問 (ask) | 跳段 (skip-qa-end) | 結束 (end)
-            Note over W: "skip-qa-end" is the only documented FR-4 bypass — explicit user consent, logged.
+            Note over W: "skip-qa-end" and "end" are the FR-4 bypasses — explicit user choice, logged.
         end
         W->>A: Phase 3: /recap-ask --context <recap-path>  (FR-4 Must — non-interactive flow)
         loop Q&A turns (until user ends)
@@ -123,11 +123,13 @@ sequenceDiagram
 2. Capture the output recap path. The default is ephemeral under `<tmp>/sd0x-dev-flow-recap/briefing-recap-<YYYY-MM-DD>.md` (see `@skills/recap-doc/SKILL.md ## Save Behavior`).
    Capture its `Diagrams:` summary line too. The reader walkthrough's diagrams are the ones `/recap-doc` drew in the briefing's `### How It Works` (§1) — the wrapper draws none of its own, copies none into its terminal summary, and triggers nothing extra for them.
 3. On `/recap-doc` failure, surface its stderr verbatim and exit — do not silently fall through.
-4. **Interactive hook**: when `--interactive`, call `AskUserQuestion` with the recap path and the 4-option set `{繼續 (continue), 提問 (ask), 跳段 (skip-qa-end), 結束 (end)}`. **ask** = prompt the user for a clarifying question about the recap doc itself (not a Q&A turn — that belongs in Phase 3), echo the answer, re-prompt. **skip-qa-end** is the only documented FR-4 bypass — explicit user consent, flagged in session log. **end** closes the session immediately after the doc is written.
+   Sharing on the PR is `/recap-doc`'s optional walkthrough step through `/pr-artifact`, on request
+   only; this wrapper's Q&A turns are never part of it.
+4. **Interactive hook**: when `--interactive`, call `AskUserQuestion` with the recap path and the 4-option set `{繼續 (continue), 提問 (ask), 跳段 (skip-qa-end), 結束 (end)}`. **ask** = prompt the user for a clarifying question about the recap doc itself (not a Q&A turn — that belongs in Phase 3), echo the answer, re-prompt. **skip-qa-end** and **end** are the two FR-4 bypasses — each an explicit user choice, flagged in the session log (`end` is recorded as the workflow ended by the user before Q&A); either one closes the session after the doc is written.
 
 ### Phase 3 — Q&A Gate (FR-4 Must)
 
-1. Unless the user already chose `skip-qa-end` in Phase 2's interactive prompt (the only documented FR-4 bypass), collect the user's first question before invoking `/recap-ask` — the sub-skill's command signature requires `<question>` as a positional argument (see `@skills/recap-ask/SKILL.md ## Command Signature`). Use `AskUserQuestion` with a free-text prompt: **「針對本輪 recap 想問的第一個問題？」**. This is a **required data-collection step** (not a bypass mechanism): a non-empty answer is mandatory. If the user submits an empty answer, re-prompt once with clarification; if they still decline, emit the canonical bypass reminder — **「依 FR-4，非互動模式無法跳過 Q&A；若需跳過請改用 `--interactive` + 選 `skip-qa-end`。」** — and re-prompt. Phase 3 does not proceed without a question. The "No bypass" cell at line 133 below remains authoritative for non-interactive runs.
+1. Unless the user already chose `skip-qa-end` or `end` in Phase 2's interactive prompt (the FR-4 bypasses), collect the user's first question before invoking `/recap-ask` — the sub-skill's command signature requires `<question>` as a positional argument (see `@skills/recap-ask/SKILL.md ## Command Signature`). Use `AskUserQuestion` with a free-text prompt: **「針對本輪 recap 想問的第一個問題？」**. This is a **required data-collection step** (not a bypass mechanism): a non-empty answer is mandatory. If the user submits an empty answer, re-prompt once with clarification; if they still decline, emit the canonical bypass reminder — **「依 FR-4，非互動模式無法跳過 Q&A；若需跳過請改用 `--interactive` + 選 `skip-qa-end`。」** — and re-prompt. Phase 3 does not proceed without a question. The "No bypass" cell at line 133 below remains authoritative for non-interactive runs.
 2. Invoke `/recap-ask "<first-question>" --context <recap-path>` via the Skill tool using the collected question.
 3. The Q&A session continues with `/recap-ask --continue <threadId>` turns until the user types `結束` / `done` or invokes `/recap-ask --end` (see `@skills/recap-ask/SKILL.md` Phase 4). The wrapper does not add extra termination signals — it forwards them as-is.
 4. On session end, relay the thread id + promote outcome back to the caller so `--continue` is reusable in future sessions.
@@ -139,7 +141,7 @@ sequenceDiagram
 | Mode | Bypass path |
 |------|-------------|
 | Non-interactive (default) | **No bypass** — Phase 3 always runs |
-| `--interactive` | `skip-qa-end` option in Phase 2 AskUserQuestion (explicit consent, logged) |
+| `--interactive` | `skip-qa-end` or `end` in Phase 2 AskUserQuestion (explicit choice, logged) |
 
 ## Performance
 
@@ -200,7 +202,7 @@ Target: **NFR-2 applies to Phase 2 (/recap-doc ≤ 30s)**; Phase 1 scope detecti
 - [ ] Phase 1 emits ⚠️ Need Human + fallback_trace when `source === null` OR `files.length === 0`
 - [ ] Phase 2 passes `--focus` and `--depth` through to `/recap-doc` unchanged
 - [ ] Summary relays `/recap-doc`'s `Diagrams:` line; the wrapper itself draws no Mermaid (the line is left out when Phase 2 was skipped)
-- [ ] Phase 3 always runs in non-interactive mode (FR-4 Must); only interactive `skip-qa-end` can bypass
+- [ ] Phase 3 always runs in non-interactive mode (FR-4 Must); only interactive `skip-qa-end` or `end` (each logged) can bypass
 - [ ] `--interactive` triggers `AskUserQuestion` between Phase 1↔2 and Phase 2↔3
 - [ ] No git mutations (`git add/commit/push/stash/reset`) are invoked (AS-6)
 - [ ] `When NOT to Use` contrasts `/ask` / `/tech-brief` / `/fp-brief` / `/code-explore` (AS-5)

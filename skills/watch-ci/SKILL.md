@@ -1,7 +1,7 @@
 ---
 name: watch-ci
 description: "Monitor GitHub Actions CI runs until completion. Use when: watching CI after push, checking build status, monitoring PR checks, waiting for CI completion, user says 'watch CI', 'check CI', 'CI status', 'monitor build', or /watch-ci. Not for: pushing code (use push-ci), creating PRs (use create-pr). Output: per-run verdict (pass/fail/timeout)."
-allowed-tools: Bash(gh:*), Bash(git:*), Read, Monitor
+allowed-tools: Bash(gh:*), Bash(git:*), Read, Monitor, Skill
 ---
 
 # Watch CI
@@ -30,7 +30,11 @@ Determine which CI runs to monitor. Use arguments if provided, otherwise auto-de
 
 ```bash
 BRANCH=${ARG_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}
-HEAD_SHA=${ARG_SHA:-$(git rev-parse HEAD)}
+# Step 2 and Step 5 compare full OIDs. A full 40-hex --sha is used as given (it may be a remote
+# commit this clone has not fetched); an abbreviated one is expanded locally, and one this clone
+# cannot resolve stops here — ask for the full 40-character SHA.
+if [[ "${ARG_SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then HEAD_SHA=$ARG_SHA
+else HEAD_SHA=$(git rev-parse --verify --quiet "${ARG_SHA:-HEAD}^{commit}") || { echo "unknown commit: ${ARG_SHA:-HEAD}"; exit 1; }; fi
 TIMEOUT=${ARG_TIMEOUT:-10}
 INTERVAL=${ARG_INTERVAL:-30}
 ```
@@ -125,6 +129,45 @@ gh run watch <run-id> --exit-status -i "$INTERVAL"
 
 Overall verdict = worst individual result (any fail → overall fail).
 
+### Step 5: Verification report hand-off (optional)
+
+Runs only after Step 4 reached a verdict, and changes nothing above it. Skip it — and say nothing
+more — on a dry run or off github.com. The evidence is **the runs Steps 2–4 monitored, and Step 4's
+verdict** — never a fresh, page-limited list, which could miss a monitored failure. Read each
+monitored run once more for its final fields (`event` says whether it tested the merge result or the
+commit) and look for the PR:
+
+```bash
+gh run view <run-id> --json databaseId,headSha,event,status,conclusion,workflowName,url,startedAt,updatedAt   # each monitored run
+# With --run-id the run's own full headSha is the SHA from here on (no usable one → skip this
+# optional hand-off); otherwise Step 1's HEAD_SHA.
+if [ -n "${ARG_RUN_ID:-}" ]; then
+  REPORT_SHA=$(gh run view "$ARG_RUN_ID" --json headSha --jq .headSha)
+  [[ "$REPORT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "run $ARG_RUN_ID has no usable headSha — report hand-off skipped"; exit 0; }
+else REPORT_SHA=$HEAD_SHA; fi
+gh pr list --search "$REPORT_SHA" --state open --limit 100 --json number,url,headRefOid   # keep only headRefOid == REPORT_SHA; 100 rows back = list not known complete
+```
+
+With `--run-id`, that run's own `headSha` (`REPORT_SHA`) is the SHA used for the PR search, the
+exact `headRefOid` match, the CI JSON and `collect --head`, so a run for another commit is never
+reported as the PR head's. The CI JSON handed on is
+`{ "sha": "<that sha>", "verdict": "<Step 4 verdict: pass | fail | timeout>", "runs": [<each run view above>] }` —
+the report's CI verdict is never better than Step 4's or than any run in it (runs that were skipped
+beside passing ones leave a pass); the runs listed are capped, worst first, and the rest counted.
+
+| Case | Action |
+|------|--------|
+| The search returned 100 rows (incomplete — other matches may exist, whatever matched), **or** more than one open PR whose `headRefOid` equals the SHA — with or without `--run-id` | never pick one: list them, and publish only to a PR the user's task names (`publish <that pr> …`); otherwise keep the evidence local (`collect --head <sha> --watch-ci <ci.json> --save`) and say which PRs matched — nothing is published |
+| Complete search (fewer than 100 rows), exactly one PR whose `headRefOid` equals the SHA, and the project policy or the user's task enables `sd0x-verification` | invoke `/pr-artifact` via Skill: `collect --head <sha> --watch-ci <ci.json> --out <file>`, then `publish <pr> --evidence <file>` with `--policy` / `--task-authorized` |
+| Complete search, exactly one such PR, nothing enabled | one line: the report can be previewed with `/pr-artifact` (`collect … --out <file>`, then `preview <pr> --evidence <file>`) — no menu |
+| Complete search, no such PR yet (CI before PR), enabled | `/pr-artifact` stores the evidence for the head (`collect --head <sha> --watch-ci <ci.json> --save`) for `/create-pr` to use; nothing is published |
+| Complete search, no such PR yet, nothing enabled | nothing |
+
+The report result is printed after the CI verdict as its own line and never changes it: a failing CI
+is reported as failing, and a report that could not be published does not fail this skill (when the
+task asked for the report, the line says it was not published). A push or Draft PR approval is not a
+report credential. Contract: `@skills/pr-artifact/references/integration.md`.
+
 ## Prohibited Actions
 
 ```
@@ -134,7 +177,7 @@ Overall verdict = worst individual result (any fail → overall fail).
 ❌ Reporting "CI monitoring started" without actually launching `gh run watch`
 ❌ Using `gh run list` results as the final verdict — list shows status at query time, not completion
 ❌ Using `sleep N` (N ≥ 2) as the first Bash command — harness blocks it; retry by re-running `gh run list` directly
-❌ Using commands outside `allowed-tools` (only `gh`, `git`, `Read`, and `Monitor` are permitted)
+❌ Using commands outside `allowed-tools` (only `gh`, `git`, `Read`, `Monitor`, and `Skill` — the last for Step 5's optional `/pr-artifact` hand-off only — are permitted)
 ❌ Using `Bash(run_in_background: true)` when Monitor is available — Monitor is the preferred streaming mechanism
 ```
 

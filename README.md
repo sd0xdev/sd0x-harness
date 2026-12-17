@@ -13,7 +13,7 @@ Claude has discretion inside a closed, test-pinned anchor set. Since v5 only a s
 Full control plane on Claude Code. Skills-only distribution for Codex CLI and other compatible agents.
 
 <!-- BEGIN:HERO-COUNT -->
-102 bundled · 102 public skills · 16 agents — procedures load on demand
+103 bundled · 103 public skills · 16 agents — procedures load on demand
 <!-- END:HERO-COUNT -->
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![npm](https://img.shields.io/badge/npx-skills%20add-blue)](https://www.npmjs.com/package/skills)
@@ -45,8 +45,8 @@ $codex-setup init
 <!-- BEGIN:INSTALL-COVERAGE -->
 | Method | Tools | Coverage |
 |--------|-------|----------|
-| Plugin install | Claude Code | Full (102 bundled skills, hooks, rules, auto-loop) |
-| `npx skills add` | Codex CLI, Cursor, Windsurf, Aider | Skills only (102 public skills) |
+| Plugin install | Claude Code | Full (103 bundled skills, hooks, rules, auto-loop) |
+| `npx skills add` | Codex CLI, Cursor, Windsurf, Aider | Skills only (103 public skills) |
 | `$codex-setup init` | Codex CLI | AGENTS.md kernel + commit-msg hook (pre-push gate opt-in) |
 <!-- END:INSTALL-COVERAGE -->
 
@@ -178,8 +178,8 @@ sd0x-dev-flow is a reference implementation. Each row below maps a canonical har
 | 1 | **Tool loop control** | Terminal completion invariant — every gate a change class requires must pass after the last edit; the model chooses when and how to run them | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
 | 2 | **Digest-bound reminder state** | Verdicts are noted by the model (`node scripts/review-state.js note <plane> <pass\|fail>`) and bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | Git baseline (branch + uncommitted files) and owed-gate reminders re-injected after SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
-| 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`.claude/settings.json`](.claude/settings.json) |
-| 5 | **Capability-based tool gating** | Skill frontmatter `allowed-tools` — e.g., `/ask` has no Edit/Write | 94 of 102 public skills declare `allowed-tools` |
+| 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
+| 5 | **Capability-based tool gating** | Skill frontmatter `allowed-tools` — e.g., `/ask` has no Edit/Write | 95 of 103 public skills declare `allowed-tools` |
 | 6 | **Defense-in-depth safety** | Git-level guards stay hard where they are installed — commit-msg-guard wherever `/codex-setup init` installed it (the Claude plugin plus `/project-setup` does not), pre-push-gate over `/dev/tty` when opted in; edit-time pre-edit-guard still blocks sensitive-path edits (a security guard, not workflow enforcement — it needs `jq`, and without it the guard does not fire); the Stop hook reminds — the layers that gate irreversible actions and secrets kept their teeth, the review layer became advisory by design | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator split** | Codex reviews what Claude wrote, researching the repo independently — never handed a conclusion to confirm | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
 | 8 | **Incremental progress tracking** | Evidence-based stall discipline: three review rounds that close no findings — counted by the model from the review reports — trigger a structured classification plus one bounded adjustment. The per-tier round budget (default 6 / 15 / 30, overridable 3–50) is the runaway backstop and runs the same diagnosis on its first hit, with enumerated human exits | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; details in `skills/codex-code-review/references/loop-diagnostics.md`) |
@@ -285,8 +285,8 @@ Gate: `✅ Ready` or `⛔ Blocked` — behaviour-layer signals the model acts on
 
 | Workflow | Commands | Gate | State |
 |----------|----------|------|-------|
-| Feature | `/feature-dev` → `/verify` → `/codex-review-fast` → `/precommit` | ✅/⛔ | Digest-bound reminder (noted verdicts) |
-| Bug Fix | `/issue-analyze` → `/bug-fix` → `/verify` → `/precommit` | ✅/⛔ | Digest-bound reminder (noted verdicts) |
+| Feature | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | ✅/⛔ | Digest-bound reminder (noted verdicts) |
+| Bug Fix | `/issue-analyze` → `/bug-fix` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | ✅/⛔ | Digest-bound reminder (noted verdicts) |
 | Auto-Loop | Code edit → `/codex-review-fast` → `/precommit` | ✅/⛔ | Digest-bound reminder (noted verdicts) |
 | Doc Review | `.md` edit → `/codex-review-doc` | ✅/⛔ | Digest-bound reminder (noted verdicts) |
 | Planning | `/codex-brainstorm` → `/feasibility-study` → `/tech-spec` | — | — |
@@ -300,7 +300,8 @@ flowchart TD
     subgraph feat ["🔨 Feature Development"]
         F1["/feature-dev"] --> F2["Code + Tests"]
         F2 --> F3["/verify"]
-        F3 --> F4["/codex-review-fast"]
+        F3 --> FT["/codex-test-review"]
+        FT --> F4["/codex-review-fast"]
         F4 --> F5["/precommit"]
         F5 --> F6["/update-docs"]
     end
@@ -309,7 +310,8 @@ flowchart TD
         B1["/issue-analyze"] --> B2["/bug-fix"]
         B2 --> B3["Fix + Regression test"]
         B3 --> B4["/verify"]
-        B4 --> B5["/codex-review-fast"]
+        B4 --> BT["/codex-test-review"]
+        BT --> B5["/codex-review-fast"]
         B5 --> B6["/precommit"]
     end
 
@@ -359,7 +361,7 @@ Real-world scenarios showing which skills to combine and in what order.
 <!-- BEGIN:WHATS-INCLUDED-COUNT -->
 | Category | Count | Examples |
 |----------|-------|---------|
-| Skills | 102 public (102 bundled) | `/project-setup`, `/codex-review-fast`, `/verify`, `/smart-commit`, `/deep-research` |
+| Skills | 103 public (103 bundled) | `/project-setup`, `/codex-review-fast`, `/verify`, `/smart-commit`, `/deep-research` |
 | Agents | 16 | strict-reviewer, verify-app, coverage-analyst, architecture-designer |
 | Hooks | 7 | pre-edit-guard, pre-bash-codex-launch-guard, auto-format, stop reminder, post-compact-auto-loop, post-skill-auto-loop, user-prompt-review-guard |
 | Rules | 16 | auto-loop, auto-loop-project, codex-invocation, scope-discipline, security, testing, git-workflow, self-improvement, context-management |
@@ -396,9 +398,9 @@ To measure your own project — your `CLAUDE.md`, your overrides and the plugin'
 
 <!-- BEGIN:FULL-CATALOG -->
 <details>
-<summary>All 102 public skills</summary>
+<summary>All 103 public skills</summary>
 
-### Development (36)
+### Development (37)
 
 | Skill | Description |
 |-------|-------------|
@@ -430,6 +432,7 @@ To measure your own project — your `CLAUDE.md`, your overrides and the plugin'
 | `/merge-prep` | Pre-merge analysis and preparation. |
 | `/next-step` | Change-aware next step advisor. |
 | `/post-dev-test` | Post-development test completion. |
+| `/pr-artifact` | List, preview and publish GitHub PR verification reports, walkthroughs, review summaries and visual diffs |
 | `/pr-comment` | Post friendly review comments to a GitHub PR — prepare locally, preview, then submit as atomic review. |
 | `/project-setup` | Project configuration initialization. |
 | `/push-ci` | Push to remote and monitor CI. |

@@ -392,7 +392,10 @@ which the created PR's `baseRefOid` must equal — then `task record --pr-base <
 otherwise record nothing (the readback stays `unknown`). An existing PR's base was recorded before the
 push (`/push-ci` § Goal publish step 1), and an update never re-records it. Then CI
 is read with `scripts/ci-readback.js` (authorization contract, Goal publish step 4) — not by this
-skill.
+skill. After that readback, the delivery orchestrator — not this skill, which has returned by then
+— may publish a `sd0x-verification` report from that readback's output, only when the project policy
+or the user's task enables it (`@skills/pr-artifact/references/integration.md`); Goal publish itself
+is not that credential, and the report step changes none of the conditions above.
 
 ### 7. Execute (--execute flag)
 
@@ -488,6 +491,17 @@ every bash fence — while carrying an unquoted `<clean-body-file>`.
 1. Single remediation attempt only — no retry loop
 2. Use pre-sanitized snapshot (do not re-generate from commits)
 3. Fail-fast on GitHub API errors (no retry for transient errors)
+
+### 7c. Verification report (optional, execute-only)
+
+After Step 7b, in the **ordinary** flow, when the PR now exists and `/watch-ci` stored CI evidence
+for its head before it (CI before PR): invoke `/pr-artifact` via Skill to preview `sd0x-verification`
+with `--evidence pending`, and publish it only under `--policy` or `--task-authorized` (otherwise
+report that a preview is available). Under § Goal publish this step does nothing — CI is read
+after this skill returns, and the report follows that readback (integration contract). This step never edits the body or title again, never posts a
+comment instead, and its outcome is reported separately from the PR result — a refused or failed
+report does not undo or fail the PR. Skipped entirely in dry-run, `--stack` and when no evidence
+exists. Contract: `@skills/pr-artifact/references/integration.md`.
 
 ## Multi-PR Mode
 
