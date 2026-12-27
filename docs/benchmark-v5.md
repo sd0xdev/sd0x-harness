@@ -2,7 +2,9 @@
 
 > A small internal comparison run on 2026-12-26: three tasks, one run per setup per task. It describes these six
 > deliveries. It is not a promise about other projects, and it supports no statistical or causal claim.
-> For the short version, see [README § Why v5](../README.md#why-v5).
+> This is the earlier batch, and a project manager assigned the work in both setups. For 5.5.0 and for runs with a
+> direct brief, see [the newer comparison](benchmark-v5-5.md); for the short version, see
+> [README § Compared with no plugin](../README.md#compared-with-no-plugin).
 
 ## What Was Found
 
