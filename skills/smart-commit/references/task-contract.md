@@ -29,7 +29,7 @@ discussion are not tasks: they never start one, and a dirty work tree never make
 | An active task, and this turn continues it — a review round, a retry, a fix after a failed gate, a compaction, a goal continuation, a follow-up within the same request | Keep it. Ask nothing again |
 | An active task, and the user makes a new request | Close the old one (`task end completed` when its endpoint is reached, `partial` when it is not, `cancelled` when abandoned), then start the new one; `task start --supersede` when the old one was neither |
 | The user says "just look", "do not commit" or "do not push" | Record it first as a ceiling — `delivery limit verify` for the first two, `delivery limit commit` for "do not push" — then go on within it. It never adds a commit the task would not have made |
-| The task ended and the user answers its last line ("commit it", "open the PR") | `task resume`, then go on from `task status`; every check runs again |
+| The task ended and the user asks for the next step ("commit it", "open the PR") | `task resume`, handle the request by the authorization contract § Proactive Offer (one commit) or § Task autonomy, "Choosing" (a new endpoint), then go on from `task status`; every check runs again |
 | The user says to stop, or switches branch or worktree themselves | `task end cancelled` |
 
 Whether a turn continues the task or starts a new one is judged at the behaviour layer; when unsure,
@@ -39,11 +39,11 @@ new task a repeated question.
 ## Start sequence
 
 1. **Record.** `review-state.js task start --intent "<one line>"`.
-2. **What done means.** Before choosing how to build it, settle what the user will do with the result and
-   what must be true where it is used for that to work the first time. *How* to build it is yours. What the
+2. **What done means.** The user can do what they came for with the first delivery and see the answer at once.
+   Do it yourself as they would before you hand it over. *How* to build it is yours. What the
    receiving side accepts is a fact: look in the project, its samples and history, and sources you may already
-   read, and check the result against what you find. What only the user knows goes to § Questions now, not into
-   the final report. If a page will behave differently, done includes the test
+   read, and check the result against it. What only the user knows goes to § Questions now, not into the final
+   report. If a page will behave differently, keep that walk-through as the test
    `skills/test-review/references/testing-contract.md` § Behaviour people see on a page asks for.
 3. **Endpoint.** When the user's own message says how far to go, record that for the scope they meant
    (authorization contract § Task autonomy, "Choosing"); then read it back with `review-state.js delivery
@@ -54,8 +54,7 @@ new task a repeated question.
    user's to run: `/install-scripts --skill smart-commit`, committed on its own before the task. Until then the
    work goes on and ends `partial`; never offer a hand-made commit in its place.
 4. **Branch.** § Task branch. A key the user gave goes in the name (§ Jira entry).
-5. **Notice, then work** — one line naming where this task ends, no "continue?":
-   - `verify`: "I will leave the checked change in your work tree, uncommitted."
+5. **Work.** A `verify` task on a clean tree starts without a notice. Otherwise say one line first, no "continue?":
    - `commit`: "This task's changes are committed locally on `<branch>` once every required check passes."
    - `draft-pr`: "Once every required check passes I commit, push to `origin/<branch>`, open or update a
      Draft PR into `<base>` and read its CI."
@@ -83,9 +82,9 @@ who leaves the details to you has given you the *how*; that does not show they k
 Give it to them as a question the user must answer, apart from the details, and build on their reply once
 it says where the fact came from.
 
-Between the notice and the result, write only for a question, a real blocker, or a changed risk or scope —
-not for each round, and not to say you are still waiting. The result leads with what now works, the risks
-that matter and what is blocked; details when asked, and a commit or PR is offered at most once per task; a push line held back by a goal is said when the goal ends.
+Until the result, write only for a question, a real blocker, or a changed risk or scope — not for each round,
+and not to say you are waiting. The result leads with what now works, then the risks that matter, what is
+blocked and where the change is (uncommitted, committed or in a PR); details when asked.
 
 ## Jira entry
 
@@ -173,7 +172,7 @@ committed`, which compares the whole committed tree with the digest the gates pa
 
 `active` → `completed` (the endpoint's evidence is all there — `task end completed` checks it and refuses
 otherwise), `partial` (stopped short: say what is missing), `cancelled` or `superseded`. A local task ends
-with its commit; it does not wait for a PR merge.
+with its commit; it does not wait for a PR merge (a `verify` task ends with its checks).
 Ended records go to the task history beside the state; the next request starts a new identity.
 
 ## Delivery

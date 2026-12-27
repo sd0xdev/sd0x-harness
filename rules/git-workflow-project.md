@@ -38,7 +38,7 @@ mapping is published in `git-workflow.md` § Project Customization. Every headin
 
 ## Offer Mode
 
-<!-- on (default) · commit-only · off — whether the model offers a commit or push once the
+<!-- off (default) · on · commit-only — whether the report also offers a commit or push once the
      gates pass (read by review-state.js offer; git-workflow.md § Proactive Offer). Bare value, no
      trailing comment. -->
 

@@ -349,7 +349,8 @@ function overrideSetting(root, heading, allowed, dflt, closed) {
   const value = m[1].split('\n').map((l) => l.trim()).find((l) => l.length > 0);
   return allowed.includes(value) ? value : dflt;
 }
-const offerMode = (root) => overrideSetting(root, 'Offer Mode', ['on', 'commit-only', 'off'], 'on', 'off');
+// Off unless the project turns it on: a finished change is reported, not followed by an invitation.
+const offerMode = (root) => overrideSetting(root, 'Offer Mode', ['on', 'commit-only', 'off'], 'off', 'off');
 
 // Files the push kind would publish: commits ahead of the upstream, or of the default branch's
 // merge-base when there is none. null = cannot tell, which never yields a push kind.

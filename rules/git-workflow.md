@@ -45,8 +45,8 @@ PR workflow: Develop -> /codex-review-fast -> /precommit -> /pr-review -> PR
 
 A plain change request runs to its delivery endpoint — `verify`, `commit` or `draft-pr`, read
 with `review-state.js delivery`; none chosen means `verify` — with no `/goal`, menu or start command.
-Work that ends uncommitted or unpushed is offered in the report's last line when
-`review-state.js offer --format=json` returns `offer: true`, never as a blocking question or a command to paste.
+The report says what is left uncommitted or unpushed; it offers more only when
+`review-state.js offer` returns `offer: true` (`## Offer Mode`, off by default).
 `/smart-commit --execute` and `/push-ci` run only on the user's reply or request, or a
 credential replacing the question: Goal mode, Auto commit, Task publish or Goal publish.
 

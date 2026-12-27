@@ -33,41 +33,34 @@ Authorization is never a reason to skip review: Register #5 and #6 remain Anchor
 
 ## Proactive Offer
 
-When a change's gates have passed and its task ends short of a commit or a push, say so and offer the
-next step in one line (git-autonomy FR-1, FR-4, FR-14, FR-16; R9). This section is Default tier; it decides *when*
-and *how* to offer, and grants nothing — what runs next is authorized by the user's own reply, or by the
-workflow's own approval where the reply does not name the operation.
+A task that ends short of a commit or a push reports where the change is and stops there. The offer below is
+for a project that set `## Offer Mode` to `on` or `commit-only`; unset, it is off (git-autonomy FR-1, FR-4, FR-14,
+FR-16; R9). This section is Default tier; it decides *when* and *how* to offer, and grants nothing — what runs next
+is authorized by the user's own reply, or by the workflow's own approval where the reply does not name the operation.
 
-- **When**: the plugin's own `scripts/review-state.js offer --format=json` (an older project copy repeats itself) returns `offer: true` — while a user goal
+- **When**: the plugin's own `scripts/review-state.js offer --format=json` returns `offer: true`; it already applies
+  every condition, so do not re-derive them, and never offer when it returns `false` or what the user has ruled out.
+  A task that delivers itself (§ Task autonomy) is reported, not offered; while a user goal
   is active (Goal mode conditions 1–2) the commit follows § Task autonomy's Auto commit where it applies, else Goal mode (else a commit-only line), and no push is offered
-  until the goal ends, then once as the deferred line. It already
-  applies every condition — required gates passed at the current digest, a real branch, no push
-  kind on a protected branch, the project's `## Offer Mode`, once per passing digest and, the deferred line aside, once per running task. Do not
-  re-derive them; do not offer when it returns `false`, nor what the user has just ruled out. Where § Task autonomy applies it replaces
-  the line: a task that delivers itself is reported, not offered.
+  until the goal ends, then once as the deferred line.
 - **How**: the last line of the result report, never a blocking question: what is uncommitted or
   unpushed, that a reply is enough to go on — `kind` `commit+push`: commit, or open a Draft PR;
   `commit`: commit; `push`: push — and that "from now on" keeps the answer for this repository
-  (§ Task autonomy, "Choosing"). The task is finished without an answer; never wait for one.
-  Options in an AskUserQuestion are for a user who asks what the choices are.
-- **When it is shown**, run `review-state.js offer-shown <digest>`, so it is not said
-  again; the deferred line adds `--deferred` to each `offer`/`offer-shown` call.
-- **On the answer**: a reply that asks for the commit authorizes that one commit (user-authorized
-  execution) — print the plan and run it, without a second question. `/push-ci` keeps its own approval,
+  (§ Task autonomy, "Choosing"). Then run `review-state.js offer-shown <digest>`;
+  the deferred line adds `--deferred` to each `offer`/`offer-shown` call.
+- **When the user asks for the commit, push or Draft PR** — answering that line, or on their own: a request for
+  the commit authorizes that one commit (user-authorized execution) — print the plan and run it, without a second
+  question. `/push-ci` keeps its own approval,
   and a protected branch, a force form and every judgement question still ask. First re-read the gates (`review-state.js check --format=json`)
-  and the branch: if either changed since the line was shown, close the gate or say what changed.
+  and the branch: if either changed since the report, close the gate or say what changed.
   Commit → `/smart-commit --execute`; push → `/push-ci`. Draft PR → `task resume` (the task had ended; its
   baseline, declared paths and commits come back and every check runs again), `delivery set draft-pr
   --scope task`, Auto commit for what is uncommitted, then the publish sequence. No task to resume, or a check that
   refuses → the ordinary workflows with their own approvals.
-- **Never text to copy**: whenever you would suggest `/smart-commit --execute`, `/push-ci` or
-  `/deploy-flow` as a next step, say it in plain words and invoke the skill when the user agrees;
-  never print the command for the user to paste. An unsolicited suggestion mentions a push only where
-  `offer` would allow a push kind; only the user's explicit request puts `/push-ci` on a protected
-  branch.
-- **Never unasked**: do not invoke `/smart-commit --execute` or `/push-ci` except on the user's
+- **Never unasked, never text to copy**: do not invoke `/smart-commit --execute` or `/push-ci` except on the user's
   reply or explicit request — the exceptions are Goal mode, below, which covers
-  commits only, and the § Task autonomy credentials.
+  commits only, and the § Task autonomy credentials. Run the skill when the user agrees; never print its
+  command for them to paste.
 - **Goal mode** (git-autonomy FR-17, maintainer decision 2026-09-24): while a goal is active, the
   model may run `/smart-commit --execute` without the per-use question, when all four hold, each
   re-checked before every commit:

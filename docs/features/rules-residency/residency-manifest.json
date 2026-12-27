@@ -78,7 +78,7 @@
         "scripts/commit-msg-guard.sh",
         "skills/smart-commit/scripts/smart-commit-execute.sh"
       ],
-      "chars": 6930,
+      "chars": 6896,
       "lines": 61
     },
     {
@@ -175,7 +175,7 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 4885,
+      "chars": 4891,
       "lines": 114
     }
   ]

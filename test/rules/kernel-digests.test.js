@@ -76,7 +76,7 @@ const PINS = {
     "Exception": "a9563868b6c0235edd283eda31ce04f24d1e2e7bc0dc04fe06a2aec1dafbbeb5",
     "Prohibited": "d7893f6a876b1f3a91423c00302f9ca83198955651c9a00d52df8550d18ae54f",
     "Push safety": "01ccd38d39f59fe2138c42dd3cd02f221dd9cbf801e8ee43a30586672c3a9a2f",
-    "Proactive Offer": "04d65f9724a823cfd022f346715d888a5c8556b74711bf8b9913d48066d6b58f",
+    "Proactive Offer": "faa307b22dbb1d57359b85c7c8a41a718984a0dd57144e7595adf85bd0c482ea",
     "Project Customization": "6e1295fbeecd7709c1802196bfb7921781846a51be2ba3920171ce0fe4ef815d",
   },
   "rules/logging.md": {

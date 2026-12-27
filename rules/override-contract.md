@@ -65,7 +65,7 @@ list, the enumerated workflow grants, the attribution rule, the default protecte
 | `## Branch Naming` | Setting — replaces `git-workflow.md`'s `Branches:` line | Default |
 | `## Commit Format` | Setting — replaces `git-workflow.md`'s `Commit:` line | Default |
 | `## Protected Branches` | Setting — an additions list unioned with the default set, read by `scripts/protected-branches.sh`; there is no removal syntax, and a removal attempt or parse error makes every branch read as protected | Default — the default set itself is Anchor (Register #4) and cannot shrink |
-| `## Offer Mode` | Setting — `on` (default) · `commit-only` · `off`, read by `review-state.js offer` (`git-workflow.md` § Proactive Offer); `/claude-health` validates the value | Default |
+| `## Offer Mode` | Setting — `off` (default) · `on` · `commit-only`, read by `review-state.js offer` (`git-workflow.md` § Proactive Offer); `/claude-health` validates the value | Default |
 | `## Deploy Workflow` | Setting — the declared `merge` / `run` steps, read by `/deploy-flow`; `/claude-health` validates the lines | Default — the steps run only under `/deploy-flow`'s own Register #4 entry and its per-step approval |
 | `## Run Steps` | Setting — `print` (default) · `execute`, read by `/deploy-flow`; the scaffold states the run-script risk | Default |
 | `## Goal Commit` | Setting — `on` (default) · `off`, read by `review-state.js goal-commit` (`git-workflow.md` § Proactive Offer, "Goal mode"); `off` only narrows | Default |
