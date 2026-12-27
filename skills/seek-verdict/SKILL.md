@@ -10,7 +10,7 @@ description: "Independent second-opinion verification for any finding. Use when:
 
 - General code review (use `/codex-review-fast`)
 - Architecture debates (use `/codex-brainstorm`)
-- Nit findings with no dismiss intent (use `[NIT_DEFERRED]`)
+- Nit findings nobody asked to verify (they stay in the review report)
 
 ## Intent x Severity
 
@@ -48,9 +48,13 @@ sequenceDiagram
     Note over X: Independent research<br/>git status / grep / cat
     X-->>S: verdict + confidence + evidence
     Note over S: Phase C: Policy Mapping (intent x severity)
-    alt intent=dismiss + P2/Nit
-        S-->>C: DISMISS_VERIFIED / FIX_REQUIRED (automated)
-    else intent=dismiss + P0/P1
+    alt intent=dismiss, ACTIONABLE at confidence >= 0.70
+        S-->>C: FIX_REQUIRED (any severity)
+    else intent=dismiss, uncertain or below threshold
+        S-->>C: NEED_HUMAN
+    else intent=dismiss, NON_ACTIONABLE at threshold, P2/Nit
+        S-->>C: DISMISS_VERIFIED (automated)
+    else intent=dismiss, NON_ACTIONABLE at threshold, P0/P1
         S-->>C: DISMISS_CANDIDATE + Need Human (human gate)
     else intent=confirm/clarify
         S-->>C: [SEEK_VERDICT] informational result

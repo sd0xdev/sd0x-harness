@@ -91,7 +91,7 @@ sandbox 与 approval policy 由 adapter 为每次派发自行固定，因此都�
 |------|--------------------|-----------------|
 | Hook 角色 | 发出下一条要执行的命令 | 打印提醒 + `[AUTO_LOOP_STATE]` 事实——change class、各 plane 的 verdict 状态 |
 | 完成判定 | 脚本化的步骤序列（「修复 → 立即重新审查」） | 终态完成不变量：change class 所要求的每一道 gate 都在最后一次编辑之后通过 |
-| 规则效力 | 一刀切——每条规则读起来都是强制的 | 三个层级：**Anchor**（绝不偏离）、**Default**（声明信号后可偏离）、**Guidance**（建议性） |
+| 规则效力 | 一刀切——每条规则读起来都是强制的 | 三个层级：**Anchor**（绝不偏离）、**Default**（依情境判断，影响重大时说明）、**Guidance**（建议性） |
 | 审查深度 | 默认拉满 | 按风险分档（`fast` / `standard` / `thorough`）；安全与数据完整性一律升档 |
 | 检测到卡壳／触发轮次上限 | 移交人类 | 首次触发：结构化自我诊断 + 一次有边界的调整，然后继续——除非命中人类出口（安全/数据完整性、架构级变更、需求歧义）；同一改动在诊断后再次触发上限：一律交给人类 |
 
@@ -99,7 +99,7 @@ sandbox 与 approval policy 由 adapter 为每次派发自行固定，因此都�
 
 | 所有者 | 拥有 |
 |--------|------|
-| **模型** | 批处理、时机、审查深度升档、Default 层级的偏离（声明后继续工作） |
+| **模型** | 批处理、时机、审查深度升档、Default 层级的偏离（继续工作，重大的才说明） |
 | **Harness** | 与 digest 绑定的提醒状态、git 层守卫（`commit-msg` 由 `/codex-setup init` 安装、`pre-push` 为 opt-in）、封闭的 anchor 集合 |
 | **人类** | 不可逆的批准（push、commit、merge）与列举出的出口点 |
 
@@ -115,7 +115,7 @@ v4 改变的是*由谁决定路径*：模型在一个封闭的 anchor 集合之�
 |----------|----------|----------|
 | **启动核心** | `CLAUDE.md` 与 9 条没有 `paths:` frontmatter 的插件规则，加上你未限定路径的 `*-project.md` 覆盖文件 | 每个 session 启动时 |
 | **按路径加载的规则** | `testing.md`、`docs-writing.md`、`docs-numbering.md`、`override-contract.md` 和 `testing-project.md` | Claude 读取或编辑匹配路径的文件时 |
-| **Contract** | `skills/*/references/` 下的详细流程：审查循环、范围、推送授权、测试与文档 | 识别出情境并读取该 contract 时；`CLAUDE.md` 的 § Contract Triggers 表把八种情境对应到各自的 contract |
+| **Contract** | `skills/*/references/` 下的详细流程：审查循环、范围、推送授权、测试与文档 | 识别出情境并读取该 contract 时；`CLAUDE.md` 的 § Contract Triggers 表把九种情境对应到各自的 contract |
 
 - **读取失败时，它所管辖的操作会停止**，不会凭记忆继续。contract 随插件一起发布，因此在没有插件的项目里单独复制规则，就没有内容可读。
 - **路径匹配会自动加载，contract 不会。** 需要通过触发表、常驻规则中的指引、执行该工作的 skill，或提醒事实中仅供参考的 `procedure_hint` 才会读到。
@@ -157,7 +157,7 @@ sd0x-dev-flow 是一个 reference implementation。下表的每一行都把一�
 | 6 | **Defense-in-depth safety** | 已安装的 git 层守卫保持硬性——commit-msg-guard 在 `/codex-setup init` 安装过的地方生效（Claude 插件加 `/project-setup` 不会安装它），走 `/dev/tty` 的 pre-push-gate 则在 opt-in 后生效；编辑期的 pre-edit-guard 仍会阻断敏感路径编辑（安全守卫，非工作流强制——需要 `jq`，缺 jq 时守卫不会启动）；Stop hook 只做提醒——把守不可逆操作的那几层保留了牙齿，审查层则按设计转为建议性 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator split** | Codex 审查 Claude 写的东西，自行研究 repo——绝不喂结论让它确认 | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
 | 8 | **Incremental progress tracking** | 证据驱动的卡壳纪律：连续三轮 review 都没关掉任何 finding——由模型根据 review 报告自行计数——触发结构化的停滞分类与一次有边界的调整。按 tier 的轮次预算（默认 6 / 15 / 30，可覆写为 3–50）退居 runaway backstop，首次触发上限时跑同一套诊断，并保留列举出的人类出口 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis；详见 `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop safety gates** | 每次 `/push-ci` push 之前的 `AskUserQuestion` 批准——该批准始终必要，而且在未安装 opt-in 的 `pre-push` hook、或 hook 没有询问时，就是全部的授权。已安装时，hook 会在两种情况下通过 `/dev/tty` 询问：推送到保护分支，以及改写他人可能持有的 ref（unshared 确认）；没有 lease 的非 fast-forward push 在这两者之前就会被拒绝 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 9 | **Human-in-the-loop safety gates** | 每次 `/push-ci` push 之前的 `AskUserQuestion` 批准——除非适用 Goal publish（为你设定的目标、在已采用的 `goal_publish: draft` 政策且检查通过下，对非保护分支的普通 push），否则始终必要，而且在未安装 opt-in 的 `pre-push` hook、或 hook 没有询问时，就是全部的授权。已安装时，hook 会在两种情况下通过 `/dev/tty` 询问：推送到保护分支，以及改写他人可能持有的 ref（unshared 确认）；没有 lease 的非 fast-forward push 在这两者之前就会被拒绝 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **Self-improvement loop** | 纠正 → 记录 lesson → 累计 3 次以上后晋升为 rule | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | 经过实测的启动核心（Anchor Register、门禁、tier 与 contract 索引），详细流程放在 contract 中，遇到对应情境时才读取；读取失败时会停止它所管辖的操作（[为什么是 v5](#为什么是-v5)） | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md)（§ Contract Triggers） |
 
@@ -203,7 +203,7 @@ sequenceDiagram
     C->>C: Gate on the tier's blocking severity
 
     alt Blocking findings
-        C->>C: Fix them (sub-threshold: log and move on)
+        C->>C: Fix them (sub-threshold: stays in the report)
         alt R-a 阈值（3 次 reply；override 2–6）或 R-b 上下文过长
             C->>X: 在新 thread 上全新首次分派（冻结 baseline 随行）
             X-->>C: 全新报告
@@ -236,7 +236,7 @@ sequenceDiagram
 
 配置的 tier 是底线，不是上限——当改动值得时模型会升档，而安全或数据完整性改动无论配置为何，一律以 `thorough` 审查。
 
-**80 分就是及格。** 低于该 tier blocking 门槛的 findings 会被记录（`[NIT_DEFERRED]`——review 报告中的一种报告惯例；没有任何东西会持久化它），loop 直接进 `/precommit`——不多一次修正、不多一轮 review。这些项目会在 `/codex-review-branch` 做深度审查时被捡回来。
+**80 分就是及格。** 低于该 tier blocking 门槛的 findings 留在 review 报告里，loop 直接进 `/precommit`——不欠修正，也不欠多一轮 review。值得顺手处理的小建议由模型决定，改了就照常重审。这些项目会在 `/codex-review-branch` 做深度审查时被捡回来。
 
 上面的轮次上限是刻意放宽的，因为**上限分不出正在收敛的循环和空转的循环**——两者都停在同一个数字。能分出来的是证据：连续三轮 review 都没有关掉任何 finding——由模型根据 review 报告自行计数，通常比触发上限早很多轮——触发下面这套诊断。上限退居 runaway backstop。
 
@@ -509,7 +509,7 @@ flowchart TD
 
 16 条规则 + 7 个钩子。规则是分层级的契约：在 13 个由插件管理的 rule 文件中，`discretion.md` 把其余 12 个的每条指令解析为 Anchor / Default / Guidance 三者中的确切一个，3 个用户自有的 override 文件则在其父规则之下以 Anchor 优先的方式解析。其中九条插件规则在启动时加载，四条在读到匹配路径的文件时加载；详细流程放在按需读取的 contract 中（[为什么是 v5](#为什么是-v5)、[docs/rules.md](docs/rules.md)）。Hook 的组成是 4 个建议性提醒 hook，加上 1 个自动格式化与 2 个会阻断的守卫。提醒角色各不相同：Stop 与 post-compact hook 从与 digest 绑定的状态（`review-state.js`）打印待偿 gate 提醒，prompt hook 打印 `[AUTO_LOOP_STATE]` 事实行，post-skill hook 打印固定的 gate 顺序行，post-compact hook 另外重新注入 git 基线；审查层永不阻断——pre-edit-guard 仍会阻断敏感路径编辑（安全守卫，需要 `jq`，缺 jq 时不会启动），pre-bash-codex-launch-guard 会阻断把进度导离任务面板的 Codex dispatch 启动命令，硬性 gate 位于 git 层（commit-msg-guard 由 `/codex-setup init` 安装；pre-push-gate 为 opt-in）。
 
-**Plugin 会执行与连接的对象。** Review 技能会调用 [Codex CLI](https://github.com/openai/codex)，按你自己的 Codex 配置，把每次的 review prompt 以及 Codex 在只读 sandbox 中读取的仓库文件发送给 OpenAI。Git 与 CI 技能会调用 `gh`，连接 GitHub 处理 pull request、CI run 与 `gh stack` 扩展；push 只在你逐次批准后才执行。`/deep-research` 等研究类技能会抓取网页。Hooks 只在本机运行 plugin 自带的 shell 与 Node 脚本，post-edit 格式化只在项目的 `node_modules/.bin` 中有 `prettier`，或项目有 Prettier 配置文件且 `PATH` 上有 `prettier` 时才运行——没有任何 hook 会下载东西。
+**Plugin 会执行与连接的对象。** Review 技能会调用 [Codex CLI](https://github.com/openai/codex)，按你自己的 Codex 配置，把每次的 review prompt 以及 Codex 在只读 sandbox 中读取的仓库文件发送给 OpenAI。Git 与 CI 技能会调用 `gh`，连接 GitHub 处理 pull request、CI run 与 `gh stack` 扩展；push 只在你逐次批准后，或为你设定的目标适用 Goal publish 时才执行。`/deep-research` 等研究类技能会抓取网页。Hooks 只在本机运行 plugin 自带的 shell 与 Node 脚本，post-edit 格式化只在项目的 `node_modules/.bin` 中有 `prettier`，或项目有 Prettier 配置文件且 `PATH` 上有 `prettier` 时才运行——没有任何 hook 会下载东西。
 
 **用量上限的收尾额度（wrap-up）。** Claude 订阅在任务途中达到用量上限时，近期的 Claude Code 版本可能给 Claude 一小段额度，用来收尾到一个停止点。这能让变更停在干净的状态，但不会关闭任何 gate：仍欠着的 review 或 `/precommit` 依然欠着，而收尾期间 Stop hook 的提醒可能不会出现，所以把工作视为完成之前，请先看 `review-state.js check` 或下一条 `[AUTO_LOOP_STATE]`。这是宿主（host）的行为，此处只做文档说明，本仓库并未测试。
 

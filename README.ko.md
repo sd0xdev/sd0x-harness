@@ -91,7 +91,7 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 |------|-------------------|----------------|
 | Hook의 역할 | 다음에 실행할 명령어를 내보냄 | Reminder + `[AUTO_LOOP_STATE]` 사실을 출력 — 변경 클래스, plane별 verdict 상태 |
 | 완료 | 스크립트된 단계 시퀀스 ("수정 → 즉시 재리뷰") | 종결 완료 불변식(terminal completion invariant): 변경 클래스가 요구하는 모든 gate가 마지막 편집 이후 통과했어야 함 |
-| 규칙의 강제력 | 균일 — 모든 규칙이 의무로 읽힘 | 3개 tier: **Anchor** (절대 이탈 불가), **Default** (신호를 명시하고 이탈 가능), **Guidance** (권고) |
+| 규칙의 강제력 | 균일 — 모든 규칙이 의무로 읽힘 | 3개 tier: **Anchor** (절대 이탈 불가), **Default** (맥락에 따라 판단하고 중요할 때 설명), **Guidance** (권고) |
 | 리뷰 깊이 | 기본적으로 최대 | 위험도에 비례하는 tier (`fast` / `standard` / `thorough`); 보안과 데이터 무결성은 항상 상향 |
 | 정체 감지 / 라운드 상한 도달 | 사람에게 인계 | 첫 발화: 구조화된 자가 진단 + 한 번의 제한된 조정 후 재개 — 단, human exit가 적용되는 경우는 예외 (보안/데이터 무결성, 아키텍처 수준 변경, 요구사항 모호성); 진단 이후 같은 변경이 다시 상한에 도달하면: 항상 사람에게 |
 
@@ -99,7 +99,7 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 | 소유자 | 소유 범위 |
 |--------|-----------|
-| **모델** | 배치, 타이밍, 리뷰 깊이 상향, Default tier 이탈 (명시한 뒤 계속 작업) |
+| **모델** | 배치, 타이밍, 리뷰 깊이 상향, Default tier 이탈 (계속 작업하고 중요한 것만 설명) |
 | **Harness** | Digest 기반 reminder 상태, git 레벨 가드 (`commit-msg`는 `/codex-setup init`이 설치, `pre-push`는 opt-in), 닫힌 anchor 집합 |
 | **사람** | 되돌릴 수 없는 승인 (push, commit, merge)과 열거된 exit 지점 |
 
@@ -115,7 +115,7 @@ v4가 바꾼 것은 *누가 경로를 고르는가*입니다. 모델은 닫힌 a
 |-----------|-------------|------|
 | **시작 시 핵심** | `CLAUDE.md`와 `paths:` frontmatter가 없는 플러그인 규칙 9개, 그리고 경로가 지정되지 않은 `*-project.md` 오버라이드 | 매 세션 시작 시 |
 | **경로 지정 규칙** | `testing.md`, `docs-writing.md`, `docs-numbering.md`, `override-contract.md`, `testing-project.md` | Claude가 일치하는 파일을 읽거나 편집할 때 |
-| **Contract** | `skills/*/references/` 아래의 세부 절차: 리뷰 루프, 범위, push 승인, 테스트, 문서 | 상황을 인식하고 해당 contract를 읽을 때. `CLAUDE.md`의 § Contract Triggers 표가 8가지 상황을 각 contract에 대응시킵니다 |
+| **Contract** | `skills/*/references/` 아래의 세부 절차: 리뷰 루프, 범위, push 승인, 테스트, 문서 | 상황을 인식하고 해당 contract를 읽을 때. `CLAUDE.md`의 § Contract Triggers 표가 9가지 상황을 각 contract에 대응시킵니다 |
 
 - **읽기에 실패하면 그 contract가 관할하는 작업은 멈춥니다.** 기억에 의존해 진행하지 않습니다. contract는 플러그인과 함께 배포되므로, 플러그인 없이 프로젝트에 규칙만 복사하면 읽을 것이 없습니다.
 - **경로 일치는 자동이지만 contract는 그렇지 않습니다.** 트리거 표, 상주 규칙의 안내, 작업을 실행하는 skill, 또는 reminder 사실에 담긴 참고용 `procedure_hint`를 통해 읽힙니다.
@@ -157,7 +157,7 @@ sd0x-dev-flow는 그 reference implementation입니다. 아래 각 행은 harnes
 | 6 | **Defense-in-depth 안전장치** | 설치된 git 레벨 가드는 그대로 강제됩니다 — commit-msg-guard는 `/codex-setup init`으로 설치한 곳에서 작동하고(Claude 플러그인과 `/project-setup`으로는 설치되지 않음), `/dev/tty`를 통한 pre-push-gate는 opt-in한 경우에 작동합니다; 편집 시점의 pre-edit-guard는 민감 경로 편집을 여전히 차단하고(보안 가드이며 워크플로 강제가 아님 — `jq`가 필요하며, jq가 없으면 가드가 작동하지 않음), Stop hook은 reminder를 출력합니다 — 되돌릴 수 없는 동작을 막는 레이어는 강제력을 유지하고, 리뷰 레이어는 의도적으로 권고형이 되었습니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator 분리** | Codex가 Claude의 결과물을 리뷰하며 저장소를 직접 조사 — 결론을 건네받아 승인만 하는 일은 없음 | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
 | 8 | **점진적 진행 추적** | 증거 기반 정체 규율: finding을 하나도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 리뷰 리포트로부터 직접 셉니다 — 구조화된 정체(stall) 분류와 한 번의 제한된 조정을 트리거합니다. Tier별 라운드 예산 (기본 6 / 15 / 30, 3–50으로 오버라이드 가능) 은 폭주 방지용 백스톱으로 물러나며, 첫 상한 도달 시에도 같은 진단을 수행하고, human exit는 열거되어 있음 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 자세한 내용은 `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop 안전 게이트** | 모든 `/push-ci` push 전 `AskUserQuestion` 승인 — 이 승인은 항상 필요하며, opt-in인 `pre-push` hook이 없거나 hook이 묻지 않는 경우에는 그것이 인가의 전부입니다. hook이 설치되어 있으면 두 경우에 `/dev/tty`로 묻습니다: 보호 브랜치로의 push, 그리고 다른 사람이 가지고 있을 수 있는 ref를 다시 쓰는 push(unshared 확인). lease 없는 non-fast-forward push는 그 둘보다 먼저 거부됩니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 9 | **Human-in-the-loop 안전 게이트** | 모든 `/push-ci` push 전 `AskUserQuestion` 승인 — Goal publish(사용자가 설정한 goal을 위해, 채택된 `goal_publish: draft` 정책과 검사 통과 아래 보호되지 않은 브랜치로 하는 일반 push)가 적용되는 경우를 제외하면 항상 필요하며, opt-in인 `pre-push` hook이 없거나 hook이 묻지 않는 경우에는 그것이 인가의 전부입니다. hook이 설치되어 있으면 두 경우에 `/dev/tty`로 묻습니다: 보호 브랜치로의 push, 그리고 다른 사람이 가지고 있을 수 있는 ref를 다시 쓰는 push(unshared 확인). lease 없는 non-fast-forward push는 그 둘보다 먼저 거부됩니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **자기 개선 루프** | 지적 → lesson 기록 → 3회 이상 재발 시 rule로 승격 | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | 측정된 시작 시 핵심(Anchor Register, 게이트, tier, contract 색인)과, 해당 상황에서 읽는 contract에 둔 세부 절차. 읽기에 실패하면 관할하는 작업이 멈춥니다([왜 v5인가](#왜-v5인가)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
 
@@ -203,7 +203,7 @@ sequenceDiagram
     C->>C: Gate on the tier's blocking severity
 
     alt Blocking findings
-        C->>C: Fix them (sub-threshold: log and move on)
+        C->>C: Fix them (sub-threshold: stays in the report)
         alt R-a 임계값(리플라이 3회; override 2–6) 또는 R-b 컨텍스트 초과
             C->>X: 새 스레드에서 새 첫 디스패치(동결 baseline 동반)
             X-->>C: 새 리포트
@@ -236,7 +236,7 @@ sequenceDiagram
 
 설정된 tier는 상한선이 아니라 기준선(baseline)입니다 — 변경이 그럴 만하면 모델이 상향하고, 보안이나 데이터 무결성 변경은 무엇이 설정되어 있든 항상 `thorough`로 리뷰됩니다.
 
-**80점이면 합격입니다.** tier의 blocking 기준 아래 findings는 기록되고(`[NIT_DEFERRED]` — 리뷰 리포트 안의 보고 규약일 뿐, 아무것도 이를 저장하지 않습니다) 루프는 곧바로 `/precommit`으로 진행합니다. 추가 수정 패스도, 추가 리뷰 라운드도 없습니다. 이 항목들은 다음에 `/codex-review-branch`로 깊이 리뷰할 때 다시 다뤄집니다.
+**80점이면 합격입니다.** tier의 blocking 기준 아래 findings는 리뷰 리포트에 남고 루프는 곧바로 `/precommit`으로 진행합니다. 수정 패스도 추가 리뷰 라운드도 필수가 아닙니다. 처리할 가치가 있는 작은 제안을 고칠지는 모델이 판단하며, 수정하면 평소처럼 다시 리뷰합니다. 이 항목들은 다음에 `/codex-review-branch`로 깊이 리뷰할 때 다시 다뤄집니다.
 
 위의 라운드 상한은 의도적으로 느슨합니다. **상한은 수렴 중인 루프와 헛도는 루프를 구별하지 못하기** 때문입니다 — 둘 다 같은 숫자에서 멈춥니다. 구별해 주는 것은 증거입니다: 아무 finding도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 리뷰 리포트로부터 직접 세며, 보통 상한 도달보다 훨씬 이릅니다 — 아래의 진단이 촉발됩니다. 상한은 폭주 방지용 백스톱으로 남습니다.
 
@@ -509,7 +509,7 @@ flowchart TD
 
 16개 규칙 + 7개 Hook. 규칙은 tier화된 계약입니다: 플러그인이 관리하는 규칙 파일 13개 중 `discretion.md`가 나머지 12개의 모든 지시를 Anchor / Default / Guidance 중 정확히 하나로 해석하고, 사용자 소유의 오버라이드 파일 3개는 상위 규칙 아래에서 Anchor 우선으로 해석됩니다. 플러그인 규칙 중 9개는 시작 시, 4개는 일치하는 파일을 읽을 때 로드되며, 세부 절차는 필요할 때 읽는 contract에 있습니다([왜 v5인가](#왜-v5인가), [docs/rules.md](docs/rules.md)). Hook 구성은 4개의 권고형 reminder hook에 자동 포매터 1개와 차단형 가드 2개를 더한 것입니다. reminder 역할은 hook마다 다릅니다: Stop과 post-compact hook은 digest 기반 상태(`review-state.js`)로부터 미완료 gate reminder를 렌더링하고, prompt hook은 `[AUTO_LOOP_STATE]` 사실 라인을, post-skill hook은 고정된 gate 순서 라인을 출력하며, post-compact hook은 추가로 git baseline을 재주입합니다. 리뷰 레이어는 아무것도 차단하지 않습니다 — pre-edit-guard는 민감 경로 편집을 여전히 차단하고(보안 가드, `jq` 필요 — 없으면 작동하지 않음), pre-bash-codex-launch-guard는 진행 상황을 작업 패널 밖으로 돌리는 Codex dispatch 실행을 차단하며, 강제 gate는 git 레벨에 있습니다 (commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
 
-**플러그인이 실행하고 연결하는 대상.** 리뷰 스킬은 [Codex CLI](https://github.com/openai/codex)를 호출하며, 사용자 자신의 Codex 설정에 따라 각 리뷰 프롬프트와 Codex가 읽기 전용 sandbox에서 읽은 저장소 파일을 OpenAI로 전송합니다. Git·CI 스킬은 `gh`를 호출해 pull request, CI run, `gh stack` 확장을 위해 GitHub에 연결합니다. push는 매번 사용자가 승인한 뒤에만 실행됩니다. `/deep-research` 등 리서치 스킬은 웹 페이지를 가져옵니다. Hooks는 플러그인에 포함된 shell·Node 스크립트를 로컬에서 실행할 뿐이며, post-edit 포매터는 프로젝트의 `node_modules/.bin`에 `prettier`가 있거나, 프로젝트에 Prettier 설정 파일이 있고 `PATH`에 `prettier`가 있을 때만 그것을 실행합니다. 무언가를 다운로드하는 hook은 없습니다.
+**플러그인이 실행하고 연결하는 대상.** 리뷰 스킬은 [Codex CLI](https://github.com/openai/codex)를 호출하며, 사용자 자신의 Codex 설정에 따라 각 리뷰 프롬프트와 Codex가 읽기 전용 sandbox에서 읽은 저장소 파일을 OpenAI로 전송합니다. Git·CI 스킬은 `gh`를 호출해 pull request, CI run, `gh stack` 확장을 위해 GitHub에 연결합니다. push는 매번 사용자가 승인한 뒤, 또는 사용자가 설정한 goal에 Goal publish가 적용될 때만 실행됩니다. `/deep-research` 등 리서치 스킬은 웹 페이지를 가져옵니다. Hooks는 플러그인에 포함된 shell·Node 스크립트를 로컬에서 실행할 뿐이며, post-edit 포매터는 프로젝트의 `node_modules/.bin`에 `prettier`가 있거나, 프로젝트에 Prettier 설정 파일이 있고 `PATH`에 `prettier`가 있을 때만 그것을 실행합니다. 무언가를 다운로드하는 hook은 없습니다.
 
 **사용량 한도의 wrap-up.** Claude 구독이 작업 도중 사용량 한도에 도달하면, 최근 Claude Code 버전은 작업을 멈출 지점까지 마무리할 수 있도록 Claude에게 작은 허용량을 줄 수 있습니다. 변경을 깨끗한 상태로 끝내는 데 도움이 되지만 게이트를 닫지는 않습니다. 남아 있는 리뷰나 `/precommit`은 여전히 남아 있으며, 이 허용량 동안에는 Stop hook의 알림이 나타나지 않을 수 있으므로, 작업을 완료로 보기 전에 `review-state.js check` 또는 다음 `[AUTO_LOOP_STATE]` 줄을 확인하세요. 이는 호스트의 동작으로, 여기서는 문서로만 설명하며 이 저장소에서 테스트하지 않습니다.
 
