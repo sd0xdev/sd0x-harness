@@ -50,21 +50,28 @@ disagreement between them is a defect in the summary.
 
 ## Stall Detection
 
-A cap answers "how long has this gone on"; what matters is "is anything moving". Since hook-lightweighting nothing counts this for you — you answer it from the review reports in front of you.
+A cap answers "how long has this gone on"; what matters is "is anything moving". You name the open findings; `review-state.js loop` does the counting.
 
-A **stall round** is one where the gate is still blocked, findings are outstanding and the round closed none of them. Count findings, not severities. **3** consecutive stall rounds is the signal to stop fixing and diagnose. Closing a finding — or leaving none outstanding — resets the streak; a round you cannot compare per-finding holds it where it was (**absence is not a signal**).
+Note every round with one key per finding that still blocks, the same key while it is the same finding:
+`review-state.js note code_review fail --open "<file>|<canonical issue>"` (repeat `--open`; `doc_review`
+likewise; no secrets in a key). `loop --format=json` then gives, per plane and for this change only, all rounds so far, failures
+since the last pass, the current stall streak and how many stalls there have been. It outlives a pass,
+a compaction, a new session and a rotated reviewer thread, so after any of those read it instead of the
+summary. The slot's `rounds` is only the failures since the last pass: never quote it as the total.
+
+A **stall round** is one where the gate is still blocked, findings are outstanding and the round closed none of them. Count findings, not severities. **3** consecutive stall rounds is the signal to stop fixing and diagnose. Closing a finding — or leaving none outstanding — resets the streak; a round you cannot compare per-finding holds it where it was (**absence is not a signal**) — that is what a `fail` noted without `--open` is.
 
 On the signal, run § Cap Diagnostic Protocol — the same three steps, at the point the evidence appeared rather than at an arbitrary round. Nothing blocks. `✅ Ready` with only sub-threshold findings is not a stall; it is `/precommit`.
 
 ### Stall Memory
 
-Trying the same adjustment twice is the failure this prevents. Once a bounded adjustment has resolved — or failed to — **state it in the conversation** in a form a compact summary will carry: the class, what was tried, and the outcome (e.g. "stall adjustment: ATTENTION_DIFFUSION — split the 6-file batch into 2 — closed 3 of 5, streak reset"). Nothing persists this for you anymore; the conversation and the compact summary are the record, which is why the statement must be explicit rather than implied by the diff.
+Trying the same adjustment twice is the failure this prevents. Once a bounded adjustment has resolved — or failed to — **record it**: `review-state.js loop adjust --diagnosis <CLASS> --tried "<what>" --outcome <pending|worked|failed>` — `pending` before you try it, then `worked` or `failed` with the same diagnosis and wording — and state it in the conversation (e.g. "stall adjustment: ATTENTION_DIFFUSION — split the 6-file batch into 2 — closed 3 of 5, streak reset"). The record is kept with the round history and refuses to reopen an adjustment that already failed.
 
 **Never re-try an adjustment recorded as failed.** A class appearing twice with two failed adjustments is itself the signal — the class is probably wrong, or it is `ARCHITECTURE` under another name. The record is scoped to the change: a new change starts clean.
 
 ## Cap Diagnostic Protocol
 
-Reached from any trigger — a stall (evidence), the round cap (budget), or the round-10 checkpoint below — and from none for security or data-integrity changes, which skip this protocol entirely: **any** trigger → ⚠️ Need Human directly. Otherwise all are diagnosis points, not automatic hand-offs, and all are behaviour-layer: you keep the count, you call the trigger.
+Reached from any trigger — a stall (evidence), the round cap (budget), or the round-10 checkpoint below — and from none for security or data-integrity changes, which skip this protocol entirely: **any** trigger → ⚠️ Need Human directly. Otherwise all are diagnosis points, not automatic hand-offs, and all are behaviour-layer: `review-state.js loop` keeps the count, you call the trigger.
 
 The checkpoint fires at round 10 on the same change: run this same protocol once — diagnose, one bounded adjustment, back to the loop. Once per change; it is a checkpoint, not a cap — nothing blocks and the round budget is untouched. It catches the loop that circles without ever producing a clean no-progress streak (round 10 sits inside the budget at `standard`/`thorough`, past it at `fast`).
 
@@ -81,7 +88,7 @@ The checkpoint fires at round 10 on the same change: run this same protocol once
 
 A stall may recur where a cap hit may not: the cap fires at a fixed number, so a second hit says the adjustment bought nothing, whereas a stall re-arms only after real progress, so a second one says the loop moved and stopped again — still addressable. Past three it stops being true — a fourth is not the answer.
 
-Both budgets are yours to keep, in conversation — nothing counts rounds or streaks for you — so this rule is the only enforcement; treat it as binding.
+Both budgets are yours to keep, from the counts `review-state.js loop` gives; nothing blocks, so this rule is the only enforcement; treat it as binding.
 
 **What the diagnosis is made of.** Compare consecutive review reports by finding *identity* — closed, persisted, new. Counts alone cannot tell "fixed one, introduced one" from "nothing moved". A report you cannot compare per-finding is not evidence — **absence is not a signal**; never read an uncomparable round as "nothing closed". Rounds closing nothing with findings outstanding is the churn signature (`ATTENTION_DIFFUSION` or `ARCHITECTURE`); steady closing says keep going. That hand-read run and a stall call are the same observation: one streak, one diagnosis.
 
@@ -99,7 +106,7 @@ Both budgets are yours to keep, in conversation — nothing counts rounds or str
 | Constraint | Why |
 |-----------|-----|
 | `--target <paths>` always, never `--auto` | `--auto` scans the repo for up to 10 targets — the rewrite step 2 forbids growing into. The target list is the scope you declared |
-| It edits files, so the code gate re-opens | Anchor Register #6: prior verdicts are invalid and review re-runs. Re-entering the gate, not routing around it |
+| It edits files, so the gate of each class it edited re-opens | Anchor Register #6: prior verdicts are invalid and review re-runs. Re-entering the gate, not routing around it |
 | Its own internal quality check is **not** this loop's precommit gate | `/refactor` runs one per target. The loop's gate is still owed afterwards, on the whole change |
 | Excluded for security and data-integrity changes | Register #3 escalates those to `thorough`; a stalled security change goes to ⚠️ Need Human |
 | It consumes the diagnosis budget, never an extra one | A refactor *is* the one bounded adjustment for that stall |
@@ -141,7 +148,9 @@ from later dispatches (`git diff HEAD` shrinks) and silences reminders (a clean 
 owed). The recovery adjustment itself performs no mutating git operation and never creates a
 checkpoint or stash — suggesting the user create one before a risky pass is advisory prose,
 never a step. Committing the passed digest does not re-open gates; a commit alone never
-defines a change boundary — the boundary is pass → note → commit → *later edit*, which opens
-a new change with a fresh first dispatch. Feature-wide obligations (AC trace, branch/PR
+defines a change boundary, and a later edit re-opens its gate and starts with a fresh first dispatch. The round
+history is separate from that. `review-state.js loop` keeps it for the whole active task, across its
+commits — a CI fix continues the same count, stalls and failed adjustments — and, with no active
+task, for the current `HEAD`. Feature-wide obligations (AC trace, branch/PR
 integration review) are untouched by increment boundaries.
 

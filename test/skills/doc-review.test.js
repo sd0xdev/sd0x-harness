@@ -393,7 +393,7 @@ test('the Doc Sync contract is one dispatch everywhere — no surface says per-f
   assert.match(autoLoop, /review them all in \*\*one\*\* `\/codex-review-doc` dispatch/);
   assert.match(autoLoop, /resolve-review-profile\.js/, 'depth and batching are named as the resolver\u2019s');
   const featureDev = readFileSync(resolve(repoRoot, 'skills/feature-dev/SKILL.md'), 'utf8');
-  assert.match(featureDev, /ONE dispatch/, 'feature-dev routes Doc Sync through the same single dispatch');
+  assert.match(featureDev, /ONE review plan for every doc touched above, one dispatch per batch/, 'feature-dev routes Doc Sync through the same single plan');
 });
 
 test('the implementation record exists and reports the r1 baseline the counters actually hold', () => {

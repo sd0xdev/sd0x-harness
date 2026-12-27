@@ -151,14 +151,14 @@ that comes back `⛔ Needs revision` blocks the plan.
 write wins, whatever an earlier batch said. Hold the conjunction yourself: fix and re-dispatch
 every blocked batch (`references/review-loop-doc.md` § Loop Rules), and call the plan Mergeable
 only when the **latest** dispatch of every batch passed — never because the final dispatch
-happened to. Then self-note the plan's verdict once, not per batch:
+happened to. Then self-note the plan's verdict once, not per batch — run the **one** `note` line that applies:
 
 ```bash
 CHECKER=".claude/scripts/review-state.js"                                            # installed copy
 [ -f "$CHECKER" ] || CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"          # the plugin's own
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
 node "$CHECKER" note doc_review pass   # every batch's latest dispatch passed
-node "$CHECKER" note doc_review fail   # any batch still blocked — increments the rounds count
+node "$CHECKER" note doc_review fail --open "<file>|<canonical issue>"   # any batch still blocked — one --open per finding that still blocks
 ```
 
 The note is the declared-provenance record the reminder hooks read; it is advisory and binds to the

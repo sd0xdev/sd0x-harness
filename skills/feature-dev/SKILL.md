@@ -23,7 +23,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, Skill, AskUserQuestion
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-This skill implements features but does **not** commit. `/precommit` is a quality gate only. To commit, offer the menu per `rules/git-workflow.md` § Proactive Offer — a commit option on any real branch, a push option only where `review-state.js offer` allows one — and invoke `/smart-commit --execute` on selection; never print the command for the user to copy.
+This skill implements features but does **not** commit. `/precommit` is a quality gate only. Once its gates pass, the task goes on to its delivery endpoint by itself (`@skills/smart-commit/references/task-contract.md` § Delivery): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
 
 <budget:token_budget>200000</budget:token_budget>
 
@@ -164,7 +164,7 @@ Use project convention from `@rules/testing-project.md`. If no override is defin
 - [ ] Test adequacy reviewed (`/codex-test-review`)
 - [ ] Code review passed (`/codex-review-fast` ✅ Ready)
 - [ ] Precommit passed (`/precommit` ✅ All Pass)
-- [ ] No `git add/commit/push` executed
+- [ ] No `git add/commit/push` run by this skill itself; the task continued to its delivery endpoint
 
 ## Doc Sync (after precommit Pass)
 
@@ -177,7 +177,7 @@ precommit Pass
   → Locate feature docs (see /update-docs 3-level fallback)
   → /update-docs docs/features/<feature>/2-tech-spec.md      (current-authority doc)
   → /create-request --update docs/features/<feature>/requests/<date>-<title>.md   (record: status + outcome only)
-  → /codex-review-doc            (ONE dispatch for every doc touched above)
+  → /codex-review-doc            (ONE review plan for every doc touched above, one dispatch per batch)
   → Safety valve: new code diff? → back to review loop (see /update-docs)
 ```
 

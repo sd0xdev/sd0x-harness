@@ -22,7 +22,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, AskUserQuestion, Skill
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-This skill fixes bugs but does **not** commit. `/precommit` is a quality gate only. To commit, offer the menu per `rules/git-workflow.md` § Proactive Offer — a commit option on any real branch, a push option only where `review-state.js offer` allows one — and invoke `/smart-commit --execute` on selection; never print the command for the user to copy.
+This skill fixes bugs but does **not** commit. `/precommit` is a quality gate only. Once its gates pass, the task goes on to its delivery endpoint by itself (`@skills/smart-commit/references/task-contract.md` § Delivery): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
 
 ## Workflow
 

@@ -385,7 +385,8 @@ Out-of-scope findings that are not critical never block Ready: they are listed i
 
 Then **self-note the verdict** — this is the declared-provenance record the reminder hooks read
 (hook-lightweighting § 3.2), and it is behaviour-layer: an attestation the conversation can audit.
-No hook blocks on it, but the commit and push offer, Auto commit and Goal publish read it. Installed
+No hook blocks on it, but the commit and push offer, Auto commit, Task publish and Goal publish read it. Run the **one**
+`note` line that applies. Installed
 copy first:
 
 ```bash
@@ -393,11 +394,12 @@ CHECKER=".claude/scripts/review-state.js"                                       
 [ -f "$CHECKER" ] || CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"          # the plugin's own
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
 node "$CHECKER" note code_review pass   # on ✅ Ready
-node "$CHECKER" note code_review fail   # on ⛔ Blocked — increments the rounds count
+node "$CHECKER" note code_review fail --open "<file>|<canonical issue>"   # on ⛔ Blocked — one --open per finding that still blocks
 ```
 
 Note after **every** round's verdict, not only the terminal one: a `fail` note is what keeps the
-`rounds` fact honest across the fix → re-review loop, and a `pass` note resets it. The note binds
+`rounds` fact honest across the fix → re-review loop, and a `pass` note resets it. The `--open` keys are what `review-state.js loop` tells progress from a
+stall by, across compactions and threads (`references/loop-diagnostics.md` § Stall Detection). The note binds
 to the current tree digest, so any later edit re-opens the plane by construction — there is no
 verdict to clear. Record a verdict only after the gate has run and its result has been established for
 the current change. If recording fails, the report still stands; reminders, Git offers, and automatic
@@ -424,7 +426,7 @@ Ready with only sub-threshold findings → **proceed to `/precommit`**. They owe
 
 **A `deferred` candidate never opens or extends a fix round.** A report deriving `✅ Ready` is not re-opened to fix one (`references/scope-contract.md` § Opportunistic Envelope); each re-review derives every finding afresh.
 
-Round cap comes from the tier — the table in `@rules/auto-loop.md § Tiers` owns the numbers, and restating them here is what let them drift last time. The cap is the backstop, not the stall detector: a stall (`@rules/auto-loop.md § Stall Detection and Diagnosis` — three consecutive rounds that close nothing, counted by the model from the review reports) normally shows first. At the cap, follow that same section.
+Round cap comes from the tier — the table in `@rules/auto-loop.md § Tiers` owns the numbers, and restating them here is what let them drift last time. The cap is the backstop, not the stall detector: a stall (`@rules/auto-loop.md § Stall Detection and Diagnosis` — three consecutive rounds that close nothing, counted by `review-state.js loop` from the `--open` keys you noted) normally shows first. At the cap, follow that same section.
 
 This loop converges on the **review result**. Reaching Ready ends it — a stale reminder line from a hook is not a finding, and no further round addresses it; the Step 4.5 note is what retires the reminder.
 
