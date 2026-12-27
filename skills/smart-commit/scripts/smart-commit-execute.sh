@@ -144,7 +144,7 @@ case "$SELF" in
 esac
 DISPATCH="$SELF_DIR/smart-commit-dispatch.sh"
 if [ ! -f "$DISPATCH" ] || [ -L "$DISPATCH" ]; then
-  printf 'smart-commit/execute: smart-commit-dispatch.sh missing or not a regular file at %s\n' \
+  printf 'smart-commit/execute: smart-commit-dispatch.sh missing or not a regular file at %s. Run /install-scripts --skill smart-commit\n' \
     "$DISPATCH" >&2
   exit 2
 fi
