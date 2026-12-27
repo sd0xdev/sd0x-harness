@@ -26,7 +26,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, Skill, AskUserQuestion
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-**Before the first edit**, Read `@skills/smart-commit/references/task-contract.md` and follow § Start sequence and § Questions. This skill debugs and may fix code but does **not** commit; once its gates pass, the task goes on to its endpoint by itself (§ Delivery there): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
+This skill debugs and may fix code but does **not** commit. Once its gates pass, an ordinary task is done. When the user asked for a commit, a push or a Draft PR, named a ticket or limited the task, or `review-state.js delivery --format=fact` (the plugin's own `scripts/` copy) shows `commit` or `draft-pr` as `delivery=` or `repo=`, Read `@skills/smart-commit/references/task-contract.md` before the first edit and go on to the endpoint `delivery=` then gives for this request, never past a running task's limit: the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
 
 ## Workflow
 
@@ -137,8 +137,8 @@ Invoke `/seek-verdict --intent confirm` for independent root cause verification.
 
 | Result | Action |
 |--------|--------|
-| ACTIONABLE (confirm) | → Phase 4 |
-| NON_ACTIONABLE (high confidence) | Re-enter Phase 2 or `⚠️ Need Human` |
+| CONFIRMED | → Phase 4 |
+| DISPUTED | Re-enter Phase 2 or `⚠️ Need Human` |
 | UNCERTAIN | → Phase 4 (conservative), note low confidence |
 
 ## Phase 4: Fix + Verify
@@ -155,7 +155,7 @@ Simple fix path:
 1. Edit fix
 2. Write regression test
 3. Re-execute Phase 0 repro command (verify fix)
-4. If code file changed → enter review loop (auto-loop)
+4. If code file changed → enter review loop, precommit, then Doc Sync (`@rules/auto-loop.md`)
 
 ## Phase 5: Debug Report
 
@@ -179,18 +179,6 @@ Default: conversation-only output. With `--export [path]`, write to file (with r
 | Key | Default | Description |
 |-----|---------|-------------|
 | `debug.max_probe_rounds` | 6 | Maximum probe loop iterations |
-
-## Review Loop
-
-**MUST re-review after fix until PASS** (per @rules/auto-loop.md)
-
-```
-Fix → Review → Issues found → Fix again → ... → ✅ Pass → Next step
-```
-
-## Doc Sync
-
-Doc Sync is governed by `@rules/auto-loop.md` (behavior-layer rule). After precommit pass, triggers conditionally when changes map to `docs/features/`.
 
 ## Output
 
@@ -229,12 +217,12 @@ Doc Sync is governed by `@rules/auto-loop.md` (behavior-layer rule). After preco
 
 ```
 Input: /debug bash scripts/deploy.sh 回傳 exit code 1
-Phase 0: 執行 bash scripts/deploy.sh → 確認失敗
+Phase 0: 讀 script 與既有錯誤輸出；執行它是 [WRITE_PROBE] → 先確認或改在隔離環境重現
 Phase 1: Script Bug
-Phase 2: R1: bash -x trace → 發現 line 42 curl 失敗
+Phase 2: R1: [WRITE_PROBE] 隔離環境 bash -x trace（輸出先遮蔽密鑰）→ 發現 line 42 curl 失敗
          R2: 直接 curl endpoint → 404
          R3: 檢查 URL → 路徑缺少 /api prefix → Stop
-Phase 3: /seek-verdict confirm → ACTIONABLE
+Phase 3: /seek-verdict --intent confirm → CONFIRMED
 Phase 4: Edit line 42 + regression test
 Phase 5: Debug Report
 ```
@@ -247,8 +235,8 @@ Phase 0: curl API endpoint → 確認回傳 []
 Phase 1: Silent Failure（表面正常但結果錯誤）
 Phase 2: R1: 檢查 query filter → 發現 status 欄位名稱不符
          R2: 直接 DB query → 有資料 → Stop
-Phase 3: /seek-verdict confirm → ACTIONABLE
-Phase 4: 修正 field name + unit test
+Phase 3: /seek-verdict --intent confirm → CONFIRMED
+Phase 4: 修正 field name + API integration test
 Phase 5: Debug Report
 ```
 
@@ -261,7 +249,7 @@ Phase 2: R1: 重現 → timeout；H1 = timeout 設定被環境變數覆寫，H2 
              outcome: timeout=5ms → 走 H1，查覆寫來源 / timeout=30s（預設）→ 走 H2，量 DNS
              actual: timeout=5ms → H1
          R3: 查環境變數來源 → 部署檔寫錯單位 → Stop（有執行結果佐證）
-Phase 3: /seek-verdict confirm → ACTIONABLE
+Phase 3: /seek-verdict --intent confirm → CONFIRMED
 ```
 
 ### Silent Failure
@@ -272,7 +260,7 @@ Phase 0: 執行 bash ks-status.sh → ready:false, 缺少 replicas 欄位
 Phase 1: Silent Failure（404 被 fallback 吞掉）
 Phase 2: R1: 直接 curl API → invalid JSON → R2: 原始回應 → 404
          R3: 改用 apps/v1 路徑 → 200 + 完整資料 → Stop
-Phase 3: /seek-verdict confirm → ACTIONABLE
+Phase 3: /seek-verdict --intent confirm → CONFIRMED
 Phase 4: api/v1 → apps/v1（1 word fix）+ test
 Phase 5: Debug Report
 ```

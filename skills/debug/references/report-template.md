@@ -17,7 +17,7 @@
 - **Why**: <根本原因（非表面原因）>
 - **Impact**: <影響範圍>
 - **Evidence**: <佐證的 probe 結果>
-- **Verdict**: <`/seek-verdict` 結果 — ACTIONABLE / UNCERTAIN>
+- **Verdict**: <`/seek-verdict` 結果 — CONFIRMED / UNCERTAIN>
 
 ### Fix
 - **Change**: <修改內容>

@@ -22,7 +22,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, AskUserQuestion, Skill
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-**Before the first edit**, Read `@skills/smart-commit/references/task-contract.md` and follow § Start sequence and § Questions. This skill fixes bugs but does **not** commit; once its gates pass, the task goes on to its endpoint by itself (§ Delivery there): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
+This skill fixes bugs but does **not** commit. Once its gates pass, an ordinary task is done. When the user asked for a commit, a push or a Draft PR, named a ticket or limited the task, or `review-state.js delivery --format=fact` (the plugin's own `scripts/` copy) shows `commit` or `draft-pr` as `delivery=` or `repo=`, Read `@skills/smart-commit/references/task-contract.md` before the first edit and go on to the endpoint `delivery=` then gives for this request, never past a running task's limit: the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
 
 ## Workflow
 
@@ -88,48 +88,10 @@ Follow `@rules/testing-project.md` for project-specific overrides.
 
 ## Phase 4: Verify + Review
 
-### Step 1: Run tests
-
-```
-/verify → all tests pass?
-  Yes → Step 2
-  No → fix failures → re-run /verify
-```
-
-### Step 2: Test adequacy review (mandatory for code changes)
-
-```
-/codex-test-review → ✅ Tests sufficient?
-  Yes → Step 3
-  No → close gaps (Step 2a) → /codex-test-review --continue <threadId>
-```
-
-### Step 2a: Gap closure
-
-| Gap Type | Remediation |
-|----------|-------------|
-| Unit test missing | `/codex-test-gen` → write tests → `/verify` |
-| Integration/E2E missing | `/post-dev-test` → write tests → `/verify` |
-
-### Step 3: Code review (auto-loop)
-
-```
-/codex-review-fast → ✅ Ready?
-  Yes → Precommit Gate
-  No → fix issues → re-run /codex-review-fast (auto-loop)
-```
-
-### Freshness rule
-
-If code changes after the latest `✅ Tests sufficient` gate (e.g., fixes from code review), rerun `/verify` then `/codex-test-review --continue <threadId>` before proceeding to precommit gate.
-
-## Review Loop
-
-**MUST re-review after fix until PASS** (per @rules/auto-loop.md)
-
-```
-Fix → Review → Issues found → Fix again → ... → ✅ Pass → Next step
-```
+`/verify` runs the tests. `/codex-test-review` is mandatory for a code change: it has to find them
+sufficient. Gap closure: `/codex-test-gen` for a unit test, `/post-dev-test` for integration or E2E.
+Freshness: when the code changes after it passed, run both again. Then `/codex-review-fast`,
+`/precommit` and Doc Sync, under `@rules/auto-loop.md`.
 
 ## Evidence hand-off (optional)
 
@@ -140,10 +102,6 @@ When the user wants the fix's proof beside the PR, write the entries to a file a
 ```
 
 Report only what was observed — a baseline that was never run is "unknown". A verification report shows the source skill, claim, result and repository-relative reference; a walkthrough shows the source skill, claim and result. Raw logs and transcripts never travel.
-
-## Doc Sync
-
-Doc Sync is governed by `@rules/auto-loop.md` (behavior-layer rule). After precommit pass, triggers conditionally when changes map to `docs/features/`.
 
 ## Output
 
@@ -188,7 +146,7 @@ for a missing file — there would be no diagram, only the Root cause line.
 - [ ] Test adequacy reviewed (`/codex-test-review`)
 - [ ] Code review passed (`/codex-review-fast` ✅ Ready)
 - [ ] Precommit passed (`/precommit` ✅ All Pass)
-- [ ] No `git add/commit/push` executed
+- [ ] No `git add/commit/push` run by this skill itself
 
 ## Examples
 

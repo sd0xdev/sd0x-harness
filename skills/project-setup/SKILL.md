@@ -95,7 +95,7 @@ Execute the following detections in order; see `references/detection-rules.md` f
 
 ### Detection Steps
 
-1. **Detect Ecosystem** — Glob for manifest files (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `build.gradle`, `pom.xml`, `Gemfile`). Priority order in `references/detection-rules.md`.
+1. **Detect Ecosystem** — Glob for manifest files (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `build.gradle`, `build.gradle.kts`, `pom.xml`, `Gemfile`). Priority order in `references/detection-rules.md`.
 2. **Read manifest** — Extract project name, dependencies, scripts (Node.js: `package.json`; others: ecosystem manifest)
 3. **Detect Package Manager** — Lockfile detection (Node.js only): `pnpm-lock.yaml` → pnpm, `yarn.lock` → yarn, else npm (priority order per `references/detection-rules.md`)
 4. **Detect Framework** — From dependencies. See `references/detection-rules.md#framework`
@@ -121,7 +121,7 @@ Based on detected manifest (from Phase 1.0):
 | `go.mod` | `go` |
 | `Cargo.toml` | `rust` |
 | `Gemfile` | `ruby` |
-| `pom.xml` / `build.gradle` | `java` |
+| `pom.xml` / `build.gradle` / `build.gradle.kts` | `java` |
 
 ## Phase 3: Write to .claude/CLAUDE.md
 
@@ -228,7 +228,7 @@ Ensure `.claude/CLAUDE.md` contains `@rules/` references so the auto-loop engine
    - **Base line present, override line missing** → insert the override's line from `CLAUDE.template.md` `## Rules` directly after its base line (e.g. `- @rules/git-workflow-project.md -- Project-specific git overrides (user-owned)`). A path-scoped template (`testing-project.md`) and its base are inserted as the template's **plain** `rules/<file>` references, never as `@` imports — an import would load them at launch
    - **Base line missing too** → insert both lines from `CLAUDE.template.md` `## Rules` — the base line, then the override line — at the end of the file's `## Rules` list. An installed override whose base is unreferenced is not configured; never report it as present
 3. **Not found but file exists** → append `## Rules` block at end of file (16 rule references — 11 `@rules/` imports and 5 path-scoped plain references (13 managed + 3 override templates) from `CLAUDE.template.md` `## Rules` section)
-4. **File does not exist** (edge case: Phase 3 was skipped) → extract from `CLAUDE.template.md`: `## Required Checks` through the `### Auto-Loop` section (up to the next `##` heading) + `## Rules` section → create minimal `.claude/CLAUDE.md`
+4. **File does not exist** (edge case: Phase 3 was skipped) → extract from `CLAUDE.template.md`: `## Required Checks`, `## Auto-Loop` and `## Contract Triggers` sections + `## Rules` section → create minimal `.claude/CLAUDE.md`
 
 When extracting from template, remove ecosystem block markers and leave unresolved placeholders as `{PLACEHOLDER}`.
 
@@ -275,7 +275,7 @@ Same 3-level fallback as Phase 5.1, but search for `hooks/pre-edit-guard.sh`:
    3. Re-run with --no-hooks to skip (reminder hooks will be missing)
    ```
 
-   Then skip Phase 6 and continue to Phase 7. Phase 7 will report this as `⚠️ Partial`.
+   Then skip the rest of Phase 6 and continue to Phase 6.5. Phase 7 will report this as `⚠️ Partial`.
 
 ### 6.2 Copy Hook Scripts
 
@@ -498,7 +498,7 @@ Determine whether `CLAUDE_CODE_AUTO_COMPACT_WINDOW` should be recommended:
 ### 6.7.5 Interaction with Phase 6.3 and `/install-hooks`
 
 - Phase 6.3 (within `/project-setup`) defers env writes to Phase 6.7
-- When both run in the same session, Phase 6.7 runs after Phase 6 and writes to the same target file
+- When both run in the same session, Phase 6.7 runs after Phase 6: hooks always go to `.claude/settings.json`, env vars there too, or to `.claude/settings.local.json` with `--local`
 - `--no-hooks` skips Phase 6 but Phase 6.7 still runs → env vars are always configured
 
 ### 6.7.6 Output Env Config Report
@@ -521,6 +521,9 @@ Determine whether `CLAUDE_CODE_AUTO_COMPACT_WINDOW` should be recommended:
 Summarize all phases and perform closed-loop check:
 
 ### Closed-Loop Check
+
+Check only what this run's flags ask for (the flag table above): report a phase a flag skips as `Skipped`, and keep
+`⚠️ Partial` for one that was asked for and failed.
 
 | Condition | Check | Required |
 |-----------|-------|----------|
@@ -556,10 +559,12 @@ Summarize all phases and perform closed-loop check:
 ### Next Steps
 - Run `/repo-intake` for a full project scan
 - Use `HOOK_BYPASS=1` as emergency escape hatch
-- Use `/install-rules --force` to upgrade rules later
+- Use `/install-rules --all` to upgrade rules later (`--force` overwrites rules you edited)
 ```
 
 ## Verification
+
+With `--env-only` or `--detect-only`, only the items of the phases that run apply.
 
 - [ ] All 9 auto-detected placeholders detected or marked N/A
 - [ ] User confirmed detection results before writing
