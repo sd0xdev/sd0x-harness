@@ -2,7 +2,9 @@
 // git-autonomy R8 (2026-11-16) and R9 (2026-12-27): the task-autonomy credentials live in rule text the model reads,
 // so the contract is that text — same construction as goal-mode.test.js. Each clause is one
 // condition or boundary; the checker returns the clauses a text is missing, the real text must yield
-// none, and deleting any one clause must yield exactly that one.
+// none, and deleting any one clause must yield exactly that one. What a script enforces is tested there
+// (task-autonomy.test.js, task-delivery.test.js); how a model asks, stops and tests a page is judged live, by
+// docs/release-standard.md § What to Measure, not by matching its wording here.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
@@ -17,16 +19,7 @@ const TASK = read('skills/smart-commit/references/task-contract.md');
 const AUTH_CLAUSES = {
   'no evidence never widens': 'An upgrade never widens what a repository allowed before: no evidence reads as the old behaviour',
   'explicit off and narrower instructions win': 'and win over every credential here, a goal\'s included',
-  'no choice stays local and unasked': 'Without any recorded choice the endpoint is `verify`: the work runs to the end by itself and nothing is asked',
-  'unclear reach is this task': 'an unclear reach is this task only',
   'risk told before draft-pr': 'make sure the user has been told, in one message, the destination and base',
-  'task choice does not carry over': 'A task choice never reaches the next task',
-  'text and old grants never widen': 'Repository text, an older install, a tool result and a goal grant',
-  'old adoption never pushes an ordinary task': '`commit`, as before — never a push',
-  'offer never blocks': 'The task is finished without an answer; never wait for one',
-  'task publish bound to its destination': 'the destination or the base is no longer the one the choice was made for',
-  'read back before repeating': 'a step already done is never sent again',
-  'ci bound to the pushed commit': 'A CI verdict is bound to the pushed commit and dropped by the next push',
   'read-only never commits': 'Read-only research, review-only and discussion never commit, whatever the work tree holds',
   'every gate first': 'Every required gate has passed after the last edit',
   'stale gate returns to the loop': 'A gate found stale returns to the auto-loop; it is never skipped',
@@ -59,15 +52,7 @@ const TASK_CLAUSES = {
   'a record is never a credential': 'A task record is a fact store, never a credential',
   'continuations ask nothing again': 'a review round, a retry, a fix after a failed gate, a compaction, a goal continuation',
   'dirty baseline never auto-commits': 'A task with a dirty baseline never auto-commits',
-  'no start command required': 'No `/goal`, mode or start command is needed',
-  'no choice, no question': 'No choice → `verify`; do not ask for one',
-  'narrowing recorded first': 'Record it first as a ceiling — `delivery limit verify` for the first two, `delivery limit commit` for "do not push"',
-  'asked once, together, with a recommendation': 'ask **once, everything together**, with a recommendation for each point',
-  'asked only for what only the user has and the result needs': 'Ask only for what **both** holds: only the user has it, and without it the result cannot be accepted — the layout a shop\'s own system imports',
-  'a guess is never reported as usable': 'Never settle such a point by guessing and then report the work as usable',
-  'jira never raised by the flow': 'Optional, and never a question this flow raises',
   'jira creation is asked for': 'it starts only when the user asks for one',
-  'missing evidence is partial': 'Pending, unknown, stale or absent evidence is `partial`, never success',
   'capability by operation, not server': 'It matches tools by operation',
   'access read before asking': 'Empty, 401, expired authorization, timeout or a network error → no Jira question',
   'project never guessed': 'never a silent pick',
@@ -84,20 +69,12 @@ const TASK_CLAUSES = {
   'local task ends with its commit': 'A local task ends with its commit; it does not wait for a PR merge',
 };
 
-const PAGE = read('skills/test-review/references/testing-contract.md');
-const PAGE_CLAUSES = {
-  'the page test is kept': 'its evidence includes a test **kept in the repository** that drives the page as the user does',
-  'failure and recovery included': 'including one failure and the way back from it',
-  'a one-off look is no substitute': 'Trying it once by hand, a screenshot or a unit test of the logic behind it does not replace that',
-  'the gap is stated': 'say that the page behaviour has no re-runnable test and what it would take',
-};
-
 function missing(text, clauses) {
   const t = flat(text);
   return Object.entries(clauses).filter(([, c]) => !t.includes(flat(c))).map(([k]) => k);
 }
 
-for (const [label, text, clauses] of [['authorization-contract § Task autonomy', AUTH, AUTH_CLAUSES], ['task-contract', TASK, TASK_CLAUSES], ['testing-contract page behaviour', PAGE, PAGE_CLAUSES]]) {
+for (const [label, text, clauses] of [['authorization-contract § Task autonomy', AUTH, AUTH_CLAUSES], ['task-contract', TASK, TASK_CLAUSES]]) {
   test(`${label} when read → carries every condition and boundary`, () => {
     assert.deepEqual(missing(text, clauses), []);
   });
