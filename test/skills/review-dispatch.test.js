@@ -160,7 +160,8 @@ test('reviewer prompts ask for each finding once, with P1, P2 and Nit all still 
   }
   assert.match(read(prompts[0]), /^- \[P0\/P1\/P2\/Nit\] <file:line>/m, 'the findings line carries every severity');
   for (const p of prompts.slice(1)) {
-    for (const h of ['#### P0', '#### P1', '#### P2', '#### Nit']) assert.ok(read(p).includes(`\n${h}\n`), `${p} lost ${h}`);
+    const found = [...read(p).matchAll(/^#### (P0|P1|P2|Nit)$/gm)].map((m) => m[1]);
+    assert.deepEqual(found, ['P0', 'P1', 'P2', 'Nit'], `${p} lists each severity exactly once`);
   }
 });
 

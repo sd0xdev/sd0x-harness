@@ -90,12 +90,17 @@ test('the owed term when defined → stated once, over in-scope, mandatory and t
 
 test('opportunistic envelope when read → candidacy fails closed and a deferral creates no work', () => {
   const env = section(contract, 'Opportunistic Envelope');
-  assert.match(env, /origin = pre-existing/, 'only pre-existing findings are candidates');
-  assert.match(env, /scope_reason ∈ \{diff-file, one-hop\}/, 'both in-scope reasons are candidates');
-  assert.match(env, /change_relation = independent, with the primary hunk\(s\) cited/,
-    'independence needs hunk evidence');
-  assert.match(env, /severity ∉ \{P0\} ∧ the finding is not a security or data-integrity defect/,
-    'critical findings are never candidates');
+  const predicate = env.match(/\*\*Candidate predicate\.\*\*[^\n]*all of:\n\n```\n([\s\S]*?)\n```/);
+  assert.ok(predicate, 'the candidate predicate must be present');
+  // Whole and in order: an `∧` turned into `∨`, or a dropped conjunct, lets a blocking defect be deferred.
+  assert.deepEqual(predicate[1].split('\n'), [
+    'origin = pre-existing',
+    '∧ normalized_scope = in-scope',
+    '∧ scope_reason ∈ {diff-file, one-hop}',
+    '∧ change_relation = independent, with the primary hunk(s) cited',
+    '∧ severity ∉ {P0} ∧ the finding is not a security or data-integrity defect',
+    '∧ the user has not asked for this finding to be fixed in this task',
+  ]);
   assert.match(env, /Everything else is `mandatory`/, 'the predicate fails closed');
   assert.match(env, /origin=in-diff ∧ independent/, 'the in-diff contradiction is named');
   assert.match(env, /branch-introduced ∧\s+independent/, 'the branch-introduced contradiction is named');
@@ -106,10 +111,12 @@ test('opportunistic envelope when read → candidacy fails closed and a deferral
   assert.match(env, /Deferral is not dismissal/, 'a deferral leaves the finding actionable');
   assert.match(env, /no `\[DISMISS_VERDICT\]`|carries no `\[DISMISS_VERDICT\]`/,
     'a deferral is not a seek-verdict dismissal');
-  const obligations = env.split('\n').filter((l) => /^\| `(mandatory|deferred|admitted)` \|/.test(l));
-  assert.deepEqual(obligations.map((l) => l.split('|')[1].trim()), ['`mandatory`', '`deferred`'],
-    'the obligation set is closed: owed by default, or proven deferrable');
-  assert.match(obligations[0], /missing or contradictory \(fail-closed\)/);
+  const tableEnd = env.indexOf('**Worked cases.**');
+  assert.notEqual(tableEnd, -1);
+  assert.deepEqual(parseTable(env.slice(0, tableEnd), ['`fix_obligation`', 'When']), [
+    ['`mandatory`', 'Not a valid candidate, or the evidence for candidacy is missing or contradictory (fail-closed)'],
+    ['`deferred`', 'A valid candidate'],
+  ], 'the obligation set is closed: owed by default, or proven deferrable');
 });
 
 test('record formats when pinned → all three literal field orders survive verbatim', () => {
