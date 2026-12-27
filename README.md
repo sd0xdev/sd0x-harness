@@ -135,6 +135,20 @@ What every Anchor prohibits or authorizes is unchanged, and review, `/precommit`
 
 **Upgrading an installed project**: update the plugin, run `/install-rules --all`, and copy § Contract Triggers from the plugin's `CLAUDE.template.md` into `.claude/CLAUDE.md`. No `*-project.md` edit is required. The block-by-block 4.x → 5.0 mapping and the before/after measurement are in [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand).
 
+### Compared with no plugin
+
+In a small internal comparison on 2026-12-26 (three tasks, one run per setup, Claude Opus 5.6), finished quality was close, and most of the score gap came from how the finished programs performed. v5.4.0 passed two more boundary checks and kept page tests, and took about 2.4 times as long. Three single runs cannot show that the plugin caused the difference or that you will see the same.
+
+| | No plugin | v5.4.0 |
+|---|---:|---:|
+| Quality score out of 100, including the speed and memory use of the finished programs | 97.00 | 97.90 |
+| Same score out of 100, excluding that speed and memory use | 99.49 | 99.49 |
+| Boundary checks added after acceptance | 16 of 18 | 18 of 18 |
+| Tasks delivered with page regression tests | 0 of 3 | 3 of 3 |
+| Total development time | 2,615 s | 6,338 s |
+
+Method, scoring formula, per-task results and limits: [docs/benchmark-v5.md](docs/benchmark-v5.md).
+
 ## What's New in 4.4
 
 > If you notice review quality drop after upgrading to **4.4.0** — real defects slipping through, or reviews converging too eagerly — please
