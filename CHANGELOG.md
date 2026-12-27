@@ -11,6 +11,48 @@ the steps a consumer has to take — so the release workflow appends a version's
 file, when it has one, to that version's GitHub release body
 (`.github/scripts/changelog-section.js`). The file also ships in the npm package.
 
+## 5.5.0 — fewer rules to read on ordinary work
+
+Claude makes more ordinary decisions itself, and long contracts are read only when they apply. What
+every Anchor prohibits or authorizes is unchanged, and so are the gates, round caps and fallback.
+
+| Situation | Before | From 5.5.0 |
+|-----------|--------|------------|
+| A reversible, low-risk choice: approach, batching, document shape | A `[DEVIATION]` line whenever it departed from a default | Decide and continue; no record |
+| A material departure: an important default, user impact, risk, or the evidence a gate rests on | A `[DEVIATION]` line | One plain sentence; when in doubt, it is said |
+| A review round with nothing out of scope, unclear or deferred | Reads the scope contract | Decided without it |
+| Reviewing a document with no split or exemption to judge | Reads the documentation contract first | Reviewed without it |
+| In-scope findings below the blocking severity | Copied out as `[NIT_DEFERRED]` lines | Their line in the review report is the record. Out-of-scope findings are handled as before: non-critical ones are logged as `[OUT_OF_SCOPE_DEFERRED]`, critical ones stop for you |
+
+A contract that applies but cannot be read still stops the action and leaves the gate open.
+
+**Prescribed reading, in characters** (the two skill files, the
+invocation and transport contracts and the prompt template, read whole; plus `review-common.md` for
+code; 5.4.0 adds the scope or documentation contract):
+
+| Ordinary path | 5.4.0 | 5.5.0 | Change |
+|---------------|------:|------:|-------:|
+| `/codex-review-fast`, first round | 161,202 | 127,550 | −20.9% |
+| `/codex-review-doc`, first round | 83,931 | 75,124 | −10.5% |
+
+This is a count of instruction text. It is not a speed, cost or quality measurement, and the text
+loaded at every session start is almost the same size as in 5.4.0.
+
+### Upgrading from an earlier 5.x
+
+1. Update the plugin.
+2. Run `/install-rules --all`. Managed rules you have not modified are upgraded, rules only you
+   modified are kept, and a rule changed on both sides is asked about. If you keep an edited
+   `scope-discipline.md` or `discretion.md`, merge the new text yourself; until then the old wording
+   stays in force there.
+3. **Your `*-project.md` files are never rewritten**, and none needs an edit.
+4. In your project's `CLAUDE.md` the installer maintains only the rule references: it can add a
+   missing one and drops the line of a retired rule it removes. Your other wording stays. An older
+   file that asks for a `[DEVIATION]` line keeps working, because the upgraded `discretion.md` reads
+   it under the new rule. To refresh the wording, compare it with the plugin's `CLAUDE.template.md`.
+
+Coming from 4.x, follow § 5.0.0 below as well.
+
 ## 5.0.0 — rules load on demand
 
 **Recommended models: Claude Opus 5.5 or later.**

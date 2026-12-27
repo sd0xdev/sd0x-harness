@@ -3,7 +3,7 @@
 ## Core Behavioral Requirements
 
 - Before declaring work complete, read how the terminal completion invariant named in the Anchors below applies to your change — it is defined in the sd0x-dev-flow plugin's `rules/auto-loop.md`
-- Review findings: fix every finding at or above the blocking severity of the change's tier, and every finding you admit into a fix; record the rest with a reason instead of widening the change into unrelated files
+- Review findings: fix every in-scope finding this change owes, at or above the blocking severity of its tier; leave the rest in the report instead of widening the change into unrelated files. The plugin's `rules/scope-discipline.md` decides what is owed, deferred or out of scope
 - When reviewing code, independently research the project — do not accept fed conclusions
 - Quality workflow: develop -> test -> verify -> precommit
 

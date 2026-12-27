@@ -22,7 +22,7 @@ Both are **doc-plane producers of the same gate**, dispatched over the same
 Codex exec transport (`@skills/codex-code-review/references/codex-transport.md`) and emitting the same sentinel pair. They differ only in review
 depth and dimensions: `/review-spec` is the design-landing depth (completeness, feasibility,
 risk, code consistency, test strategy), `/codex-review-doc` is the general document depth.
-Loop mechanics, severity calibration and `[NIT_DEFERRED]` handling are shared — see
+Loop mechanics, severity calibration and sub-threshold handling are shared — see
 `@skills/doc-review/SKILL.md`.
 
 **Why not an Agent dispatch.** The gate verdict is behaviour-layer: it comes from the reviewer's
@@ -126,17 +126,6 @@ document review apart from a code or security review in a transcript.
 
 - Suggestion
 
-### Deferred Findings
-
-For every 🟡 and ⚪ above, emit one line here, starting at column 0:
-
-```
-[NIT_DEFERRED] <file:line> | <issue> | reason: sub-threshold-doc | <ISO8601 UTC>
-```
-
-Do not reorder the fields and do not use a different tag. Omit this section entirely if
-there are no 🟡 or ⚪ items.
-
 ### Gate
 
 End the report with **exactly one** verdict terminal, alone at column 0 on the final line — the
@@ -176,9 +165,9 @@ read them mechanically, and it is not a hook: `scripts/validate-family-sentinel.
 in both directions — a paraphrase reads as no verdict to a human, and fails the validator outright
 when a fallback produced it. Emit them verbatim.
 
-**🔴 only.** 🟡 and ⚪ are non-blocking: log them via `[NIT_DEFERRED]` and proceed
-(`@rules/auto-loop.md` § Sub-Threshold Findings). Round cap and its `## Max Rounds` override come from the shared contract (`@rules/auto-loop.md` § Tiers); still failing
-→ report the blocker rather than spending another round.
+**🔴 only.** 🟡 and ⚪ are non-blocking: they stay in the report; proceed
+(`@rules/auto-loop.md` § Sub-Threshold Findings). Round cap and its `## Max Rounds` override come from the shared contract (`@rules/auto-loop.md` § Tiers); at the cap,
+follow its § Stall Detection and Diagnosis.
 
 ## Verification
 

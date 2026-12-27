@@ -6,6 +6,9 @@
 > two rounds (thread `01a06113-dfb1-7441-8093-b37ff36b0a94`). Literature basis and debate record:
 > the analysis report at <https://claude.ai/code/artifact/06b997fb-d57b-4e3b-9ea5-8f3cf6a033a8>
 > (2026-09-02) — a record, not restated here.
+> **Status (2026-12-27)**: only work item 1 (§ 5) shipped. The capacity latch was never enabled, so every
+> candidate derived `deferred` and `admitted` was unreachable; `admitted`, `[OPPORTUNISTIC_BUDGET]` and
+> `[OPPORTUNISTIC_FIX]` were removed from the runtime contracts. The rest of this file is the design record.
 > **Parent axis**: [scope-discipline](../scope-discipline/2-tech-spec.md) owns *whether this task
 > owes a fix*; this feature adds *how much opportunistic fixing this change can afford*.
 
@@ -72,8 +75,11 @@ flowchart TD
     REC --> RV[Reviewer report: origin / scope_reason / scope / change_relation / evidence]
     RV --> N[Step 4.5 normalize fail-closed → fix_obligation per finding]
     N --> G{"Gate: ∃ in-scope ∧ (mandatory ∧ ≥ blocking) ∨ admitted at any severity?"}
-    G -->|no| RDY["✅ Ready × NONE — deferred candidates recorded"]
-    G -->|yes| FIX[Fix phase: mandatory first; admit candidates within envelope]
+    G -->|no| OC{"∃ out-of-scope critical, no valid [USER_SKIPPED]?"}
+    G -->|yes, and out-of-scope critical with no valid skip| B["⛔ Blocked × BOTH — routed by the Step 4.5 matrix"]
+    OC -->|yes| E1["⛔ Blocked × OUT_OF_SCOPE_CRITICAL — human exit E1, no fix loop"]
+    OC -->|no| RDY["✅ Ready × NONE — deferred candidates recorded"]
+    G -->|yes, in-scope only| FIX[Fix phase: mandatory first; admit candidates within envelope]
     FIX --> RR[Re-review at new digest — reviewer re-emits change_relation]
     RR --> N
 ```

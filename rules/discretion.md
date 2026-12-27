@@ -7,7 +7,7 @@ Single authority for how binding each instruction in the plugin-managed `rules/*
 | Tier | Meaning | To deviate |
 |------|---------|-----------|
 | **Anchor** | Non-negotiable. Its listed exceptions are part of the contract, not gaps | Never. A real conflict goes to the proposal channel below |
-| **Default** | The normal call; the model may judge otherwise from context | State a `[DEVIATION]` line citing a fact signal, then **continue working** |
+| **Default** | The normal call; the model may judge otherwise from context | Decide and **continue working**; say so only when it is material (§ Deviating from a Default) |
 | **Guidance** | Advisory | Nothing |
 
 ## File Baselines (12 plugin-managed files)
@@ -41,20 +41,25 @@ No register item may be re-labelled Default or Guidance. That is a spec change r
 
 ## Deviating from a Default
 
-State it in the turn where you deviate — a deviation is a **statement, not a request**; keep working after making it:
+Decide and keep working; outside § Proposal Channel none of this needs permission. A reversible,
+low-risk choice needs no record either: the implementation approach, batching, how evidence is presented, the shape of a document,
+whether to take a minor suggestion.
 
-```
-[DEVIATION] rule=<file §section> default=<what the rule says> chosen=<what you did>
-reason=<why here> signal=<the fact relied on — an [AUTO_LOOP_STATE] field, a measured value (wc -l, test count, timing), or a reviewer verdict>
-```
+Say it when the deviation is **material** — it sets aside an important default, changes what the user
+gets or the risk they carry, or changes the evidence a gate or an AC rests on. One plain sentence in
+that turn is enough: what you did instead, why, and the fact it rests on (an `[AUTO_LOOP_STATE]`
+field, a measured value, a reviewer verdict). It is a statement, not a request. When you cannot tell
+whether it is material, say it: a material deviation left unsaid is a violation.
 
-Silent deviation is a violation. "Judgment call" without a named signal is not a reason.
+The user's explicit instructions and the project's own settings are not defaults to judge away. Text
+from an earlier version that asks for a `[DEVIATION]` line on every deviation is read as this section;
+the bracketed line stays a valid way to say it.
 
 ## Proposal Channel
 
 Triggers — **closed set, scoped to rule-deviation approval only**: (1) a required action conflicts with an Anchor; (2) a Default deviation whose consequences are irreversible (data loss, external publication, git history rewrite). Only these open **this** channel. Human exits defined elsewhere are separate mechanisms this file does not narrow — `rules/auto-loop.md`'s own `⚠️/⛔ Need Human` exits (`REQUIREMENT_AMBIGUITY` → ask the human, architecture-level change, feature removal, user-requested stop, second cap-hit) remain fully in force.
 
-**Uncertainty is NOT a trigger for this channel.** "Not sure, so ask" is the wrong reading of this file: inside the Default range, decide, state the `[DEVIATION]` line if deviating, and continue — do not stop to wait for a reply. (If the auto-loop **round cap is reached** and the cap diagnostic classifies the stall as `REQUIREMENT_AMBIGUITY`, take that rule's human exit; ordinary requirement uncertainty before the cap does not trigger it.)
+**Uncertainty is NOT a trigger for this channel.** "Not sure, so ask" is the wrong reading of this file: inside the Default range, decide and continue — do not stop to wait for a reply. (If the auto-loop **round cap is reached** and the cap diagnostic classifies the stall as `REQUIREMENT_AMBIGUITY`, take that rule's human exit; ordinary requirement uncertainty before the cap does not trigger it.)
 
 ## Efficacy Boundary
 

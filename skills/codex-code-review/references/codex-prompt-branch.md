@@ -197,6 +197,10 @@ Every finding line ends with its scope fields: `| origin=<...> scope_reason=<...
 
 - [file:line] Issue -> Fix recommendation | origin=<...> scope_reason=<...> scope=<...> change_relation=<...> evidence=<...>
 
+#### Nit
+
+- [file:line] Issue -> Fix recommendation | origin=<...> scope_reason=<...> scope=<...> change_relation=<...> evidence=<...>
+
 ### Missing Items
 
 - Missing tests
@@ -210,16 +214,6 @@ Every finding line ends with its scope fields: `| origin=<...> scope_reason=<...
 | <AC text> | ✅ Implemented / ⚠️ Partial / ❌ Missing / N/A | file:line |
 <!-- END conditional section -->
 
-### Deferred Findings
-
-For every **in-scope** Nit — the only sub-threshold severity at this tier — emit one line here, starting at column 0 (out-of-scope findings belong exclusively to the Out-of-Scope Findings section):
-
-```
-[NIT_DEFERRED] <file:line> | <issue> | reason: sub-threshold-Nit | <ISO8601 UTC>
-```
-
-That tag and field order are a **reporting convention** — nothing parses or persists the line; the report and the conversation are the durable record, and the fixed field order is what keeps it greppable there. Field 2 is the issue text, field 3 the reason — do not reorder them. Omit this section entirely if there are no Nits.
-
 ### Out-of-Scope Findings
 
 For every finding whose derived scope is out-of-scope and that does **not** block (not P0, not security/data-integrity), emit one line here, starting at column 0 (valid [USER_SKIPPED] records are applied orchestration-side after your report — do not attempt to apply them):
@@ -228,7 +222,7 @@ For every finding whose derived scope is out-of-scope and that does **not** bloc
 [OUT_OF_SCOPE_DEFERRED] <file:line> | <issue> | <suggested-ticket> | <ISO8601 UTC>
 ```
 
-Same reporting convention as above: fixed field order, nothing parses it. Never include secrets. Omit this section if there are no out-of-scope findings.
+A reporting convention: fixed field order, nothing parses or persists it. Never include secrets. Omit this section if there are no out-of-scope findings.
 
 ### Merge Gate
 

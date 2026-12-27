@@ -344,13 +344,32 @@ test('git anchor attribution clause when read → carries the /smart-commit --ai
   assert.match(smartCommit, /Co-Authored-By: Claude <noreply@anthropic\.com>/, 'and in the skill that implements it');
 });
 
-test('deviation format when defined → requires a named fact signal and is not a request', () => {
-  const dev = section(discretion, 'Deviating from a Default');
-  assert.match(dev, /\[DEVIATION\]/);
-  assert.match(dev, /signal=</);
-  assert.match(dev, /AUTO_LOOP_STATE/, 'fact signals must be exemplified concretely');
+test('deviation when it is ordinary → decided without a record; when it is material → said, with its fact', () => {
+  const dev = section(discretion, 'Deviating from a Default').replace(/\s+/g, ' ');
+  // The everyday half: named choices that need neither permission nor a line.
+  assert.match(dev, /outside § Proposal Channel none of this needs permission/);
+  assert.match(dev, /reversible, low-risk choice needs no record/);
+  for (const choice of ['implementation approach', 'batching', 'how evidence is presented', 'the shape of a document', 'minor suggestion']) {
+    assert.ok(dev.includes(choice), `an ordinary choice must stay record-free: ${choice}`);
+  }
+  // The half that stays traceable, including when the model cannot tell which half it is in.
+  assert.match(dev, /sets aside an important default, changes what the user gets or the risk they carry, or changes the evidence a gate or an AC rests on/);
+  assert.match(dev, /what you did instead, why, and the fact it rests on/);
+  assert.match(dev, /AUTO_LOOP_STATE/, 'facts must be exemplified concretely');
   assert.match(dev, /statement, not a request/i);
-  assert.match(dev, /Silent deviation is a violation/);
+  assert.match(dev, /When you cannot tell whether it is material, say it: a material deviation left unsaid is a violation/);
+  // Neither the user's word nor their settings are up for judgement, and an upgraded project whose
+  // CLAUDE.md still asks for a line every time is not left with two rules.
+  assert.match(dev, /user's explicit instructions and the project's own settings are not defaults to judge away/);
+  assert.match(dev, /Text from an earlier version that asks for a `\[DEVIATION\]` line on every deviation is read as this section/);
+});
+
+test('resident guidance when scanned → nothing still demands a [DEVIATION] line per deviation', () => {
+  const demand = /(state|stating|with) a `\[DEVIATION\]`|is a `\[DEVIATION\]`, not/i;
+  assert.ok(demand.test('deviate by stating a `[DEVIATION]` line that cites a fact signal'), 'guard fixture: the old demand is caught');
+  for (const f of ['CLAUDE.md', 'CLAUDE.template.md', ...MANAGED_FILES.map((n) => `rules/${n}`)]) {
+    assert.doesNotMatch(readFileSync(resolve(root, f), 'utf8'), demand, `${f} still demands the line`);
+  }
 });
 
 test('proposal channel when triggered → closed set, and uncertainty is explicitly excluded', () => {

@@ -25,7 +25,7 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 10811,
+      "chars": 10857,
       "lines": 142
     },
     {
@@ -39,8 +39,8 @@
       "carrier": [
         "test/rules/discretion-tiers.test.js"
       ],
-      "chars": 8780,
-      "lines": 73
+      "chars": 9310,
+      "lines": 78
     },
     {
       "file": "rules/auto-loop.md",
@@ -60,8 +60,8 @@
         "scripts/validate-family-sentinel.js",
         "scripts/lib/review-dispatch.js"
       ],
-      "chars": 10662,
-      "lines": 80
+      "chars": 10672,
+      "lines": 85
     },
     {
       "file": "rules/git-workflow.md",
@@ -110,8 +110,8 @@
         "skills/codex-code-review/references/scope-contract.md"
       ],
       "carrier": [],
-      "chars": 5246,
-      "lines": 67
+      "chars": 4637,
+      "lines": 68
     },
     {
       "file": "rules/codex-invocation.md",

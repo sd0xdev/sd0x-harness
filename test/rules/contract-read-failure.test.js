@@ -18,7 +18,7 @@ const section = (file, heading) => flat(sectionAt(liveText(readFileSync(resolve(
 // [rule, section, contract, the Read-before-act instruction, the stop clause]
 const POINTERS = [
   ['rules/scope-discipline.md', 'Load the full contract when', 'skills/codex-code-review/references/scope-contract.md',
-    'Read it before declaring a finding out of scope, deferring a candidate, or deriving a gate.',
+    'Read it before declaring a finding out of scope, deferring a candidate, or deriving a gate over any of the situations above.',
     'If that Read fails, stop: decide no fix obligation, declare nothing out of scope, defer nothing and derive no gate — report that the contract could not be read, and leave the gate open until it can be.'],
   ['rules/auto-loop.md', 'Stall Detection and Diagnosis', 'skills/codex-code-review/references/loop-diagnostics.md',
     'Read it before diagnosing.',

@@ -393,6 +393,20 @@ test('S9: Policy mapping defines graduated thresholds', () => {
   );
 });
 
+test('S9b: the protocol diagram gives each dismiss outcome its own authorization', () => {
+  const skill = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
+  const diagram = skill.match(/## 3-Phase Protocol\s+```mermaid\n([\s\S]*?)\n```/);
+  assert.ok(diagram, 'the protocol diagram must exist');
+  const branches = [...diagram[1].matchAll(/^\s*(?:alt|else) (intent=dismiss.*)\n\s*S-->>C: (.+)$/gm)]
+    .map(([, when, then]) => [when, then]);
+  assert.deepEqual(branches, [
+    ['intent=dismiss, ACTIONABLE at confidence >= 0.70', 'FIX_REQUIRED (any severity)'],
+    ['intent=dismiss, uncertain or below threshold', 'NEED_HUMAN'],
+    ['intent=dismiss, NON_ACTIONABLE at threshold, P2/Nit', 'DISMISS_VERIFIED (automated)'],
+    ['intent=dismiss, NON_ACTIONABLE at threshold, P0/P1', 'DISMISS_CANDIDATE + Need Human (human gate)'],
+  ]);
+});
+
 // --- S10-S12: v2 structural tests ---
 
 test('S10: SKILL.md has [SEEK_VERDICT] format for confirm/clarify', () => {

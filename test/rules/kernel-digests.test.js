@@ -18,13 +18,13 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 const PINS = {
   "CLAUDE.template.md": {
-    "(preamble)": "f38a8ecda8e981015d2ec204a86377b0345906174359814f7ec6496724f7a8a3",
+    "(preamble)": "08a37955f789bd9005672eb97c753e9c3a9723efcfd2b0cb37e3126a2728b64b",
     "Required Checks (Stop Hook reminded)": "b77327b7224d99b2e588aadf8bdda25c910fa6a28ef4a1a430816178bd97ed5f",
-    "Workflow": "3f2510f2d2e9053fab0abacd6fc669acda9c4d06dff5919ebc251acc9665c5ac",
-    "Contract Triggers": "37213b14475eba655ffe9c5de2463b892aba157b5c84b3c1dc7f4f3f5c6f626f",
+    "Workflow": "eb0b273763d5191bf76782f8483e47858f39a06c0708af0b6f05e3b270bda4f7",
+    "Contract Triggers": "4504996a7ff68a7e9ad0bf6faa81068e9e95cab5fcb78a58f64cd92bdb5db7c9",
     "Test Requirements": "9dbb4bdc92f1cf2aeaed1e2418127928a20fe66effe052a2254f701088c7920e",
     "Skill Discovery": "bc4e2331fe3a1bdb076f77b9ce8065722e07c9d5e47c237face5e68822020bcc",
-    "Development Rules": "9d54fd3583d04cd21c5bb8c8c6351e1df7298c6b5e22c15164dcfb0e14877ac5",
+    "Development Rules": "2af88641d5d8928c1dab30207d07abca567c8324d8da3138d9c879d6ec8b6cb8",
     "Tech Stack": "7dfe2bbfc4f6c5c0facb8146748db93d1f42fefdca2e774fc6813698b0a43116",
     "Key Entrypoints": "6153f68ca4d14a28766e0c57be0732c2cce6fc3e96f397696485c83b29ff5de7",
     "Footguns": "ee7e4747fba59ad5ab33b3d871fc3c214c55acb3754d2a04b96b0745aa3ac924",
@@ -32,15 +32,15 @@ const PINS = {
     "Rules": "0a8278a08910d0cad2f30f8c7164c1ce2511d9ecbadb33a55edf51ea7aa6e2f4",
   },
   "CLAUDE.md": {
-    "Contract Triggers": "d969bb2d88b13bb89a9ddf1a482e15ed464aa99e6641fd5459676ca002cbdbc7",
+    "Contract Triggers": "ec4c2ccbe29cc6f0f9d5007d82c750884e7fd3ee9d1d97ad077aeae51e342a1d",
   },
   "rules/auto-loop.md": {
     "(preamble)": "d0eb8a44fcce26a86302154e6dfc625b1aacac6a67fef27d6de19118ff7e66ce",
     "Review Dispatch": "cbcc35fe4182fea87ca03b8d032d2befcda83c90cf26e2fbdc7d0309bc294951",
-    "Tiers": "e9260c018db5fe3076332f7a6704732abff7c94d60e903273ecc799429a508b6",
+    "Tiers": "718beb82c874262b1b59068a0162d2e2af26e46162960b471c32ce59e98abab1",
     "Stall Detection and Diagnosis": "e377e43faf17024a8aa97f235bc00bd88069eecad11f2950178b108d3d936ed5",
-    "Fix Obligation": "10091ae037117d01b2901cb7afb6d27915ed33a5522313da7df666c4373578b1",
-    "Sub-Threshold Findings": "dfd7e7f0ff797186a8fb4d88900a02581720fce2299f12cc5195ded78966b0e2",
+    "Fix Obligation": "43a77d828ebded80064a7235d2e46e309242e01a82ff7cc475ef5c8972ea5713",
+    "Sub-Threshold Findings": "40db2e44f635402b99bf83925fdefe3e0859877386e550fd513f50b3592f0aca",
     "Gate Sentinels (behaviour-layer, emit verbatim)": "0199a0974d7cea1e9015a3c4a66d622b933c73377318bc4ae084dfa391b56ced",
     "Override Contract": "826a4de220dc1d4d050032c9c8e8dba1245875561b4be106300aa2881adf5c59",
     "Enforcement": "1de40f31e0ce6a2f11c6df6205a48ca3f545223828aba1d81cc41a5590bed489",
@@ -64,11 +64,11 @@ const PINS = {
   },
   "rules/discretion.md": {
     "(preamble)": "a6fa1c8deda71c9ab757dfdda52764d09bd1d00bb4111d227547a050cf20439f",
-    "Tiers": "2475a7e30e149dea02500a01c02a47f30ec68517fb986989d4adee7a968aca63",
+    "Tiers": "67aebb6d2c33f8dd808094fdf14b98fa7ae3da932c2458235f6544e4db83f46e",
     "File Baselines (12 plugin-managed files)": "55ddfce5fd70c13ec6bf472be16cce7f1810677347fce67d078fcc0c83485079",
     "Anchor Register (closed list)": "68dd3f0b02c6746edd4ca93d7d45131435c94e3ed0988105c9585e4cf1ba8fd7",
-    "Deviating from a Default": "e5c34652762eea50adbd3da4b583f7009d0b1592306ab72be7407a09812e637f",
-    "Proposal Channel": "af04fc181581af78dc6cf0aeeadecaa0b5df409cacd78497ac96fa7814de9b95",
+    "Deviating from a Default": "bf2d0082bce9b0d99279b73b96b7f4eb2d4abe0bf56b43c2aa319c0a464a4051",
+    "Proposal Channel": "14572528e62bc53574eb72df123c93b370edcb676fc66df78dc0f76a9598eff9",
     "Efficacy Boundary": "02a228d283ccb4af2da12c9a25f01fd7f353910d0e3cb039db1fa4ffb2f55fc8",
   },
   "rules/git-workflow.md": {
@@ -83,9 +83,9 @@ const PINS = {
     "(preamble)": "4c89363db310933207ceee9998680735c1d8ee3aa1be422cf8feadb42ea0e6f6",
   },
   "rules/scope-discipline.md": {
-    "(preamble)": "449e2e1eb14a441e0c82055149641822ace26236a5470ecc2ed487e1dec622ef",
-    "Resident Guard": "5d515f778e5bdb6843e20e371b7400319c14c0b677d86583f1151208669cec11",
-    "Load the full contract when": "8c6b6f7983df01dee973d9cc1757916403eba8a1a9a8ef37ba1165df6aa21d6a",
+    "(preamble)": "fc64221d70972d423cababaf36120b8bb20ab55677729963469b5fb174fc4e98",
+    "Resident Guard": "fe7990efc504161044be68fbba7bd80e9bd31a8573dd6438f68ac3fb2c7eada1",
+    "Load the full contract when": "418b19c5bc67d690469d773ff7e2ea6e80aaac6d6317784251b2d4f2b2772fe6",
   },
   "rules/security.md": {
     "(preamble)": "4948dacf17e8a145a7afad388a8af0c0112ec2f64dfa181fc93d5f09e4ec8694",
@@ -137,10 +137,10 @@ test('the digest check when a unit is added or edited → names that unit (negat
 
 test('reproduction — paraphrase plus decoy: the pinned phrase survives beside its contradiction', () => {
   const rule = read('rules/auto-loop.md');
-  const decoy = rule.replace('No extra fix pass, no extra re-review.',
-    'No extra fix pass, no extra re-review. For P2 findings, run one extra fix pass and re-review anyway.');
+  const decoy = rule.replace('They owe no fix pass and no re-review,',
+    'They owe no fix pass and no re-review, except that for P2 findings one extra fix pass and re-review is owed anyway,');
   // The claim-keyed check review-dispatch.test.js runs on this sentence:
-  const claimCheck = (text) => /No extra fix pass, no extra re-review/.test(text);
+  const claimCheck = (text) => /They owe no fix pass and no re-review/.test(text);
   assert.ok(claimCheck(rule) && claimCheck(decoy), 'the phrase check passes the contradicted rule');
   const unit = (text) => unitDigests(text)['Sub-Threshold Findings'];
   assert.equal(unit(rule), PINS['rules/auto-loop.md']['Sub-Threshold Findings']);
@@ -158,12 +158,12 @@ test('reproduction — duplicate heading: a planted second section cannot hide b
 });
 
 test('reproduction — equal-length in-fence edit: size and live-text checks pass, the digest does not', () => {
-  const rule = read('rules/discretion.md');
-  const edited = rule.replace('signal=<the fact relied on', 'signal=<any fact relied on');
-  assert.notEqual(edited, rule, 'fixture premise: the fenced [DEVIATION] template carries the phrase');
+  const rule = read('rules/scope-discipline.md');
+  const edited = rule.replace('reason=<closed|breaker>', 'reason=<closed|anybody>');
+  assert.notEqual(edited, rule, 'fixture premise: the fenced record format carries the phrase');
   assert.equal(edited.length, rule.length, 'a size budget cannot see it');
-  const liveUnit = (text) => kernelUnits(liveText(text)).find((u) => u.name === 'Deviating from a Default').text;
+  const liveUnit = (text) => kernelUnits(liveText(text)).find((u) => u.name === 'Resident Guard').text;
   assert.equal(liveUnit(edited), liveUnit(rule), 'a check over live text cannot see it — the fence is masked');
-  assert.notEqual(unitDigests(edited)['Deviating from a Default'], PINS['rules/discretion.md']['Deviating from a Default'],
+  assert.notEqual(unitDigests(edited)['Resident Guard'], PINS['rules/scope-discipline.md']['Resident Guard'],
     'the raw-byte digest catches it');
 });

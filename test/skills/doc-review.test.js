@@ -353,12 +353,13 @@ test('record-diff is documented as carrying no code-alignment obligation', () =>
 
 // ── Sub-threshold handling stays intact ────────────────────────────────────
 
-test('deferred doc findings keep the reporting-convention tag and field order', () => {
-  assert.match(SKILL, /\[NIT_DEFERRED\] file:line \| issue \| reason: sub-threshold-doc \| <ISO8601>/,
-    'the tag and field order are the greppable convention (hook-lightweighting: nothing parses '
-    + 'it) — reworded, every report/transcript grep that relies on the shape breaks');
-  assert.match(SKILL, /Do not batch-fix 🟡\/⚪ and re-review/,
+test('non-blocking doc findings are recorded once, in the report, and owe no round', () => {
+  const text = SKILL.replace(/\s+/g, ' ');
+  assert.match(text, /🟡 and ⚪ are non-blocking: their line in the review report is the record; proceed/);
+  assert.match(text, /Do not batch-fix 🟡\/⚪ and re-review/,
     'a re-review of non-blocking findings is the round the gate already said was unnecessary');
+  assert.match(text, /should have been 🔴 is always fixed/, 'a mis-marked security defect is not optional');
+  assert.match(text, /either edit is re-reviewed/);
 });
 
 test('the skill never says an empty failures list settles links on its own', () => {

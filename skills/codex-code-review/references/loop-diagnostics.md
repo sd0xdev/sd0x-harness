@@ -36,7 +36,7 @@ takes Default for the rest, and the result is **not uniform**:
   `auto-loop.md` **§ Tiers** — "a security or data-integrity change is reviewed at `thorough`
   whatever tier is configured" — a review-*depth* rule. Stall routing is a different rule with a
   different consequence, and it resolved to `auto-loop.md`'s Default baseline. Default means a
-  `[DEVIATION]` line is available, as it was before the move.
+  stated deviation is available, as it was before the move.
 
 Inherited tiers resolve at step 0 and **are not new Register items**. Reading the Default pair as
 Anchor would delete their deviation route, which would be a policy change — and this move makes
@@ -52,7 +52,7 @@ disagreement between them is a defect in the summary.
 
 A cap answers "how long has this gone on"; what matters is "is anything moving". Since hook-lightweighting nothing counts this for you — you answer it from the review reports in front of you.
 
-A **stall round** is one where findings are outstanding and the round closed none of them. Count findings, not severities — a round left correctly unfixed because all of it is sub-threshold still counts. **3** consecutive stall rounds is the signal to stop fixing and diagnose. Closing a finding — or leaving none outstanding — resets the streak; a round you cannot compare per-finding holds it where it was (**absence is not a signal**).
+A **stall round** is one where the gate is still blocked, findings are outstanding and the round closed none of them. Count findings, not severities. **3** consecutive stall rounds is the signal to stop fixing and diagnose. Closing a finding — or leaving none outstanding — resets the streak; a round you cannot compare per-finding holds it where it was (**absence is not a signal**).
 
 On the signal, run § Cap Diagnostic Protocol — the same three steps, at the point the evidence appeared rather than at an arbitrary round. Nothing blocks. `✅ Ready` with only sub-threshold findings is not a stall; it is `/precommit`.
 
