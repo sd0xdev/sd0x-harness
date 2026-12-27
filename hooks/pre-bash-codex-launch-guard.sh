@@ -183,7 +183,7 @@ if [[ "${rc:-0}" -eq 2 && -n "$reason" ]]; then
   cat >&2 <<'EOF'
 Launch it with Bash(run_in_background: true) and redirect nothing — stderr left attached is the
 task panel's live 60 s progress view, and stdout stays the one control record the task ends with.
-Then arm the persistent Monitor watcher on the adapter's own progress.json (state changes only).
+Then wait for the task's completion notification; no watcher, no polling.
 Contract: skills/codex-code-review/references/codex-transport.md § Progress, steps 1–3.
 EOF
   exit 2

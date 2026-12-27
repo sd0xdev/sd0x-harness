@@ -1,7 +1,7 @@
 ---
 name: codex-code-review
 description: "Code review using Codex exec. Use when: PR review, code audit, second opinion on changes. Not for: doc review (use doc-review), security audit (use security-review). Output: severity-grouped findings + merge gate."
-allowed-tools: Bash(git:*), Bash(yarn:*), Bash(npm:*), Bash(bash:*), Bash(node:*), Read, Grep, Glob, Task, Write, Monitor
+allowed-tools: Bash(git:*), Bash(yarn:*), Bash(npm:*), Bash(bash:*), Bash(node:*), Read, Grep, Glob, Task, Write
 ---
 
 # Codex Code Review
@@ -123,7 +123,7 @@ of the three cases:
 | What | How Codex reads it |
 |------|--------------------|
 | Fast / Full, tracked file | `git diff HEAD -- <file>` |
-| Branch, tracked file | `git diff $MERGE_BASE -- <file>` for the committed part, plus `git diff HEAD -- <file>` for what is uncommitted on top — the id resolved once below, never a fresh `git merge-base` here |
+| Branch, tracked file | `git diff $MERGE_BASE..HEAD -- <file>` for the committed part, plus `git diff HEAD -- <file>` for what is uncommitted on top — the id resolved once below, never a fresh `git merge-base` here |
 | Untracked file, any variant | `cat <file>` — git has no diff for a file it does not track, so the whole file is the change |
 
 The variant's prompt template carries the same instruction; this row exists so the metadata step and
@@ -296,7 +296,7 @@ Dispatch Codex. Launch the secondary reviewer **only** when `--dual` was passed:
 
 ### Step 3.5: Await Results
 
-**Single reviewer (default dispatch):** await Codex. Its verdict is the gate *for this dispatch*. Go to Step 4. A dispatch that runs in the background is **observed, not polled**: launch it with nothing redirected (stderr on the task panel is the live 60 s view), arm the `persistent` self-terminating Monitor recipe of `references/codex-transport.md` § Progress on the adapter-owned `progress.json` (state changes only — `started`, five-minute marks, the stall advisory, the terminal status — so the operator can keep talking between them), treat the task's completion notification as the end of the run, and `cleanup` — which ends the Monitor by itself, since the recipe exits once `progress.json` has been unreadable for three polls, a full 60 s; `TaskStop` only silences it sooner. This skill and its three entry points run in the parent session and grant `Monitor` for exactly this step. A progress line, whatever it reports, is never a verdict and notes nothing (INV-005).
+**Single reviewer (default dispatch):** await Codex. Its verdict is the gate *for this dispatch*. Go to Step 4. Launch it in the background with nothing redirected, wait for the task's completion notification, read the report and `cleanup` (`references/codex-transport.md` § Progress). Do not report the wait; look at `progress.json` once only when the user asks or the run looks stuck. A progress line is never a verdict and notes nothing (INV-005).
 
 If the transport reports `codex_fail` — **adapter exit 1 only** (`references/codex-transport.md` § Completion state machine): quota, network, an unreachable CLI, a malformed stream. A pending or unknown completion keeps the gate **open** and dispatches nothing; exit 2 is a configuration error to fix, not a Codex failure; an `alloc`/`cleanup` failure is a lifecycle error surfaced to the operator. On `codex_fail` the gate does **not** stop: a contract-aware fallback carries it (`@rules/auto-loop.md` § Review Dispatch). Named steps, in order:
 
@@ -421,7 +421,7 @@ See `references/review-common.md` for:
 
 A `⛔ Blocked` enters this loop only through the Step 4.5 routing matrix — `Blocked × IN_SCOPE_BLOCKING` with the breaker untriggered. `OUT_OF_SCOPE_CRITICAL`, `BOTH`, and a triggered breaker route to their human exits instead; sending a critical out-of-scope finding through this loop is exactly the sweep `@rules/scope-discipline.md` closes.
 
-Blocked → fix the findings this change owes — every `fix_obligation=mandatory` finding at or above the blocking severity — → re-review by the path the round dispatches to: same-thread `/codex-review-fast --continue <threadId>` (the re-review prompt carries the frozen `SCOPE_BASELINE` and the active disposition list — `references/review-common.md § Re-review Prompt Template`); a fresh first dispatch on a new thread when rotation R-a/R-b holds (`references/review-common.md § Thread Rotation`); or a stateless re-dispatch of the first-dispatch template when the change is sticky on a fallback carrier → repeat until Ready.
+Blocked → fix the findings this change owes — every `fix_obligation=mandatory` finding at or above the blocking severity — → re-review by the path the round dispatches to: same-thread `--continue <threadId>` on the variant that started the review, with its tier, baseline and `--dual` unchanged (the re-review prompt carries the frozen `SCOPE_BASELINE` and the active disposition list — `references/review-common.md § Re-review Prompt Template`); a fresh first dispatch on a new thread when rotation R-a/R-b holds (`references/review-common.md § Thread Rotation`); or a stateless re-dispatch of the first-dispatch template when the change is sticky on a fallback carrier → repeat until Ready.
 Ready with only sub-threshold findings → **proceed to `/precommit`**. They owe no fix pass and no re-review — see `@rules/auto-loop.md § Sub-Threshold Findings` for what counts as sub-threshold at each tier.
 
 **A `deferred` candidate never opens or extends a fix round.** A report deriving `✅ Ready` is not re-opened to fix one (`references/scope-contract.md` § Opportunistic Envelope); each re-review derives every finding afresh.
