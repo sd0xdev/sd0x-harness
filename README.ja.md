@@ -10,11 +10,16 @@
 
 **モデルに経路を選ばせる。「完了」は検証可能なままに。**
 
-Claude は、テストで固定された閉じた Anchor セットの内側で裁量を持ちます。起動時に読み込むのは小さなルールの中核だけで、詳細な手順は該当する状況になったときに読み込まれます。フックは compaction をまたいで生き残る digest 束縛のリマインダーであり、Codex が独立してレビューします。
+Claude は作業を自分で計画し、進め方を決めます。既定のレビューアーである Codex は、それとは別に自分でプロジェクトを読んで成果を確認します。最後の編集のあとに必要なチェックがすべて通って、はじめて完了です：
 
-Claude Code ではフルコントロールプレーン。Codex CLI やその他の互換エージェントにはスキルのみを配布します。
+- **コード**：Codex のレビュー、続いて `/precommit`。プロジェクトにある lint、ビルド、テストを実行します。
+- **ドキュメント**（`.md`）：Codex のドキュメントレビュー。
 
-**目次**：[クイックスタート](#クイックスタート) · [使用に適したケース](#使用に適したケース) · [なぜ v5 なのか](#なぜ-v5-なのか) · [比較評価](#プラグインなしとの比較) · [アップグレード](#アップグレード) · [仕組み](#仕組み) · [ワークフロー](#ワークフロートラック) · [スキルリファレンス](#スキルリファレンス) · [アーキテクチャ](#アーキテクチャ)
+もう一度編集すると、その種類のファイルのチェックはやり直しになります。残っているチェックは、プラグインが Claude に知らせます。
+
+Claude Code では、スキル、ルール、フック、このレビューの流れを含むプラグイン全体を使えます。Codex CLI やその他の互換エージェントで使えるのはスキルだけです。
+
+**目次**：[クイックスタート](#クイックスタート) · [使用に適したケース](#使用に適したケース) · [なぜ v5 なのか](#なぜ-v5-なのか) · [比較評価](#プラグインなしとの比較) · [アップグレード](#アップグレード) · [旧バージョンと履歴](#旧バージョンと履歴) · [仕組み](#仕組み) · [ワークフロー](#ワークフロートラック) · [スキルリファレンス](#スキルリファレンス) · [アーキテクチャ](#アーキテクチャ)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — 詳細な手順は必要なときに読み込み
@@ -25,7 +30,7 @@ Claude Code ではフルコントロールプレーン。Codex CLI やその他�
 ## クイックスタート
 
 ```text
-# Claude Code — フルコントロールプレーン
+# Claude Code — プラグイン全体
 /plugin marketplace add sd0xdev/sd0x-harness
 /plugin install sd0x-dev-flow@sd0xdev-marketplace
 
@@ -65,11 +70,14 @@ $codex-setup init
 
 レビューループは小さなアダプタ経由で `codex exec` と通信します。**MCP サーバーの登録は不要です。**
 
-**1. シェルで** — Codex CLI（>= 0.149.0）をインストールしてサインインします:
+**1. シェルで** — Codex CLI（0.149.0 以降）がインストール済みで、サインインしているかを確認します:
 
 ```bash
 codex --version
+codex login status
 ```
+
+コマンドが見つからない、またはバージョンが古い場合は、OpenAI の[インストール手順](https://github.com/openai/codex#installing-and-running-codex-cli)に従ってください。未ログインと表示された場合は `codex login` を実行します。
 
 **2. Claude Code で** — トランスポートアダプタをプロジェクトに導入します。これはスラッシュコマンドで
 あり、シェルコマンドではありません。ターミナルに入力すると絶対パスの実行として扱われます:
@@ -105,17 +113,18 @@ sandbox と approval policy はディスパッチごとにアダプタ自身が�
 
 **推奨モデル：Claude Opus 5.5 以降。**
 
-進め方はモデルが決め、何をもって完了とするかは harness が確認し、元に戻せない操作はあなたが決めます：
+作業は Claude、チェックは Codex、元に戻せない操作はあなたが決めます：
 
-| 担当 | 決めること |
+| 担当 | 役割 |
 |---|---|
-| **モデル** | 作業のまとめ方、レビューの時期と深さ、Default ルールから外れるかどうか（作業は続け、重要な逸脱は説明します） |
-| **Harness** | ファイルの内容に連動するリマインダー、git レベルのガード（`commit-msg` は `/codex-setup init` がインストール、`pre-push` はオプトイン）、閉じた Anchor ルール |
+| **Claude** | 作業を計画してまとめ、レビューの時期と深さを決めます。状況に応じて既定のルールから外れることもあり、重要な場合は説明します |
+| **Codex** | 独立してレビューします。自分でプロジェクトを読み、Claude の結論は渡されません |
+| **プラグイン** | 今のファイルの内容に対して残っているチェックを追跡し、プロジェクト設定では緩められない短いルール一覧を守ります。任意で使える git フックが 2 つあり、commit と push のときに確認します。`commit-msg` は `/codex-setup init` でインストールし、`pre-push` は別途有効にします |
 | **あなた** | push、commit、merge。あなたが設定した目標やポリシーで commit や通常の push を事前に許可している場合を除き、毎回承認します。作業を止めてあなたに委ねると定められた場面も含みます |
 
-Anchor ルールは閉じた一覧（`rules/discretion.md`）にまとめられています。プロジェクトのオーバーライドで緩めることはできず、項目を削除するとテストが失敗します。
+緩められないこれらのルールを **Anchor** と呼びます。対象はセキュリティ、機密情報、データ整合性、破壊的な git 操作、必須のチェックです。一覧は `rules/discretion.md` にあり、項目を削除するとテストが失敗します。
 
-セッションが起動時から抱えている内容は、すべてタスクと注意を奪い合います。そのため起動時に読み込むのは、タスクが分かる前から成り立っていなければならないものだけです：Anchor Register、ゲート、tier、contract の索引。段階的な手順は contract にあり、該当する状況になったときに読み込みます。
+起動時に読み込む内容は、すべてあなたのタスクと Claude の注意を奪い合います。そのため起動時に読み込むのは小さな中核ルールだけです。詳細な手順は **contract** と呼び、該当する状況になったときに読みます。
 
 | 読み込み経路 | 読み込まれるもの | タイミング |
 |--------------|------------------|------------|
@@ -158,16 +167,20 @@ Anchor ルールは閉じた一覧（`rules/discretion.md`）にまとめられ�
 
 **プロジェクト内のスクリプトと hook**：`/project-setup`、`/install-scripts`、`/install-hooks` は `.claude/scripts/` と `.claude/hooks/` にコピーを置き、skill はプラグイン本体のものよりスクリプトのコピーを優先して使います。`/install-rules` はこれらを更新せず、`/install-scripts --all` も内容が異なるファイルをスキップします。コピーがある場合：
 
-1. まず `/install-scripts --all --dry-run` で確認します。対象はコアスクリプトだけです。skill のスクリプトを個別に入れていた場合は、skill ごとに `/install-scripts --skill <name> --dry-run` も実行します。異なると表示されたスクリプトは、自分で加えた変更を先に保存してください。
-2. `/install-scripts --all --force` を実行し、該当する skill ごとに `/install-scripts --skill <name> --force` も実行します。どちらも、内容が異なるスクリプトをすべて上書きします。
-3. `/install-hooks --all` を実行します。内容が異なる hook は 1 つずつ確認されます。
-4. `node .claude/scripts/review-state.js task show` で確認します。usage エラーが出る場合は、古いコピーが残っています。
+1. **プレビューする。** `/install-scripts --all --dry-run` の対象はコアスクリプトだけです。skill のスクリプトを個別に入れていた場合は、skill ごとに `/install-scripts --skill <name> --dry-run` も実行します。フックは `/install-hooks --all --dry-run` です。プレビューでは何も書き込まれません。
+2. **バックアップする。** `.claude/scripts/`、`.claude/hooks/`、`.claude/settings.json`、`.claude/settings.local.json` を、リポジトリの外の非公開の場所にコピーします。コミットだけに頼らないでください。`.claude/settings.local.json` は個人設定でバージョン管理に入れるものではなく、無視対象のファイルもコミットには含まれません。
+3. **置き換えると決めたものだけ上書きする。** `--force` は内容が異なるスクリプトをそのまま置き換え、あなたの変更は統合しません。1 つだけなら `/install-scripts <script> --force`、コアスクリプトすべてなら `/install-scripts --all --force`、skill のスクリプトなら `/install-scripts --skill <name> --force` を使います。`/install-hooks --all` は、内容が異なるフックを 1 つずつ確認します。
+4. **確認する。** もう一度プレビューします。異なると表示されるのは、残すと決めたファイルだけのはずです。`node .claude/scripts/review-state.js task show` は手早い追加確認になりますが、分かるのはこのスクリプト 1 つが `task` コマンドに対応していることだけです。
+
+どちらのインストーラも、実際に実行すると、`--force` の有無にかかわらず、最初に決まった一覧にある廃止済みファイルを整理します。設定ファイルからそれらの登録を外し、これは編集したフックでも同じです。古い `STOP_GUARD_MODE` 設定も削除します。廃止済みのスクリプトやフックを削除するのは、インストール記録で未変更と確認できた場合だけで、それ以外のファイルは残します。インストール記録がある場合は、古いフックが作った状態ファイルも削除します。一覧にない古いファイルは探しません。
 
 **あなたの `.claude/CLAUDE.md`**：インストーラが更新するのはルールの参照だけです。残りはプラグインの `CLAUDE.template.md` と見比べてください。まず § Contract Triggers を確認します。この表は以降の 5.x で項目が追加されています。
 
 <a id="なぜ-v4-なのか"></a><a id="44-の新機能"></a>
 
-**4.x 以前からのアップグレード、または `.claude/CLAUDE.md` に § Contract Triggers がない場合**：`/install-rules --all` だけでは不十分です。この表は追加されません。プラグインの `CLAUDE.template.md` にある § Contract Triggers もコピーしてください。ないままだと、Claude が詳細な手順を読み落とすことがあります。[手順の全体](docs/archive/v4.md#4x-以前からのアップグレード)は、v4 の履歴と同じページにあります。
+### 旧バージョンと履歴
+
+**4.x 以前からのアップグレード、または `.claude/CLAUDE.md` に § Contract Triggers がない場合**：`/install-rules --all` だけでは不十分です。この表は追加されません。プラグインの `CLAUDE.template.md` にある § Contract Triggers もコピーしてください。ないままだと、Claude が詳細な手順を読み落とすことがあります。[手順の全体](docs/archive/v4.md#4x-以前からのアップグレード)を参照してください。v4 の履歴（4.4 の変更点を含む）は[アーカイブ](docs/archive/v4.md#なぜ-v4-なのか)にあります。
 
 ## 仕組み
 
@@ -187,7 +200,7 @@ flowchart LR
 
 フックは**命令ではなくファクト**を報告します：リマインダーと `[AUTO_LOOP_STATE]` のファクト行（変更クラス、プレーンごとの verdict 状態）を出力し、判断はモデルが持ちます。何が blocking かは tier が決めます（`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2）。その閾値を下回る findings は記録され、追加のラウンドを開かずにループは先へ進みます。ストール — finding を 1 つも閉じないレビューラウンドが 3 回続くこと。モデルが数えます — あるいはバックストップとしてのラウンド上限到達により、自動ハンドオフではなく、構造化された自己診断（アーキテクチャの問題？ ドキュメントが長すぎる？ 注意の拡散？）と 1 回の限定的な調整を経てループが再開します。どの trigger で発火しても human exit は有効なままです（セキュリティとデータ整合性の変更は診断を完全にスキップして人間へ。アーキテクチャレベルまたは要件の曖昧さと診断されたストールも人間へ向かいます）。
 
-強制モードは存在しません：レビュー層のフックはすべて exit 0 で終了するリマインダーです。verdict を確立するのはレビュアーのレポートであり、モデルはそれを記録して（`node scripts/review-state.js note <plane> <pass|fail>`、digest に束縛 — 編集するとそのプレーンが再び開きます）リマインダーを閉じます。note されなかった verdict も有効なままで、リマインダーが鳴り続けるだけです。リマインダーを黙らせる正直な方法は、ゲートを実行して結果を note することです。レビュー層の外のガードは効力を保ちます：pre-edit-guard は機密パスへの編集を引き続きブロックし（`jq` がある場合。無いとガードは作動しない）、インストール済みの git レベルのガードはハードなままです（commit-msg-guard は `/codex-setup init` でインストール、pre-push-gate はオプトイン）。
+強制モードは存在しません：レビュー層のフックはすべて exit 0 で終了するリマインダーです。verdict を確立するのはレビュアーのレポートです。モデルはそれを `node .claude/scripts/review-state.js note <plane> <pass|fail>` で記録します。これは `/project-setup` がインストールするコピーです。リマインダーが消えるのは、現在のファイル内容に対して `pass` を記録したときだけです。`fail` を記録しても残り、その後に編集すると再び表示されます。note されなかった verdict も有効なままで、リマインダーが鳴り続けるだけです。リマインダーを黙らせる正直な方法は、ゲートを実行して結果を note することです。レビュー層の外のガードは効力を保ちます：pre-edit-guard は機密パスへの編集を引き続きブロックし（`jq` がある場合。無いとガードは作動しない）、インストール済みの git レベルのガードはハードなままです（commit-msg-guard は `/codex-setup init` でインストール、pre-push-gate はオプトイン）。
 
 2 人目のレビューアーは `/codex-review-branch --dual` から利用でき、デフォルトでは無効です。フックと依存関係の詳細は [docs/hooks.md](docs/hooks.md) を参照してください。
 
@@ -323,7 +336,7 @@ flowchart TD
 
 上のラウンド上限は tier のデフォルトです — プロジェクトの `## Max Rounds` オーバーライド（3〜50）が優先されます。上限到達は診断ポイントであって、自動的なハンドオフではありません：モデルがストールを分類し（アーキテクチャ、ドキュメントが長すぎる、注意の拡散、未検証の主張、tier の不一致、要件の曖昧さ）、1 回の限定的な調整を行って再開します。どの trigger で発火しても human exit は拘束力を持ち続けます：セキュリティ/データ整合性の変更は診断をスキップして直接人間へ、アーキテクチャレベルまたは要件の曖昧さと分類されたストールは人間への exit となり、同じ変更が診断後に 2 度目の上限へ達した場合は常に人間へ向かいます。（アーキテクチャレベルの変更、機能の削除、ユーザーによる停止要求は、上限とは無関係にいつでも人間への exit になります。）
 
-2 人目のレビューアーは `/codex-review-branch --dual` から利用でき、**フラグを渡さない限り無効**です — トークンと実時間のコストが倍になるため、リリースやセキュリティレビューには見合っても、通常の修正には見合いません。`--dual` 使用時、findings は重要度正規化、重複排除（ファイル + issue キー、±5 行許容）、ソース帰属が行われます。
+2 人目のレビューアーは `/codex-review-branch --dual` から利用でき、**フラグを渡さない限り無効**です — 2 つ目のレビューを並列で実行するため、トークンの使用量は増えます。時間が延びるかどうかは、遅い方のレビューアーと結果の統合にかかる時間しだいです。リリースやセキュリティレビューには見合いますが、通常の修正にはたいてい不要です。`--dual` 使用時、findings は重要度正規化、重複排除（ファイル + issue キー、±5 行許容）、ソース帰属が行われます。
 
 ゲート：`✅ Ready` または `⛔ Blocked` — モデルが行動の根拠にする動作レイヤーのシグナルであり、verdict はリマインダー状態へ note されます。
 
@@ -603,7 +616,7 @@ sd0x-dev-flow は reference implementation です。以下の各行は、harness
 | # | Harness のサブ問題 | sd0x-dev-flow の実装 | コード証拠 |
 |---|---------------------|------------------------------|---------------|
 | 1 | **Tool loop control** | Terminal completion invariant — 変更クラスが要求するすべてのゲートが最後の編集の後にパスしていなければならない。いつ・どのように実行するかはモデルが選ぶ | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | verdict はモデルが note し（`node scripts/review-state.js note <plane> <pass\|fail>`）、ツリーの digest に束縛される — 編集すると digest が変わるため、そのプレーンのリマインダーが再オープンする。ゲート sentinel（`✅ Ready` / `## Overall: ✅ PASS`）は動作レイヤーのシグナルのまま | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | verdict はモデルが note し（`node .claude/scripts/review-state.js note <plane> <pass\|fail>`）、ツリーの digest に束縛される — 編集すると digest が変わるため、そのプレーンのリマインダーが再オープンする。ゲート sentinel（`✅ Ready` / `## Overall: ✅ PASS`）は動作レイヤーのシグナルのまま | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | SessionStart(compact) 後に git ベースライン（ブランチ + 未コミットファイル）と未完了ゲートのリマインダーを再注入 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 種類の hook event を 7 本のスクリプトへディスパッチ — 4 本の advisory リマインダーフック、1 本の自動フォーマッタ、2 本のブロックするガード（機密パスの編集、起動方法を誤った Codex dispatch）（SessionStart は追加で `scripts/namespace-hint.sh` を実行）: PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **ツール権限の事前承認** | Skill frontmatter の `allowed-tools` は確認なしで使えるツールを列挙するもので、他のツールを禁止しません — 例: `/ask` は Edit/Write を事前承認していない | 103 個の公開 skill のうち 95 個が `allowed-tools` を宣言 |

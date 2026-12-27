@@ -10,11 +10,16 @@
 
 **모델이 경로를 선택하게 하고, "완료"는 검증 가능하게 유지합니다.**
 
-Claude는 테스트로 고정된 닫힌 anchor 집합 안에서 재량을 가집니다. 시작 시 작은 규칙 핵심만 로드하고, 세부 절차는 해당 상황이 되었을 때 읽습니다. hook은 compaction 이후에도 유지되는 digest 기반 reminder이고, Codex는 독립적으로 리뷰합니다.
+Claude는 작업을 스스로 계획하고 어떻게 할지 정합니다. 기본 리뷰어인 Codex는 이와 별개로 프로젝트를 직접 읽고 결과를 확인합니다. 마지막 수정 이후에 필요한 검사를 모두 통과해야 완료입니다:
 
-Claude Code에서는 전체 control plane을 제공합니다. Codex CLI와 기타 호환 에이전트에는 skills-only 배포를 제공합니다.
+- **코드**: Codex 리뷰를 거친 뒤 `/precommit`으로 프로젝트에 있는 lint, 빌드, 테스트를 실행합니다.
+- **문서**(`.md`): Codex 문서 리뷰를 거칩니다.
 
-**바로 가기**: [빠른 시작](#빠른-시작) · [사용 시나리오](#사용-시나리오) · [왜 v5인가](#왜-v5인가) · [비교 평가](#플러그인이-없을-때와의-비교) · [업그레이드](#업그레이드) · [작동 원리](#작동-원리) · [워크플로](#워크플로-트랙) · [스킬 레퍼런스](#스킬-레퍼런스) · [아키텍처](#아키텍처)
+다시 수정하면 그 종류의 파일에 대한 검사도 다시 해야 합니다. 어떤 검사가 남았는지는 플러그인이 Claude에게 알려 줍니다.
+
+Claude Code에서는 스킬, 규칙, hook, 이 리뷰 흐름까지 플러그인 전체를 쓸 수 있습니다. Codex CLI와 기타 호환 에이전트에서는 스킬만 쓸 수 있습니다.
+
+**바로 가기**: [빠른 시작](#빠른-시작) · [사용 시나리오](#사용-시나리오) · [왜 v5인가](#왜-v5인가) · [비교 평가](#플러그인이-없을-때와의-비교) · [업그레이드](#업그레이드) · [이전 버전과 기록](#이전-버전과-기록) · [작동 원리](#작동-원리) · [워크플로](#워크플로-트랙) · [스킬 레퍼런스](#스킬-레퍼런스) · [아키텍처](#아키텍처)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — 세부 절차는 필요할 때 로드
@@ -25,7 +30,7 @@ Claude Code에서는 전체 control plane을 제공합니다. Codex CLI와 기�
 ## 빠른 시작
 
 ```text
-# Claude Code — 전체 control plane
+# Claude Code — 전체 플러그인
 /plugin marketplace add sd0xdev/sd0x-harness
 /plugin install sd0x-dev-flow@sd0xdev-marketplace
 
@@ -65,11 +70,14 @@ $codex-setup init
 
 리뷰 루프는 작은 어댑터를 통해 `codex exec` 와 통신합니다. **등록할 MCP 서버는 없습니다.**
 
-**1. 셸에서** — Codex CLI(>= 0.149.0)를 설치하고 로그인합니다:
+**1. 셸에서** — Codex CLI(0.149.0 이상)가 설치되어 있고 로그인되어 있는지 확인합니다:
 
 ```bash
 codex --version
+codex login status
 ```
+
+명령을 찾을 수 없거나 버전이 낮다면 OpenAI의 [설치 안내](https://github.com/openai/codex#installing-and-running-codex-cli)를 따르세요. 로그인되어 있지 않다고 나오면 `codex login`을 실행하세요.
 
 **2. Claude Code에서** — 트랜스포트 어댑터를 프로젝트에 설치합니다. 셸 명령이 아니라 슬래시 명령이며,
 터미널에 입력하면 절대 경로를 실행하려고 합니다:
@@ -105,17 +113,18 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 **권장 모델: Claude Opus 5.5 이상.**
 
-어떻게 할지는 모델이 정하고, 무엇을 완료로 볼지는 harness가 확인하며, 되돌릴 수 없는 단계는 여러분이 정합니다:
+작업은 Claude가, 검사는 Codex가 하고, 되돌릴 수 없는 단계는 여러분이 정합니다:
 
-| 누가 | 무엇을 정하나 |
+| 누가 | 하는 일 |
 |---|---|
-| **모델** | 작업을 묶는 방식, 리뷰 시점과 깊이, Default 규칙에서 벗어날지 여부(작업을 계속하고 중요한 이탈은 설명합니다) |
-| **Harness** | 파일 내용에 연동되는 reminder, git 레벨 가드(`commit-msg`는 `/codex-setup init`이 설치, `pre-push`는 opt-in), 닫힌 Anchor 규칙 |
+| **Claude** | 작업을 계획하고 묶으며, 언제 얼마나 깊이 리뷰할지 정합니다. 상황에 따라 기본 규칙에서 벗어날 수 있고, 중요한 경우에는 설명합니다 |
+| **Codex** | 독립적으로 리뷰합니다. 프로젝트를 직접 읽으며 Claude의 결론을 미리 받지 않습니다 |
+| **플러그인** | 현재 파일 내용에 대해 남은 검사를 추적하고, 프로젝트 설정으로 완화할 수 없는 짧은 규칙 목록을 지킵니다. 선택해서 쓰는 git hook 두 개가 commit과 push 때 검사합니다. `commit-msg`는 `/codex-setup init`으로 설치하고, `pre-push`는 따로 켭니다 |
 | **여러분** | push, commit, merge. 여러분이 설정한 목표나 정책이 commit이나 일반 push를 미리 허용한 경우를 빼고 매번 승인합니다. 작업을 멈추고 여러분에게 넘기도록 정해진 상황도 포함됩니다 |
 
-Anchor 규칙은 닫힌 목록(`rules/discretion.md`)에 모여 있습니다. 프로젝트 오버라이드로 완화할 수 없고, 항목을 삭제하면 테스트가 실패합니다.
+완화할 수 없는 이 규칙들을 **Anchor**라고 합니다. 보안, 기밀 정보, 데이터 무결성, 파괴적인 git 작업, 필수 검사를 다룹니다. 목록은 `rules/discretion.md`에 있으며, 항목을 삭제하면 테스트가 실패합니다.
 
-세션이 시작부터 지니는 내용은 모두 작업과 주의를 다툽니다. 그래서 시작 시에는 작업이 무엇인지 알기 전부터 성립해야 하는 것만 로드합니다: Anchor Register, 게이트, tier, contract 색인. 단계별 절차는 contract에 있으며 해당 상황이 되었을 때 읽습니다.
+시작 시 로드되는 내용은 모두 여러분의 작업과 Claude의 주의를 다툽니다. 그래서 시작 시에는 작은 핵심 규칙만 로드합니다. 세부 절차는 **contract**라고 하며, 해당 상황이 되었을 때 읽습니다.
 
 | 로드 경로 | 로드되는 것 | 시점 |
 |-----------|-------------|------|
@@ -158,16 +167,20 @@ Anchor 규칙은 닫힌 목록(`rules/discretion.md`)에 모여 있습니다. �
 
 **프로젝트 안의 스크립트와 hook**: `/project-setup`, `/install-scripts`, `/install-hooks`는 `.claude/scripts/`와 `.claude/hooks/`에 사본을 두며, skill은 플러그인 자체 버전보다 이 스크립트 사본을 먼저 사용합니다. `/install-rules`는 이 사본을 업데이트하지 않고, `/install-scripts --all`도 내용이 다른 파일은 건너뜁니다. 사본이 있다면:
 
-1. 먼저 `/install-scripts --all --dry-run`으로 미리 확인하세요. 핵심 스크립트만 대상입니다. skill 스크립트를 따로 설치했다면 skill마다 `/install-scripts --skill <name> --dry-run`도 실행하세요. 다르다고 표시된 스크립트는 직접 수정한 내용을 먼저 저장해 두세요.
-2. `/install-scripts --all --force`를 실행하고, 해당하는 skill마다 `/install-scripts --skill <name> --force`도 실행하세요. 두 명령 모두 내용이 다른 스크립트를 전부 덮어씁니다.
-3. `/install-hooks --all`을 실행하세요. 내용이 다른 hook은 하나씩 물어봅니다.
-4. `node .claude/scripts/review-state.js task show`로 확인하세요. usage 오류가 나오면 이전 사본이 남아 있는 것입니다.
+1. **미리 보기.** `/install-scripts --all --dry-run`은 핵심 스크립트만 대상으로 합니다. skill 스크립트를 따로 설치했다면 skill마다 `/install-scripts --skill <name> --dry-run`도 실행하세요. hook은 `/install-hooks --all --dry-run`으로 확인합니다. 미리 보기는 아무것도 쓰지 않습니다.
+2. **백업.** `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json`, `.claude/settings.local.json`을 저장소 밖의 비공개 위치에 복사하세요. commit에만 의존하지 마세요. `.claude/settings.local.json`은 개인 설정이라 버전 관리에 넣으면 안 되고, 무시된 파일도 commit에 포함되지 않습니다.
+3. **바꾸기로 정한 것만 덮어쓰기.** `--force`는 내용이 다른 스크립트를 그대로 교체하며, 수정한 내용을 병합하지 않습니다. 하나만 바꾸려면 `/install-scripts <script> --force`, 핵심 스크립트 전체는 `/install-scripts --all --force`, skill 스크립트는 `/install-scripts --skill <name> --force`를 쓰세요. `/install-hooks --all`은 내용이 다른 hook을 하나씩 물어봅니다.
+4. **확인.** 미리 보기를 다시 실행하세요. 여전히 다르다고 나오는 것은 남겨 두기로 한 파일뿐이어야 합니다. `node .claude/scripts/review-state.js task show`는 간단한 추가 확인일 뿐, 이 스크립트 하나가 `task` 명령을 안다는 것만 보여 줍니다.
+
+두 설치 명령은 실제로 실행하면 `--force` 여부와 관계없이 먼저 정해진 목록에 있는 폐기된 파일을 정리합니다. 설정 파일에서 해당 항목을 제거하며, 직접 수정한 hook도 마찬가지입니다. 이전 `STOP_GUARD_MODE` 설정도 제거합니다. 폐기된 스크립트나 hook은 설치 기록에서 수정되지 않은 것으로 확인될 때만 삭제하고, 그렇지 않으면 파일을 그대로 둡니다. 설치 기록이 있으면 이전 hook이 만든 상태 파일도 삭제합니다. 목록에 없는 오래된 파일은 찾지 않습니다.
 
 **여러분의 `.claude/CLAUDE.md`**: 설치 프로그램은 규칙 참조만 업데이트합니다. 나머지는 플러그인의 `CLAUDE.template.md`와 비교하되 § Contract Triggers부터 확인하세요. 이후 5.x 버전에서 이 표에 항목이 추가되었습니다.
 
 <a id="왜-v4인가"></a><a id="44의-새로운-변화"></a>
 
-**4.x 이하에서 업그레이드하거나 `.claude/CLAUDE.md`에 § Contract Triggers가 없는 경우**: `/install-rules --all`만으로는 부족합니다. 이 표를 추가해 주지 않기 때문입니다. 플러그인의 `CLAUDE.template.md`에 있는 § Contract Triggers도 복사하세요. 그러지 않으면 Claude가 세부 절차를 놓칠 수 있습니다. [전체 단계](docs/archive/v4.md#4x-이하에서-업그레이드)는 v4 기록과 같은 페이지에 있습니다.
+### 이전 버전과 기록
+
+**4.x 이하에서 업그레이드하거나 `.claude/CLAUDE.md`에 § Contract Triggers가 없는 경우**: `/install-rules --all`만으로는 부족합니다. 이 표를 추가해 주지 않기 때문입니다. 플러그인의 `CLAUDE.template.md`에 있는 § Contract Triggers도 복사하세요. 그러지 않으면 Claude가 세부 절차를 놓칠 수 있습니다. [전체 단계](docs/archive/v4.md#4x-이하에서-업그레이드)를 참고하세요. v4 기록(4.4의 변경 사항 포함)은 [아카이브](docs/archive/v4.md#왜-v4인가)에 있습니다.
 
 ## 작동 원리
 
@@ -187,7 +200,7 @@ flowchart LR
 
 Hooks는 **명령이 아니라 사실**을 보고합니다: reminder와 `[AUTO_LOOP_STATE]` 사실 라인(변경 클래스, plane별 verdict 상태)을 출력하고, 결정은 모델이 소유합니다. 무엇이 blocking인지는 tier가 결정합니다(`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2). 그 기준 아래의 findings는 기록만 하고 루프는 새 라운드를 여는 대신 그대로 진행합니다. 정체 — 아무것도 닫지 못한 리뷰 라운드 3회 연속, 모델이 직접 셉니다 — 또는 백스톱으로서의 라운드 상한 도달이 구조화된 자가 진단(아키텍처 문제인가? 문서가 너무 긴가? 주의 분산인가?)과 한 번의 제한된 조정을 촉발하고, 그 뒤 루프가 재개됩니다 — 자동으로 사람에게 인계하는 것이 아닙니다. 어느 trigger로 발화했든 human exit는 그대로 유효합니다 (보안과 데이터 무결성 변경은 진단을 아예 건너뛰고, 아키텍처 수준이나 요구사항 모호성으로 진단된 정체는 사람에게 갑니다).
 
-강제(enforcement) 모드는 없습니다: 모든 리뷰 레이어 hook은 exit 0으로 끝나는 reminder입니다. Verdict를 확립하는 것은 리뷰어의 리포트이며, 모델은 그것을 기록하여(`node scripts/review-state.js note <plane> <pass|fail>`, digest 바인딩 — 편집하면 해당 plane이 다시 열립니다) reminder를 닫습니다. 기록되지 않은 verdict도 여전히 유효하며, 단지 reminder가 계속 울릴 뿐입니다. reminder를 정직하게 잠재우는 방법은 gate를 실행하고 결과를 기록하는 것입니다. 리뷰 레이어 밖의 가드는 여전히 유효합니다: pre-edit-guard는 민감 경로 편집을 여전히 차단하고(`jq`가 있을 때 — 없으면 가드가 작동하지 않음), 설치된 git 레벨 가드는 그대로 강제됩니다(commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
+강제(enforcement) 모드는 없습니다: 모든 리뷰 레이어 hook은 exit 0으로 끝나는 reminder입니다. Verdict를 확립하는 것은 리뷰어의 리포트입니다. 모델은 그것을 `node .claude/scripts/review-state.js note <plane> <pass|fail>`로 기록하며, 이 파일은 `/project-setup`이 설치하는 사본입니다. 현재 파일 내용에 대해 `pass`를 기록해야만 reminder가 사라집니다. `fail`을 기록하면 그대로 남고, 이후에 수정하면 다시 나타납니다. 기록되지 않은 verdict도 여전히 유효하며, 단지 reminder가 계속 울릴 뿐입니다. reminder를 정직하게 잠재우는 방법은 gate를 실행하고 결과를 기록하는 것입니다. 리뷰 레이어 밖의 가드는 여전히 유효합니다: pre-edit-guard는 민감 경로 편집을 여전히 차단하고(`jq`가 있을 때 — 없으면 가드가 작동하지 않음), 설치된 git 레벨 가드는 그대로 강제됩니다(commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
 
 두 번째 리뷰어는 `/codex-review-branch --dual`로 쓸 수 있고 기본값은 비활성입니다. Hook과 의존성에 대한 자세한 내용은 [docs/hooks.md](docs/hooks.md)를 참조하세요.
 
@@ -323,7 +336,7 @@ flowchart TD
 
 위의 라운드 상한은 tier 기본값입니다 — 프로젝트의 `## Max Rounds` 오버라이드(3–50)가 우선합니다. 상한 도달은 자동 인계가 아니라 진단 시점입니다: 모델이 정체를 분류하고(아키텍처, 문서 과다 길이, 주의 분산, 미검증 주장, tier 불일치, 요구사항 모호성), 한 번의 제한된 조정을 한 뒤 재개합니다. 어느 trigger로 발화했든 human exit는 그대로 구속력이 있습니다: 보안/데이터 무결성 변경은 진단을 건너뛰고 곧바로 사람에게 가고, 아키텍처 수준이나 요구사항 모호성으로 분류된 정체는 사람에게 exit하며, 진단 이후 같은 변경이 두 번째로 상한에 도달하면 항상 사람에게 갑니다. (아키텍처 수준 변경, 기능 제거, 사용자의 중단 요청은 상한과 무관하게 언제든 사람에게 exit합니다.)
 
-두 번째 리뷰어는 `/codex-review-branch --dual`로 쓸 수 있고 **플래그를 넘기지 않으면 비활성**입니다 — 토큰과 실제 소요 시간이 두 배가 되므로 릴리스나 보안 리뷰에는 값어치를 하지만 일상적인 수정에는 그렇지 않습니다. `--dual`에서는 findings에 심각도 정규화, 중복 제거(파일 + 이슈 키, ±5줄 허용), 소스 귀속이 적용됩니다.
+두 번째 리뷰어는 `/codex-review-branch --dual`로 쓸 수 있고 **플래그를 넘기지 않으면 비활성**입니다 — 두 번째 리뷰를 병렬로 실행하므로 토큰을 더 씁니다. 시간이 더 걸릴지는 더 느린 리뷰어와 결과를 합치는 시간에 달려 있습니다. 릴리스나 보안 리뷰에는 쓸 만하지만 일상적인 수정에는 대개 필요하지 않습니다. `--dual`에서는 findings에 심각도 정규화, 중복 제거(파일 + 이슈 키, ±5줄 허용), 소스 귀속이 적용됩니다.
 
 Gate: `✅ Ready` 또는 `⛔ Blocked` — 모델이 따라 행동하는 동작 레이어 신호이며, verdict는 reminder 상태에 기록됩니다.
 
@@ -603,7 +616,7 @@ sd0x-dev-flow는 그 reference implementation입니다. 아래 각 행은 harnes
 | # | Harness 하위 문제 | sd0x-dev-flow 구현 | 코드 근거 |
 |---|-------------------|---------------------|-----------|
 | 1 | **Tool loop 제어** | 종결 완료 불변식 — 변경 클래스가 요구하는 모든 gate는 마지막 편집 이후 통과해야 하며, 언제 어떻게 실행할지는 모델이 선택 | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest 기반 reminder 상태** | Verdict는 모델이 기록하고(`node scripts/review-state.js note <plane> <pass\|fail>`) tree digest에 바인딩됩니다 — 편집하면 digest가 바뀌므로 해당 plane의 reminder가 다시 열립니다; gate sentinel(`✅ Ready` / `## Overall: ✅ PASS`)은 동작 레이어 신호로 유지 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest 기반 reminder 상태** | Verdict는 모델이 기록하고(`node .claude/scripts/review-state.js note <plane> <pass\|fail>`) tree digest에 바인딩됩니다 — 편집하면 digest가 바뀌므로 해당 plane의 reminder가 다시 열립니다; gate sentinel(`✅ Ready` / `## Overall: ✅ PASS`)은 동작 레이어 신호로 유지 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context 압축 후 복구** | SessionStart(compact) 이후 git baseline(브랜치 + 미커밋 파일)과 미완료 gate reminder를 재주입 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptor** | 5가지 hook event type을 7개 스크립트로 디스패치 — 4개의 권고형 reminder hook, 1개의 자동 포매터, 2개의 차단형 가드(민감 경로 편집, 잘못 실행된 Codex dispatch)(SessionStart는 추가로 `scripts/namespace-hint.sh`를 실행): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7개 스크립트) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **도구 권한 사전 승인** | Skill frontmatter의 `allowed-tools`는 확인 없이 쓸 수 있는 도구를 나열할 뿐 다른 도구를 막지 않음 — 예: `/ask`는 Edit/Write를 사전 승인하지 않음 | 공개된 103개 skill 중 95개가 `allowed-tools`를 선언 |

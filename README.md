@@ -10,11 +10,16 @@ The Claude Code plugin you install from this repository is still named `sd0x-dev
 
 **Let the model choose the path. Keep "done" verifiable.**
 
-Claude has discretion inside a closed, test-pinned anchor set. Only a small rule core loads at launch, and the detailed procedures load when their situation arises. Hooks are digest-bound reminders that survive compaction, and Codex reviews independently.
+Claude plans the work and decides how to do it. Codex, the default reviewer, checks the result separately and reads the project for itself. A change counts as finished only when its checks have passed after the last edit:
 
-Full control plane on Claude Code. Skills-only distribution for Codex CLI and other compatible agents.
+- **Code**: a Codex review, then `/precommit`, which runs the lint, build and test steps your project has.
+- **Documents** (`.md`): a Codex document review.
 
-**Find your way**: [Quick Start](#quick-start) · [When to Use](#when-to-use) · [Why v5](#why-v5) · [Benchmark](#compared-with-no-plugin) · [Upgrading](#upgrading) · [How It Works](#how-it-works) · [Workflows](#workflow-tracks) · [Skill Reference](#skill-reference) · [Architecture](#architecture)
+Edit again, and the checks for that kind of file are due again. The plugin reminds Claude what is still due.
+
+Claude Code gets the full plugin: skills, rules, hooks and this review loop. Codex CLI and other compatible agents get the skills only.
+
+**Find your way**: [Quick Start](#quick-start) · [When to Use](#when-to-use) · [Why v5](#why-v5) · [Benchmark](#compared-with-no-plugin) · [Upgrading](#upgrading) · [Older versions and history](#older-versions-upgrade-and-history) · [How It Works](#how-it-works) · [Workflows](#workflow-tracks) · [Skill Reference](#skill-reference) · [Architecture](#architecture)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — procedures load on demand
@@ -25,7 +30,7 @@ Full control plane on Claude Code. Skills-only distribution for Codex CLI and ot
 ## Quick Start
 
 ```text
-# Claude Code — full control plane
+# Claude Code — the full plugin
 /plugin marketplace add sd0xdev/sd0x-harness
 /plugin install sd0x-dev-flow@sd0xdev-marketplace
 
@@ -66,11 +71,14 @@ $codex-setup init
 The review loop talks to Codex through `codex exec`, driven by a small adapter. There is no MCP
 server to register.
 
-**1. In a shell** — install the Codex CLI (>= 0.149.0) and sign in:
+**1. In a shell** — check that the Codex CLI is installed (0.149.0 or later) and signed in:
 
 ```bash
 codex --version
+codex login status
 ```
+
+If the command is not found or the version is older, follow OpenAI's [install guide](https://github.com/openai/codex#installing-and-running-codex-cli). If the status says you are not logged in, run `codex login`.
 
 **2. In Claude Code** — install the transport adapter into this project. This is a slash command,
 not a shell command; typed into a terminal it would try to run an absolute path:
@@ -114,17 +122,18 @@ setup decision — see `skills/codex-code-review/references/codex-transport.md` 
 
 **Recommended models: Claude Opus 5.5 or later.**
 
-The model decides how to get there, the harness checks what counts as done, and the irreversible steps stay with you:
+Claude does the work, Codex checks it, and the steps that cannot be undone stay with you:
 
-| Who | Decides |
+| Who | Does what |
 |---|---|
-| **Model** | How to batch the work, when and how deeply to review, and when to depart from a Default rule (it keeps working and states the departures that matter) |
-| **Harness** | Reminders tied to the current file contents, git-level guards (`commit-msg` installed by `/codex-setup init`, `pre-push` opt-in) and a closed set of Anchor rules |
+| **Claude** | Plans and groups the work, and chooses when to review and how deeply. It may depart from a default rule when the situation calls for it, and says so when it matters |
+| **Codex** | Reviews independently: it reads the project itself and is not handed Claude's conclusions |
+| **The plugin** | Tracks which checks are due for the files as they are now, and holds a short list of rules that project settings cannot loosen. Two optional git hooks add a check at commit and push: `commit-msg`, installed by `/codex-setup init`, and `pre-push`, which you turn on separately |
 | **You** | Push, commit and merge, approved each time unless a goal or policy you set allows a commit or plain push in advance; and the listed points where work stops for you |
 
-The Anchor rules sit in a closed register (`rules/discretion.md`). No project override can weaken them, and the test suite fails if an entry is removed.
+Those fixed rules are called **Anchors**. They cover security, secrets, data integrity, destructive git operations and the required checks. They are listed in `rules/discretion.md`, and the test suite fails if one is removed.
 
-Everything a session carries from launch competes with the task for attention. So only what must hold before the task is known loads at launch: the Anchor Register, the gates, the tiers and an index of contracts. The step-by-step procedures are contracts, read when their situation arises.
+Everything loaded at launch competes with your task for Claude's attention. So only a small core of rules loads at launch, and the detailed procedures, called **contracts**, are read when their situation comes up.
 
 | Loading path | What loads | When |
 |--------------|------------|------|
@@ -167,16 +176,20 @@ Method, scoring formula, per-task results and limits: [docs/benchmark-v5.md](doc
 
 **Scripts and hooks in your project**: `/project-setup`, `/install-scripts` and `/install-hooks` put copies in `.claude/scripts/` and `.claude/hooks/`, and skills use the script copies before the plugin's own. `/install-rules` does not update them, and `/install-scripts --all` skips any that differ. If you have such copies:
 
-1. Preview with `/install-scripts --all --dry-run`, which covers the core scripts only. For each skill whose scripts you installed separately, also run `/install-scripts --skill <name> --dry-run`. Save your own changes in every script listed as different.
-2. Run `/install-scripts --all --force`. For each of those skills, also run `/install-scripts --skill <name> --force`. Both overwrite every script that differs.
-3. Run `/install-hooks --all`. It asks about each hook that differs.
-4. Check with `node .claude/scripts/review-state.js task show`. A usage error means the old copy is still there.
+1. **Preview.** `/install-scripts --all --dry-run` covers the core scripts only. For each skill whose scripts you installed separately, also run `/install-scripts --skill <name> --dry-run`. For hooks, run `/install-hooks --all --dry-run`. These write nothing.
+2. **Back up.** Copy `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json` and `.claude/settings.local.json` to a private place outside the repository. Do not rely on a commit: `.claude/settings.local.json` holds personal settings and does not belong in version control, and ignored files would be left out.
+3. **Overwrite only what you have decided to replace.** `--force` replaces a differing script without merging your edits. Use `/install-scripts <script> --force` for single scripts, `/install-scripts --all --force` for every core script, and `/install-scripts --skill <name> --force` for a skill's scripts. `/install-hooks --all` asks about each hook that differs.
+4. **Check.** Run the previews again: only the files you chose to keep should still differ. `node .claude/scripts/review-state.js task show` is a quick extra test, but it only shows that this one script knows the `task` command.
+
+Every real run of either installer, with or without `--force`, first cleans up a fixed list of retired files. It removes their entries, and the old `STOP_GUARD_MODE` setting, from your settings files, even for a hook you edited. It deletes a retired script or hook only when the install record shows it unmodified, and otherwise leaves the file in place. With an install record it also deletes the old hooks' own state files. It does not look for any other outdated file.
 
 **Your `.claude/CLAUDE.md`**: the installer updates only its rule references. Compare the rest with the plugin's `CLAUDE.template.md`, § Contract Triggers first: later 5.x versions added to that table.
 
 <a id="why-v4"></a><a id="whats-new-in-44"></a>
 
-**From 4.x or older, or if your `.claude/CLAUDE.md` has no § Contract Triggers**: `/install-rules --all` is not enough on its own, because it does not add that table. Copy § Contract Triggers from the plugin's `CLAUDE.template.md` as well, or Claude may miss the detailed procedures. [The full steps](docs/archive/v4.md#upgrade-from-4x-or-older) are on the page that also keeps the v4 history.
+### Older versions: upgrade and history
+
+**From 4.x or older, or if your `.claude/CLAUDE.md` has no § Contract Triggers**: `/install-rules --all` is not enough on its own, because it does not add that table. Copy § Contract Triggers from the plugin's `CLAUDE.template.md` as well, or Claude may miss the detailed procedures. See [the full steps](docs/archive/v4.md#upgrade-from-4x-or-older). The v4 history, including what changed in 4.4, is in the [archive](docs/archive/v4.md#why-v4).
 
 ## How It Works
 
@@ -196,7 +209,7 @@ Everything orbits one rule — the **terminal completion invariant**: work on a 
 
 Hooks report **facts, not orders**: they print reminders and an `[AUTO_LOOP_STATE]` fact line (change class, per-plane verdict state) and the model owns the decision. What blocks comes from the tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); findings below that line are logged and the loop proceeds rather than opening another round. A stall — three review rounds that close nothing, counted by the model — or, as a backstop, hitting the round cap triggers a structured self-diagnosis (architecture problem? doc too long? attention diffusion?) and one bounded adjustment before the loop resumes, rather than an automatic hand-off; the human exits stay in force whichever trigger fired (security and data-integrity changes skip the diagnosis entirely; a stall diagnosed as architecture-level or requirement ambiguity goes to the human).
 
-There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict; the model then records it (`node scripts/review-state.js note <plane> <pass|fail>`, digest-bound — an edit re-opens its plane) to retire the reminder. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
+There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict. The model then records it with `node .claude/scripts/review-state.js note <plane> <pass|fail>`, using the copy `/project-setup` installs. Only a `pass` recorded for the current file contents clears the reminder: a `fail` leaves it on, and a later edit brings it back. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
 
 A second reviewer is available via `/codex-review-branch --dual` and is off by default. See [docs/hooks.md](docs/hooks.md) for hook and dependency details.
 
@@ -332,7 +345,7 @@ The round caps above are deliberately loose, because **a cap cannot tell a conve
 
 The round caps above are the tier defaults — a project `## Max Rounds` override (3–50) takes precedence. Hitting the cap is a diagnosis point, not an automatic hand-off: the model classifies the stall (architecture, doc too long, attention diffusion, unverified claims, tier mismatch, requirement ambiguity), makes one bounded adjustment, and resumes. The human exits stay binding whichever trigger fired: security/data-integrity changes skip the diagnosis and go straight to the human, a stall classified as architecture-level or requirement ambiguity exits to the human, and the same change hitting the cap a second time after its diagnosis always does. (Architecture-level changes, feature removal, or a user request to stop exit to the human at any point — cap or no cap.)
 
-A second reviewer is available via `/codex-review-branch --dual` and is **off unless the flag is passed** — worth its doubled token and wall-clock cost on a release or a security review, not on a typical fix. Under `--dual`, findings are severity-normalized, deduplicated (file + issue key, ±5 line tolerance) and source-attributed.
+A second reviewer is available via `/codex-review-branch --dual` and is **off unless the flag is passed** — it runs a second review in parallel. That uses more tokens, and any extra time depends on the slower reviewer and on merging the findings. It is worth it for a release or a security review, not for a typical fix. Under `--dual`, findings are severity-normalized, deduplicated (file + issue key, ±5 line tolerance) and source-attributed.
 
 Gate: `✅ Ready` or `⛔ Blocked` — behaviour-layer signals the model acts on; the verdict is noted into the reminder state.
 
@@ -618,7 +631,7 @@ sd0x-dev-flow is a reference implementation. Each row below maps a canonical har
 | # | Harness sub-problem | sd0x-dev-flow implementation | Code evidence |
 |---|---------------------|------------------------------|---------------|
 | 1 | **Tool loop control** | Terminal completion invariant — every gate a change class requires must pass after the last edit; the model chooses when and how to run them | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Verdicts are noted by the model (`node scripts/review-state.js note <plane> <pass\|fail>`) and bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | Verdicts are noted by the model (`node .claude/scripts/review-state.js note <plane> <pass\|fail>`) and bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | Git baseline (branch + uncommitted files) and owed-gate reminders re-injected after SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **Tool permission pre-approval** | Skill frontmatter `allowed-tools` lists what runs without a prompt; it does not block other tools — e.g., `/ask` does not pre-approve Edit/Write | 95 of 103 public skills declare `allowed-tools` |
