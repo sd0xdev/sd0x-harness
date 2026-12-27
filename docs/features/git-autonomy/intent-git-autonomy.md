@@ -80,7 +80,8 @@ that choice instead of an active goal, and bound to the destination and base it 
 - `INV-001`, `INV-007`: the menu becomes one line in the final report. The user's reply asking for
   the commit is Register #4's existing user-authorized execution, so the commit is not asked for twice;
   `/push-ci` keeps its own approval, and an AskUserQuestion selection still routes only.
-- `INV-007`: outside the deferred push line, a running task is also offered only once (user direction 2026-12-27).
+- `INV-007`: the line is off unless the project turns `## Offer Mode` on; when on, a running task is also
+  offered only once, outside the deferred push line (user directions 2026-12-27).
 - `INV-003`: its second sentence goes with the menu; no unsolicited push offer on a protected branch and none
   on a detached HEAD both stay.
 - `INV-006`, `INV-008`: read with Task publish as a further exception.

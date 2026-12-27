@@ -95,10 +95,10 @@ Same header shape as the two existing overrides: a live `Precedence:` paragraph 
 | `## Branch Naming` | Setting — replaces `git-workflow.md` L3 | free text | Default |
 | `## Commit Format` | Setting — replaces L4 | free text | Default |
 | `## Protected Branches` | Setting — an **additions list**, unioned with the default set | bullets `- <name>` or `- <prefix>/*` | Default. Omitting a default name is normal and changes nothing; there is no removal syntax, and a line that tries one (`- !main`, `- -main`) is a parse error → the resolver exits 2 → every branch reads protected, and `/claude-health` reports the conflict (step 0) |
-| `## Offer Mode` | Setting — read by § Proactive Offer | `on` (default) · `commit-only` · `off` | Default |
+| `## Offer Mode` | Setting — read by § Proactive Offer | `off` (default since 2026-12-27) · `on` · `commit-only` | Default |
 | `## Deploy Workflow` | Setting — read by `/deploy-flow` | fenced `text` block, one step per line (below) | Default; the steps are only ever run by `/deploy-flow` under its Register #4 entry |
 | `## Run Steps` | Setting — read by `/deploy-flow` | `print` (default) · `execute` | Default. The scaffold's comment states the risk verbatim (§ 3.3 `/deploy-flow` step 3); choosing `execute` is the project's decision |
-| `## Goal Commit` | Setting — read by § 3.5 | `on` (default) · `off` | Default. `off` only narrows: a Goal-mode commit goes back to the menu (an Auto commit follows `## Auto Commit`, § 3.6) |
+| `## Goal Commit` | Setting — read by § 3.5 | `on` (default) · `off` | Default. `off` only narrows: Goal mode does not commit (an Auto commit follows `## Auto Commit`, § 3.6); the change is reported, and offered only where `## Offer Mode` allows it |
 | `## Auto Commit` · `## Goal Publish` | Setting — read by `review-state.js policy` (§ 3.6) | `on` · `off` / `draft` · `off` | Default; an unreadable or unrecognised value reads `off` |
 | `## Base Branch` · `## Jira Project` | Setting — read by `task branch` / the task-start Jira entry (§ 3.6) | a branch name / a project key | Default |
 
@@ -156,7 +156,7 @@ the merge uses. No match → the step is refused, never created.
   while resolving a merge all count — is **passed** at the current digest
   (`noted ∧ digest_match ∧ verdict pass`, not merely "not owed": a clean plane is never owed, so
   owed-ness cannot vouch for a clean-tree push); the project's
-  `## Offer Mode` is not `off` (`commit-only` turns `commit+push` into a commit-only menu and
+  `## Offer Mode` is `on` or `commit-only`, unset being `off` (`commit-only` turns `commit+push` into a commit-only menu and
   `push` into `none`); the menu has **not already been shown** at this digest.
 - `reason` for `false`: `detached` · `protected` (push-only work on a protected branch) ·
   `protected-unknown` (exit 2, same) · `gates-open` · `already-offered` · `disabled` ·
@@ -318,7 +318,7 @@ behaviour layer only, like the per-use approval it stands in for.
 
 Conditions 3 and 4 are one call, `review-state.js goal-commit --format=json` →
 `{ok, reason, branch, digest, needs_branch_allowance}` (`reason`: `detached` · `nothing-to-do` ·
-`disabled` · `gates-open`); a protected branch answers `ok: true` with `needs_branch_allowance: true`.
+`disabled` · `held`, § 3.7 · `gates-open`); a protected branch answers `ok: true` with `needs_branch_allowance: true`.
 Conditions 1 and 2 are behaviour-layer only — no hook input carries the goal. When all four hold,
 Goal mode takes precedence over the offer menu for the commit (`rules/git-workflow.md` § Proactive
 Offer); a push still goes through the menu and `/push-ci`'s own approval (R8's Goal publish excepted,
@@ -392,7 +392,7 @@ task status | task publish-check | loop`.
 | Task publish | `publishCheck` with `credential: "task"`: the same mechanical checks as Goal publish; the user's `draft-pr` choice replaces the active goal and the `goal_publish` policy, bound to the destination digest and base name it was made for (`destination-changed`, `base-changed`). A recorded `draft-pr` choice binds Goal publish the same way, and `delivery` shows it as `grant` with `matches` for the PR step |
 | Narrowing | `delivery limit` is a ceiling for the task ("do not push"), or with `--scope repo` for the recorded repository choice and every earlier task choice, in any linked worktree: it never grants, and only a later choice replaces it (for one task, or for the repository). The user's own shorter endpoint or limit, for the task or the repository, refuses the goal credentials as well (`held`, from `goal-commit` and `goal-publish`); the override file's cap keeps its old reach |
 | Start | The session-start hint and `/feature-dev` and `/bug-fix` name the task contract before the first edit, so a project that only loads the plugin gets it too. The contract settles what done means before how to build it; a fact only the user has is a human exit of its own in the closed list `CLAUDE.md` states |
-| Offer | Once per passing digest, and once per running task: `offer-shown` records the task, so its later rounds stay silent. Once the task has ended only the digest marker still silences; the deferred push line keeps its own marker, per digest only |
+| Offer | Off unless `## Offer Mode` is `on` or `commit-only` (user direction 2026-12-27); the report states where the change is instead. When on: once per passing digest, and once per running task: `offer-shown` records the task, so its later rounds stay silent. Once the task has ended only the digest marker still silences; the deferred push line keeps its own marker, per digest only |
 | End | For `commit` and `draft-pr`, HEAD past the last verified commit adds `committed` (a commit interrupted before its check) or `head-moved` to `missing`, so the task is not done. `task resume` reopens a task that ended `completed` or `partial` (never a cancelled or superseded one) when the user answers the report; every check runs again. `task status` derives `missing` and `next` from git and the recorded evidence; `task end completed` refuses while anything is missing; otherwise `partial`. The PR readback and CI evidence are bound to the pushed OID: after the next push the same PR is reconciled again and CI read again |
 | Loop history | `loop.json` per change: every noted round with its open finding keys. Totals and stalls outlive a pass, a compaction and a thread rotation; the current stall streak outlives the last two and returns to zero on a pass; the slot's `rounds` stays "failures since the last pass" |
 
@@ -405,7 +405,7 @@ task status | task publish-check | loop`.
 | Unreadable override silently narrows protection | Impossible by construction: exit 2 ⇒ protected; defaults are never removed |
 | The run-script risk (§ 3.3 step 3) | Default `print`; `execute` is a per-project opt-in whose scaffold comment and per-step question state the risk; argv invocation, no shell string; the step names the exact command before it runs |
 | A declared merge targets a protected branch | Allowed locally under per-step approval (it is the user's release flow); a push the harness issues goes through `/push-ci`'s protected pre-approval and the hook — unchanged. A push inside an opted-in `run` script is the run-script risk (§ 3.3 step 3) |
-| Offer nags | One per digest and per running task (§ 3.7); `not now` silences until a new gate pass at a new digest; `## Offer Mode: off` |
+| Offer nags | One per digest and per running task (§ 3.7); off by default |
 | Goal credential forged or stale | Behaviour-layer only, so the § 3.5 conditions are rule text re-read at every commit and every publish; a model-set goal never counts; `[GOAL_COMMIT]` / `[AUTO_COMMIT]` / `[GOAL_PUSH]` records make each unasked step auditable. Since R8 a goal's commits can reach `origin` and a Draft PR (§ 3.6) — bounded by a plain push of a non-protected branch carrying only the task's verified commits, and never a merge |
 | Remote exposure under Goal publish (R8) | A Draft PR sends the changes and history to the remote, where they can trigger CI cost, automations and notifications; stated once per goal, `## Goal Publish: off` narrows it, and legacy repositories never get it without the user's adoption |
 | A wrong tree auto-committed (R8) | Only a clean baseline, every path declared, the whole verified tree after every gate; the committed tree is compared whole with the gate digest, and an unverified commit is never published |

@@ -168,7 +168,7 @@ Priority: Must / Should / Could / Won't (MoSCoW)
 
 FR-1, FR-2, FR-14 and FR-16 (the menu), FR-17's fallback to it, and the credential set in NFR-1 and § 7, read with
 [the intent's R9 re-decision](./intent-git-autonomy.md): a plain request runs to the endpoint the user chose,
-what is left over is one line in the report rather than a menu, and the user's `draft-pr` choice is a further
+what is left over is stated in the report, with an offer only where the project turned `## Offer Mode` on, and the user's `draft-pr` choice is a further
 credential for a plain push and Draft PR. Signals 1–3b, the menu in NFR-4 and the "ordinary menu" fallback in Signal 10 describe the earlier
 form; R9's acceptance criteria are in [its request](./requests/2026-12-27-git-autonomy-r9.md).
 

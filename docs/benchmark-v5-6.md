@@ -25,6 +25,9 @@ directly (+4.67) and lower when a PM was involved (−5).
 **When should Claude ask first?** When only you know the answer. In the job with a missing file format, two of the three
 setups with a PM guessed wrong. An earlier 5.6 candidate guessed wrong as well.
 
+**Is this the current branch?** No. The numbers belong to `55adeea`. Later changes turned the offer after a delivery off
+by default and stopped progress messages while a review runs; their effect has not been measured.
+
 ## Main Results
 
 Each row is six deliveries: the version that first reached the user. "Directly" means the user gave Claude the request.

@@ -31,11 +31,12 @@ already pushed stays pushed.
 
 | Situation | Before | From 5.6.0 |
 |-----------|--------|------------|
-| An ordinary task with nothing chosen | One question about automatic commits, then a commit menu | No question. Work ends checked in your work tree; the report's last line says a reply is enough to commit or open a PR, where your `## Offer Mode` and the branch allow that offer |
+| An ordinary task with nothing chosen | One question about automatic commits, then a commit menu | No question, and no start notice on a clean work tree. Work ends checked in your work tree, and the report says so. An offer to commit or open a PR is off by default; `on` or `commit-only` under `## Offer Mode` brings it back, where the branch allows it |
 | Pushing and opening a Draft PR unasked | Only under a `/goal` you set | Also for an ordinary task, once **you** chose Draft PR |
-| "Commit it" after that last line | A second approval of the commit plan | The plan is printed and run. Protected branches, force pushes and judgement calls still ask |
+| "Commit it" after a task | A second approval of the commit plan | The plan is printed and run. Protected branches, force pushes and judgement calls still ask |
 | Jira | Asked once per task when connected | Never raised. A key you give names the branch; an issue is created only when you ask, after you approve the preview |
 | Work tree already dirty | A question about where to work | Works in place, leaves your earlier changes alone, commits nothing on its own |
+| While a review runs | Progress messages | Claude waits for it to finish, and looks into it when you ask or it seems stuck |
 | A task's end | Declared | Checked: `completed` needs the evidence for its endpoint; a Draft PR task without passing CI for its commit ends `partial` |
 | Something only you know, such as what another system accepts | Could be settled by a common choice and handed over as finished | Looked up first, then asked once, together, while the rest goes on. A guess goes out only when no answer can be had, marked not confirmed |
 | Review rounds after a compaction or a new reviewer thread | Counted from memory | Kept per change by `review-state.js loop`, stalls and failed adjustments included |
@@ -48,7 +49,7 @@ Unchanged: `/goal`, every review and check, the round caps, and the other approv
 1. Update the plugin, then run `/install-rules --all`. Tasks run their delivery commands from the plugin itself, so an
    old or partial script copy in the project does not stop them. A commit is the exception: it needs four scripts in the
    project's `.claude/scripts/`. A full `/project-setup` now installs them; if you have not run it from this version, run
-   `/install-scripts --skill smart-commit`, which skips what you already have, and commit the result. No git hook is installed. Hooks and other skills still use those copies first, and `/install-scripts` keeps any copy that differs. Preview with `/install-scripts --all
+   `/install-scripts --skill smart-commit`, which skips what you already have, and commit the result. No git hook is installed. The plugin's hooks read the review state with the plugin's own script; other skills can still use those copies first, and `/install-scripts` keeps any copy that differs. Preview with `/install-scripts --all
    --dry-run`, back up what you edited, then run `/install-scripts --all --force`, which replaces without
    merging. `node .claude/scripts/review-state.js delivery --format=json` must answer; an old copy does
    not know the command. Then compare your `.claude/CLAUDE.md` with the plugin's `CLAUDE.template.md` by hand,
