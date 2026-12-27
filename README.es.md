@@ -10,9 +10,11 @@ El plugin de Claude Code que se instala desde este repositorio sigue llamándose
 
 **Deja que el modelo elija el camino. Mantén el «hecho» verificable.**
 
-Claude tiene discreción dentro de un conjunto cerrado de anchors fijado por tests. Desde v5 solo un núcleo pequeño de reglas se carga al inicio, y los procedimientos detallados se cargan cuando surge su situación. Los hooks son recordatorios ligados al digest (digest-bound) que sobreviven la compactación, y Codex revisa de forma independiente.
+Claude tiene discreción dentro de un conjunto cerrado de anchors fijado por tests. Solo un núcleo pequeño de reglas se carga al inicio, y los procedimientos detallados se cargan cuando surge su situación. Los hooks son recordatorios ligados al digest (digest-bound) que sobreviven la compactación, y Codex revisa de forma independiente.
 
 Control plane completo en Claude Code. Distribución solo de skills para Codex CLI y otros agentes compatibles.
+
+**Ir a**: [Inicio rápido](#inicio-rápido) · [Cuándo usar](#cuándo-usar) · [Por qué v5](#por-qué-v5) · [Comparación](#comparación-sin-el-plugin) · [Actualizar](#actualizar) · [Cómo funciona](#cómo-funciona) · [Workflows](#tracks-de-workflow) · [Referencia de Skills](#referencia-de-skills) · [Arquitectura](#arquitectura)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — los procedimientos se cargan bajo demanda
@@ -52,11 +54,16 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | Kernel AGENTS.md + hook commit-msg (la puerta pre-push es opt-in) |
 <!-- END:INSTALL-COVERAGE -->
 
-**Requisitos**: Claude Code 2.1+ | Node.js 18+ | `jq` (`pre-edit-guard`, `pre-bash-codex-launch-guard` y `post-edit-format` procesan el payload del hook con él — sin `jq` los tres terminan con código 0, así que la protección de rutas sensibles, la de lanzamiento de Codex y el formateo automático quedan desactivados en silencio) | [Codex CLI](https://github.com/openai/codex) (opcional para instalar el plugin; es el reviewer por defecto de los gates de review `/codex-*` — ante `codex_fail` — que el `start` o el `resume` del adaptador terminen con código 1, y nada más — un reviewer de respaldo consciente del contrato asume el gate con el mismo mecanismo, fail-closed según el contrato de cada familia y registrando `[REVIEWER_FALLBACK]`; si falta el adaptador, hay un error de configuración, la ejecución no concluye o falla un `alloc`/`cleanup`, no se despacha ningún respaldo, no se registra marcador alguno y el gate queda abierto; solo cuando ningún revisor alternativo produce un veredicto válido la review emite `⚠️ Need Human` en lugar de un veredicto)
+**Requisitos**:
+
+- Claude Code 2.1+
+- Node.js 18+
+- `jq` (`pre-edit-guard`, `pre-bash-codex-launch-guard` y `post-edit-format` procesan el payload del hook con él — sin `jq` los tres terminan con código 0, así que la protección de rutas sensibles, la de lanzamiento de Codex y el formateo automático quedan desactivados en silencio)
+- [Codex CLI](https://github.com/openai/codex) (opcional para instalar el plugin; es el reviewer por defecto de los gates de review `/codex-*` — ante `codex_fail` — que el `start` o el `resume` del adaptador terminen con código 1, y nada más — un reviewer de respaldo consciente del contrato asume el gate con el mismo mecanismo, fail-closed según el contrato de cada familia y registrando `[REVIEWER_FALLBACK]`; si falta el adaptador, hay un error de configuración, la ejecución no concluye o falla un `alloc`/`cleanup`, no se despacha ningún respaldo, no se registra marcador alguno y el gate queda abierto; solo cuando ningún revisor alternativo produce un veredicto válido la review emite `⚠️ Need Human` en lugar de un veredicto)
 
 ### Configuración de Codex exec
 
-El bucle de revisión habla con Codex a través de `codex exec`, mediante un adaptador pequeño. **No hay ningún servidor MCP que registrar**: este plugin ya no despacha a través de `codex mcp-server`.
+El bucle de revisión habla con Codex a través de `codex exec`, mediante un adaptador pequeño. **No hay ningún servidor MCP que registrar.**
 
 **1. En una shell** — instala el CLI de Codex (>= 0.149.0) e inicia sesión:
 
@@ -73,7 +80,7 @@ un comando de shell: escrito en una terminal intentaría ejecutar una ruta absol
 
 El paso 2 es opcional: la primera revisión que necesite el adaptador lo instala automáticamente, con la misma búsqueda de tres niveles que `precommit-fast` usa para su runner. Ejecútalo de forma explícita solo si prefieres que la instalación no ocurra durante una revisión.
 
-**El modelo y el esfuerzo de razonamiento viven ahora en un perfil de Codex, no en un comando de registro.** Indica uno en `.claude/rules/auto-loop-project.md`:
+**El modelo y el esfuerzo de razonamiento se configuran en un perfil de Codex.** Indica uno en `.claude/rules/auto-loop-project.md`:
 
 ```markdown
 ## Codex Profile
@@ -81,37 +88,34 @@ El paso 2 es opcional: la primera revisión que necesite el adaptador lo instala
 review
 ```
 
-Ese nombre se resuelve a `$CODEX_HOME/<name>.config.toml`: la forma profile-v2 que `codex exec -p` superpone a tu configuración base (`codex exec --help`: «Layer `$CODEX_HOME/<name>.config.toml` on top of the base user config»). Así, un perfil `review` con `model_reasoning_effort = "high"` da al bucle de revisión la misma profundidad que daba el antiguo `-c`, sin tocar tus sesiones interactivas de Codex. Dejar `## Codex Profile` vacío también es válido: el adaptador no pasa `-p` y Codex usa su propia configuración por defecto.
+Ese nombre se resuelve a `$CODEX_HOME/<name>.config.toml`: la forma profile-v2 que `codex exec -p` superpone a tu configuración base (`codex exec --help`: «Layer `$CODEX_HOME/<name>.config.toml` on top of the base user config»). Así, un perfil `review` con `model_reasoning_effort = "high"` hace que el bucle de revisión razone con ese esfuerzo, sin tocar tus sesiones interactivas de Codex. Dejar `## Codex Profile` vacío también es válido: el adaptador no pasa `-p` y Codex usa su propia configuración por defecto.
 
 El adaptador fija por sí mismo el sandbox y la política de aprobación en cada despacho, así que ninguno es una decisión de configuración; el contrato completo está en `skills/codex-code-review/references/codex-transport.md`.
 
-## Por qué v4
+## Cuándo usar
 
-Los modelos frontier pueden planificar, agrupar y recuperarse a partir de estado estructurado — ya no necesitan que el harness dicte cada siguiente comando. v4 pasa de la **coreografía a los contratos**: el harness dejó de guionizar los movimientos del modelo y empezó a definir qué debe ser cierto cuando el trabajo se declara terminado, sin relajar ni un solo anchor de seguridad o de review.
-
-| Dimensión | v3 (coreografía) | v4 (contratos) |
-|-----------|------------------|----------------|
-| Rol del hook | Emitir el siguiente comando a ejecutar | Imprimir recordatorios + hechos `[AUTO_LOOP_STATE]` — clase de cambio, estado de veredicto por plano |
-| Terminación | Secuencia de pasos guionizada («fix → re-review inmediato») | Invariante de terminación (terminal completion invariant): todo gate que la clase de cambio requiere ha pasado después de la última edición |
-| Fuerza de las reglas | Uniforme — cada regla se lee como obligatoria | Tres tiers: **Anchor** (nunca), **Default** (juzgar según el contexto; indicarlo cuando importa), **Guidance** (consultivo) |
-| Profundidad de review | Máxima por defecto | Tiers escalados por riesgo (`fast` / `standard` / `thorough`); seguridad e integridad de datos siempre escalan |
-| Estancamiento detectado / tope de rondas alcanzado | Traspaso al humano | Primer disparo: autodiagnóstico estructurado + un ajuste acotado, y luego continuar — salvo que aplique una salida humana (seguridad/integridad de datos, cambio a nivel de arquitectura, ambigüedad de requisitos); el mismo cambio alcanzando el tope de nuevo tras su diagnóstico: siempre humano |
-
-El núcleo no negociable vive en un **Anchor Register cerrado** (`rules/discretion.md`) que ningún override de proyecto puede degradar — la resolución es Anchor-first, y una suite de tests falla por diseño si se elimina una entrada del Register. Dentro de ese límite, la propiedad es explícita:
-
-| Propietario | Posee |
-|-------------|-------|
-| **Modelo** | Agrupación, timing, escalado de la profundidad de review, desviaciones de tier Default (seguir trabajando; indicar las importantes) |
-| **Harness** | Estado de recordatorio ligado al digest, guards a nivel de git (`commit-msg` instalado por `/codex-setup init`, `pre-push` opt-in), el conjunto cerrado de anchors |
-| **Humano** | Aprobaciones irreversibles (push, commit, merge) y los puntos de salida enumerados |
-
-El modelo posee el camino. El harness posee la evidencia y los límites no negociables. El humano conserva la autoridad irreversible.
+| Buen ajuste | No ideal |
+|-------------|----------|
+| Proyectos individuales o de equipos pequeños con Claude Code | Equipos que no usan Claude Code |
+| Proyectos que necesitan gates de review automatizados | Scripts únicos sin CI |
+| Usuarios de Codex CLI / Cursor / Windsurf (subconjunto de skills) | Proyectos que requieren proveedores de LLM personalizados |
+| Repos donde los gates de calidad previenen regresiones | Repos sin infraestructura de testing |
 
 ## Por qué v5
 
-**Modelos recomendados: Claude Opus 5.5 o posterior.** La línea 3.x está obsoleta y solo es adecuada para modelos anteriores a Claude Opus 4.8.
+**Modelos recomendados: Claude Opus 5.5 o posterior.**
 
-v4 cambió *quién elige el camino*: el modelo decide la ruta dentro de un conjunto cerrado de anchors. v5 cambia *cuándo entran las instrucciones de procedimiento en el contexto*. Todo lo que una sesión lleva desde el inicio compite con la tarea por la atención, así que 5.0 conserva al inicio solo lo que debe cumplirse antes de conocer la tarea — el Anchor Register, los gates, los tiers y un índice de contratos — y traslada los procedimientos paso a paso a contratos que se leen cuando surge su situación.
+El modelo decide cómo llegar, el harness comprueba qué cuenta como terminado y los pasos irreversibles quedan en tus manos:
+
+| Quién | Qué decide |
+|---|---|
+| **Modelo** | Cómo agrupar el trabajo, cuándo y con qué profundidad revisar, y cuándo apartarse de una regla Default (sigue trabajando y explica las desviaciones importantes) |
+| **Harness** | Recordatorios ligados al contenido actual de los archivos, guards a nivel de git (`commit-msg` instalado por `/codex-setup init`, `pre-push` opt-in) y un conjunto cerrado de reglas Anchor |
+| **Tú** | Push, commit y merge, que apruebas cada vez salvo que un objetivo o una política que hayas fijado permita de antemano un commit o un push normal; y los casos enumerados en que el trabajo se detiene y pasa a ti |
+
+Las reglas Anchor están en un registro cerrado (`rules/discretion.md`). Ningún override de proyecto puede relajarlas, y los tests fallan si se elimina una entrada.
+
+Todo lo que una sesión lleva desde el inicio compite con la tarea por la atención. Por eso al inicio solo se carga lo que debe cumplirse antes de conocer la tarea: el Anchor Register, los gates, los tiers y un índice de contratos. Los procedimientos paso a paso están en contratos que se leen cuando surge su situación.
 
 | Vía de carga | Qué se carga | Cuándo |
 |--------------|--------------|--------|
@@ -121,11 +125,7 @@ v4 cambió *quién elige el camino*: el modelo decide la ruta dentro de un conju
 
 - **Si la lectura falla, la acción que gobierna se detiene** en lugar de continuar de memoria. Los contratos se distribuyen con el plugin, así que las reglas copiadas a un proyecto sin él no tienen nada que leer.
 - **La coincidencia de ruta es automática; un contrato no.** Se llega a él mediante la tabla de triggers, la referencia en la regla residente, el skill que ejecuta el trabajo o un `procedure_hint` orientativo en los hechos de los recordatorios.
-- **El presupuesto está medido.** El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada ocupa 49,614 caracteres / 582 líneas en 5.0.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600. Es una reducción del texto residente; el diseño no afirma un cambio medido en qué tan bien lo sigue el modelo.
-
-Lo que cada Anchor prohíbe o autoriza no cambió, y el review, `/precommit` y el review de documentación se ejecutan exactamente cuando antes.
-
-**Actualizar un proyecto ya instalado**: actualiza el plugin, ejecuta `/install-rules --all` y copia § Contract Triggers del `CLAUDE.template.md` del plugin a `.claude/CLAUDE.md`. No hace falta editar ningún `*-project.md`. La correspondencia 4.x → 5.0 bloque por bloque y la medición antes/después están en [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand).
+- **El núcleo de inicio tiene un tope.** `test/rules/residency-budget.test.js` mantiene el texto gestionado por el plugin en una instalación nueva renderizada dentro de 50,000 caracteres y 600 líneas. Esto limita cuánto hay que leer; no mide qué tan bien lo sigue el modelo.
 
 ### Novedades de 5.5: menos reglas que leer en el trabajo habitual
 
@@ -137,8 +137,6 @@ Claude resuelve las decisiones reversibles y de bajo riesgo sin preguntar ni dej
 | `/codex-review-doc`: sin división ni exención que juzgar | 83,931 | 75,124 | −10.5% |
 
 Esto mide el texto que se lee. No es una mejora de velocidad, y la comparación de abajo midió v5.4.0, no 5.5.
-
-**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work) (en inglés).
 
 ### Comparación sin el plugin
 
@@ -154,43 +152,22 @@ En una pequeña comparación interna del 2026-12-26 (tres tareas, una ejecución
 
 Método, fórmula de puntuación, resultados por tarea y limitaciones: [docs/benchmark-v5.md](docs/benchmark-v5.md) (en inglés).
 
-## Novedades en 4.4
+## Actualizar
 
-> Si tras actualizar a **4.4.0** notas una caída en la calidad de review — defectos reales que se cuelan, o revisiones que convergen demasiado pronto — por favor [abre un issue](https://github.com/sd0xdev/sd0x-harness/issues). Esta versión cambia el **criterio** del review, y los reportes de campo son la única forma de validarlo.
+**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work) (en inglés).
 
-**En lenguaje llano**: el auto-loop permitía que las reviews excavaran sin límite — el reviewer señalaba un test débil, el fix añadía un guard más fuerte, la siguiente ronda atacaba ese guard, y así recursivamente. Medimos un caso real: 9 rondas de review donde 7 de 8 hallazgos bloqueantes atacaban la **solidez de los propios test guards**, y ninguno el cambio entregado. 4.4 traza la línea: una vez que una propiedad queda demostrada en ambas direcciones sobre su ruta real, el endurecimiento adicional de esa propiedad es no bloqueante salvo que un AC o un invariante de seguridad lo exija.
+**Scripts y hooks en tu proyecto**: `/project-setup`, `/install-scripts` e `/install-hooks` dejan copias en `.claude/scripts/` y `.claude/hooks/`, y los skills usan esas copias de los scripts antes que las del plugin. `/install-rules` no las actualiza, y `/install-scripts --all` omite las que difieren. Si tienes esas copias:
 
-| Cambio | Antes | Después |
-|--------|-------|---------|
-| Límite de assurance | A un guard siempre se le podía exigir un guard del guard | Un test que rechaza prueba ambas direcciones sobre la ruta real — **esa prueba representativa es el límite**; endurecimiento adicional queda como Nit no bloqueante salvo que un AC o invariante de seguridad lo exija |
-| El campo Prevention | Se leía como "cada fix debe añadir otro artefacto de defensa" — la semilla de la espiral | Una **explicación** de qué control existente atrapa esa clase; normalmente el test de regresión que el fix ya incluye |
-| Review dispatch | Los re-dispatches podían acumular directivas de "ataca X ahora", anclando al reviewer cada vez más hondo | **Contrato fijo de tres partes**: tarea congelada (tarea, baseline, ACs, focus del usuario), hechos actuales, contrato de review fijo — las listas de ataque son patrón prohibido |
-| Encuadre del reviewer | "Céntrate en encontrar problemas" | "Céntrate en **defectos materiales**" — más un assurance boundary y un boundary check en lugar del gap check abierto |
-| Pensamiento de diseño | Delegado al review, con el código ya escrito | Nudge al escribir: cuando la forma no es obvia, nombra el diseño más simple elegido y por qué — preguntas, no cuotas |
+1. Haz una vista previa con `/install-scripts --all --dry-run`, que solo cubre los scripts principales. Por cada skill cuyos scripts instalaste aparte, ejecuta también `/install-scripts --skill <name> --dry-run`. Guarda tus propios cambios en todos los scripts que aparezcan como diferentes.
+2. Ejecuta `/install-scripts --all --force`. Por cada uno de esos skills, ejecuta también `/install-scripts --skill <name> --force`. Ambos comandos sobrescriben todos los scripts que difieren.
+3. Ejecuta `/install-hooks --all`. Pregunta por cada hook que difiere.
+4. Compruébalo con `node .claude/scripts/review-state.js task show`. Un error de uso (usage) indica que la copia antigua sigue ahí.
 
-**Por qué creemos que es correcto** (y por qué aun así pedimos reportes): [IFScale](https://arxiv.org/abs/2507.11538) mide la degradación del seguimiento por modelo al subir la densidad de 10 a 500 instrucciones simultáneas; la investigación de [context rot](https://www.trychroma.com/research/context-rot) encuentra que contextos más largos y distractores temáticamente afines reducen la fiabilidad; y [Vercel agent evals](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals) midió que un índice de documentación siempre presente alcanzó el 100% frente al 79% de una skill con instrucciones de activación explícitas — la carga de instrucciones y los contratos difusos tienen costes medibles. El núcleo del auto-loop queda intacto: el terminal completion invariant, edit-reopens-gate, la disciplina sub-threshold, el diagnóstico de estancamiento y todos los anchors de seguridad permanecen exactamente igual.
+**Tu `.claude/CLAUDE.md`**: el instalador solo actualiza sus referencias a reglas. Compara el resto con el `CLAUDE.template.md` del plugin, empezando por § Contract Triggers: versiones 5.x posteriores ampliaron esa tabla.
 
-## Lo que hace este harness
+<a id="por-qué-v4"></a><a id="novedades-en-44"></a>
 
-> [Harness engineering](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) es la disciplina de diseñar todo lo que rodea al LLM — tool loops, gestión de contexto, hooks, state machines, capas de seguridad — en lugar de entrenar el modelo en sí. Mitchell Hashimoto acuñó el término en febrero de 2026; [Anthropic engineering](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) y [Martin Fowler](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) han publicado al respecto; [arXiv 2603.05344](https://arxiv.org/html/2603.05344v1) lo formaliza.
-
-sd0x-dev-flow es una reference implementation. Cada fila de la tabla mapea un subproblema canónico de harness a código concreto que puedes estudiar:
-
-| # | Subproblema de harness | Implementación en sd0x-dev-flow | Evidencia de código |
-|---|------------------------|--------------------------------|---------------------|
-| 1 | **Tool loop control** | Invariante de terminación (terminal completion invariant) — todo gate que una clase de cambio requiere debe pasar después de la última edición; el modelo elige cuándo y cómo ejecutarlos | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Los veredictos los anota el modelo (`node scripts/review-state.js note <plane> <pass\|fail>`) y quedan ligados al digest del árbol — una edición reabre el recordatorio de su plano porque el digest cambió; los sentinels de gate (`✅ Ready` / `## Overall: ✅ PASS`) siguen siendo señales de la capa de comportamiento | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
-| 3 | **Context recovery across compaction** | Línea base de git (rama + archivos sin commit) y recordatorios de gates pendientes re-inyectados tras SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
-| 4 | **Lifecycle interceptors** | 5 tipos de hook event despachados a 7 scripts — cuatro hooks de recordatorio consultivos, un auto-formateador y dos guards bloqueantes (ediciones de rutas sensibles; un Codex dispatch mal lanzado) (SessionStart ejecuta además `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
-| 5 | **Preaprobación de permisos de herramientas** | El frontmatter `allowed-tools` enumera lo que se ejecuta sin preguntar; no bloquea otras herramientas — p. ej., `/ask` no preaprueba Edit/Write | 95 de 103 skills públicas declaran `allowed-tools` |
-| 6 | **Defense-in-depth safety** | Los guards a nivel de git instalados siguen siendo duros — commit-msg-guard allí donde lo instaló `/codex-setup init` (el plugin de Claude con `/project-setup` no lo instala), y pre-push-gate sobre `/dev/tty` cuando se ha optado por él; pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (un guard de seguridad, no enforcement de workflow — requiere `jq`; sin jq, el guard no se activa); el Stop hook recuerda — las capas que custodian acciones irreversibles conservaron sus dientes, la capa de review se volvió consultiva por diseño | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
-| 7 | **Generator-evaluator split** | Codex revisa lo que escribió Claude e investiga el repositorio por su cuenta — nunca recibe una conclusión que confirmar | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **Incremental progress tracking** | Disciplina de estancamiento basada en evidencia: tres rondas de revisión que no cierran ningún hallazgo — contadas por el modelo a partir de los reportes de review — disparan una clasificación estructurada más un ajuste acotado. El presupuesto de rondas por tier (por defecto 6 / 15 / 30, sobrescribible 3–50) queda como red de seguridad ante un bucle desbocado y ejecuta el mismo diagnóstico en su primer hit, con salidas humanas enumeradas | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; detalles en `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop safety gates** | Aprobación por `AskUserQuestion` antes de cada push de `/push-ci` — obligatoria salvo que aplique Goal publish (un push normal a una rama no protegida, para un goal que tú fijaste, con la política `goal_publish: draft` adoptada y sus comprobaciones superadas), y toda la credencial cuando el hook `pre-push` opt-in no está instalado o no pregunta. Instalado, el hook pregunta por `/dev/tty` en dos casos: una rama protegida, y un push que reescribe un ref que otras personas pueden tener (la atestación unshared); un push non-fast-forward sin lease se rechaza antes de ambos | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
-| 10 | **Self-improvement loop** | Corrección → registrar lesson → promover a regla tras 3+ recurrencias | [`rules/self-improvement.md`](rules/self-improvement.md) |
-| 11 | **Instruction residency** | Un núcleo de inicio medido — el Anchor Register, los gates, los tiers y un índice de contratos — con los procedimientos detallados en contratos que se leen cuando surge su situación; si la lectura falla, la acción gobernada se detiene ([Por qué v5](#por-qué-v5)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
-
-Cada fila enlaza al código que la implementa, lo que hace el repositorio útil como objeto de estudio, no solo como herramienta.
+**Desde 4.x o anterior, o si tu `.claude/CLAUDE.md` no tiene § Contract Triggers**: `/install-rules --all` no basta por sí solo, porque no añade esa tabla. Copia también § Contract Triggers del `CLAUDE.template.md` del plugin; sin ella, Claude puede pasar por alto los procedimientos detallados. [Los pasos completos](docs/archive/v4.md#actualizar-desde-4x-o-anterior) están en la página que también conserva la historia de v4.
 
 ## Cómo funciona
 
@@ -210,7 +187,7 @@ Todo orbita alrededor de una sola regla — el **terminal completion invariant**
 
 Los hooks reportan **hechos, no órdenes**: imprimen recordatorios y una línea de hechos `[AUTO_LOOP_STATE]` (clase de cambio, estado de veredicto por plano) y el modelo es dueño de la decisión. Qué bloquea lo decide el tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); los hallazgos por debajo de esa línea se registran y el bucle continúa en lugar de abrir otra ronda. Un estancamiento — tres rondas de revisión que no cierran nada, contadas por el modelo — o, como red de seguridad, alcanzar el tope de rondas dispara un autodiagnóstico estructurado (¿problema de arquitectura? ¿doc demasiado largo? ¿difusión de atención?) y un ajuste acotado antes de que el bucle se reanude, en lugar de un traspaso automático; las salidas humanas siguen vigentes sea cual sea el disparador (los cambios de seguridad e integridad de datos se saltan el diagnóstico por completo; un estancamiento diagnosticado como de nivel de arquitectura o como ambigüedad de requisitos va al humano).
 
-No hay modo de enforcement (hook-lightweighting, 2026-08-13): todo hook de la capa de review es un recordatorio que sale con 0. El informe del reviewer es lo que establece el veredicto; el modelo luego lo anota (`node scripts/review-state.js note <plane> <pass|fail>`, ligado al digest — una edición reabre su plano) para retirar el recordatorio. Un veredicto sin anotar sigue en pie — solo mantiene vivo su recordatorio —, y la manera honesta de silenciar un recordatorio es ejecutar el gate y anotar el resultado. Los guards fuera de la capa de review conservan su fuerza: pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (con `jq` disponible; sin jq, el guard no se activa), y los guards a nivel de git instalados siguen siendo duros (commit-msg-guard mediante `/codex-setup init`, pre-push-gate opt-in).
+No hay modo de enforcement: todo hook de la capa de review es un recordatorio que sale con 0. El informe del reviewer es lo que establece el veredicto; el modelo luego lo anota (`node scripts/review-state.js note <plane> <pass|fail>`, ligado al digest — una edición reabre su plano) para retirar el recordatorio. Un veredicto sin anotar sigue en pie — solo mantiene vivo su recordatorio —, y la manera honesta de silenciar un recordatorio es ejecutar el gate y anotar el resultado. Los guards fuera de la capa de review conservan su fuerza: pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (con `jq` disponible; sin jq, el guard no se activa), y los guards a nivel de git instalados siguen siendo duros (commit-msg-guard mediante `/codex-setup init`, pre-push-gate opt-in).
 
 Un segundo reviewer está disponible vía `/codex-review-branch --dual` y viene desactivado por defecto. Ver [docs/hooks.md](docs/hooks.md) para detalles de hooks y dependencias.
 
@@ -252,37 +229,6 @@ sequenceDiagram
 ```
 
 </details>
-
-## Funcionalidad destacada: Review por tiers
-
-Un solo reviewer — Codex — por defecto en todas partes. El **tier** decide cuánto rigor recibe un cambio, y qué tan grave debe ser un hallazgo para reabrir el bucle:
-
-| Tier | Para | Bloquea en | Tope de rondas |
-|------|------|-----------|----------------|
-| `fast` | Documentación, configuración, ediciones pequeñas de bajo riesgo | P0 | 6 |
-| `standard` **(por defecto)** | Funcionalidades y correcciones ordinarias | P0, P1 | 15 |
-| `thorough` | Seguridad, integridad de datos, releases, API pública | P0, P1, P2 | 30 |
-
-El tier configurado es una línea base, no un techo — el modelo escala cuando el cambio lo amerita, y los cambios de seguridad o de integridad de datos siempre se revisan en `thorough` sea cual sea la configuración.
-
-**80 es nota de aprobado.** Los hallazgos por debajo del umbral de bloqueo del tier se quedan en el informe de review y el bucle avanza a `/precommit` — no se debe ninguna pasada de correcciones ni ronda extra de review. Atender uno pequeño que valga la pena es decisión del modelo, y la edición se revisa de nuevo como cualquier otra. `/codex-review-branch` los retoma cuando el cambio se revise en profundidad.
-
-Los topes de rondas de arriba son deliberadamente holgados, porque **un tope no distingue un bucle que converge de uno que da vueltas**: detiene a ambos en el mismo número. Lo que sí los distingue es la evidencia: tres rondas de revisión consecutivas que no cierran ningún hallazgo — contadas por el modelo a partir de los reportes de review, normalmente muchas rondas antes del tope — disparan el diagnóstico de abajo. El tope queda como red de seguridad ante un bucle desbocado.
-
-Los topes de rondas de arriba son los valores por defecto del tier — un override de proyecto `## Max Rounds` (3–50) tiene precedencia. Alcanzar el tope es un punto de diagnóstico, no un traspaso automático: el modelo clasifica el estancamiento (arquitectura, doc demasiado largo, difusión de atención, afirmaciones no verificadas, tier desajustado, ambigüedad de requisitos), hace un ajuste acotado y se reanuda. Las salidas humanas siguen siendo vinculantes sea cual sea el disparador: los cambios de seguridad/integridad de datos se saltan el diagnóstico y van directo al humano, un estancamiento clasificado como de nivel de arquitectura o como ambigüedad de requisitos sale al humano, y el mismo cambio alcanzando el tope una segunda vez tras su diagnóstico siempre lo hace. (Los cambios a nivel de arquitectura, la eliminación de funcionalidades o una petición del usuario de detenerse salen al humano en cualquier momento — con tope o sin él.)
-
-Un segundo reviewer está disponible vía `/codex-review-branch --dual` y está **desactivado salvo que se pase el flag** — duplica el coste en tokens y en tiempo de cada ronda, algo que vale la pena en un release o una revisión de seguridad, no en una corrección corriente. Bajo `--dual`, los hallazgos se normalizan por severidad, se deduplican (archivo + clave de issue, tolerancia ±5 líneas) y se atribuyen por fuente.
-
-Gate: `✅ Ready` o `⛔ Blocked` — señales de la capa de comportamiento sobre las que actúa el modelo; el veredicto se anota en el estado de recordatorio.
-
-## Cuándo usar
-
-| Buen ajuste | No ideal |
-|-------------|----------|
-| Proyectos individuales o de equipos pequeños con Claude Code | Equipos que no usan Claude Code |
-| Proyectos que necesitan gates de review automatizados | Scripts únicos sin CI |
-| Usuarios de Codex CLI / Cursor / Windsurf (subconjunto de skills) | Proyectos que requieren proveedores de LLM personalizados |
-| Repos donde los gates de calidad previenen regresiones | Repos sin infraestructura de testing |
 
 ## Tracks de workflow
 
@@ -359,6 +305,28 @@ Escenarios reales que muestran qué habilidades combinar y en qué orden.
 
 [Los 10 escenarios →](docs/cookbook/)
 
+## Funcionalidad destacada: Review por tiers
+
+Un solo reviewer — Codex — por defecto en todas partes. El **tier** decide cuánto rigor recibe un cambio, y qué tan grave debe ser un hallazgo para reabrir el bucle:
+
+| Tier | Para | Bloquea en | Tope de rondas |
+|------|------|-----------|----------------|
+| `fast` | Documentación, configuración, ediciones pequeñas de bajo riesgo | P0 | 6 |
+| `standard` **(por defecto)** | Funcionalidades y correcciones ordinarias | P0, P1 | 15 |
+| `thorough` | Seguridad, integridad de datos, releases, API pública | P0, P1, P2 | 30 |
+
+El tier configurado es una línea base, no un techo — el modelo escala cuando el cambio lo amerita, y los cambios de seguridad o de integridad de datos siempre se revisan en `thorough` sea cual sea la configuración.
+
+**80 es nota de aprobado.** Los hallazgos por debajo del umbral de bloqueo del tier se quedan en el informe de review y el bucle avanza a `/precommit` — no se debe ninguna pasada de correcciones ni ronda extra de review. Atender uno pequeño que valga la pena es decisión del modelo, y la edición se revisa de nuevo como cualquier otra. `/codex-review-branch` los retoma cuando el cambio se revise en profundidad.
+
+Los topes de rondas de arriba son deliberadamente holgados, porque **un tope no distingue un bucle que converge de uno que da vueltas**: detiene a ambos en el mismo número. Lo que sí los distingue es la evidencia: tres rondas de revisión consecutivas que no cierran ningún hallazgo — contadas por el modelo a partir de los reportes de review, normalmente muchas rondas antes del tope — disparan el diagnóstico de abajo. El tope queda como red de seguridad ante un bucle desbocado.
+
+Los topes de rondas de arriba son los valores por defecto del tier — un override de proyecto `## Max Rounds` (3–50) tiene precedencia. Alcanzar el tope es un punto de diagnóstico, no un traspaso automático: el modelo clasifica el estancamiento (arquitectura, doc demasiado largo, difusión de atención, afirmaciones no verificadas, tier desajustado, ambigüedad de requisitos), hace un ajuste acotado y se reanuda. Las salidas humanas siguen siendo vinculantes sea cual sea el disparador: los cambios de seguridad/integridad de datos se saltan el diagnóstico y van directo al humano, un estancamiento clasificado como de nivel de arquitectura o como ambigüedad de requisitos sale al humano, y el mismo cambio alcanzando el tope una segunda vez tras su diagnóstico siempre lo hace. (Los cambios a nivel de arquitectura, la eliminación de funcionalidades o una petición del usuario de detenerse salen al humano en cualquier momento — con tope o sin él.)
+
+Un segundo reviewer está disponible vía `/codex-review-branch --dual` y está **desactivado salvo que se pase el flag** — duplica el coste en tokens y en tiempo de cada ronda, algo que vale la pena en un release o una revisión de seguridad, no en una corrección corriente. Bajo `--dual`, los hallazgos se normalizan por severidad, se deduplican (archivo + clave de issue, tolerancia ±5 líneas) y se atribuyen por fuente.
+
+Gate: `✅ Ready` o `⛔ Blocked` — señales de la capa de comportamiento sobre las que actúa el modelo; el veredicto se anota en el estado de recordatorio.
+
 ## Contenido
 
 <!-- BEGIN:WHATS-INCLUDED-COUNT -->
@@ -373,7 +341,7 @@ Escenarios reales que muestran qué habilidades combinar y en qué orden.
 
 ### Mínimo consumo de context
 
-El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **49,614 caracteres / 582 líneas** en 5.0.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
+El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **49,922 caracteres / 591 líneas** en 5.5.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
 
 Para medir tu propio proyecto — tu `CLAUDE.md`, tus overrides y la parte del plugin juntos — ejecuta `/claude-health --scope budget`. Reproduce en caracteres el cómputo de inicio de Claude Code (medido en 2.1.281); los límites con los que compara son estimaciones que dependen del modelo, no un recuento de tokens en vivo.
 
@@ -625,6 +593,28 @@ Es un control y una visualización, **no un límite de seguridad** — productio
 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) es un skill público e independiente de Codex para dirigir sesiones de Claude Code desde una sola conversación de Codex. Se invoca en Codex como `$codex-dev-team`. Codex gestiona el objetivo, el alcance y la aceptación según escenarios de uso; Claude elige cómo hacerlo y usa este plugin para implementar, probar y revisar.
 
 Es opcional, e instalar sd0x-dev-flow nunca lo instala. Si lo usas, **cada proyecto de destino necesita este harness**: instala allí el plugin de Claude Code y ejecuta `/project-setup`. La instalación de solo skills con `npx skills add` no basta.
+
+## Lo que hace este harness
+
+> [Harness engineering](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) es la disciplina de diseñar todo lo que rodea al LLM — tool loops, gestión de contexto, hooks, state machines, capas de seguridad — en lugar de entrenar el modelo en sí. Mitchell Hashimoto acuñó el término en febrero de 2026; [Anthropic engineering](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) y [Martin Fowler](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) han publicado al respecto; [arXiv 2603.05344](https://arxiv.org/html/2603.05344v1) lo formaliza.
+
+sd0x-dev-flow es una reference implementation. Cada fila de la tabla mapea un subproblema canónico de harness a código concreto que puedes estudiar:
+
+| # | Subproblema de harness | Implementación en sd0x-dev-flow | Evidencia de código |
+|---|------------------------|--------------------------------|---------------------|
+| 1 | **Tool loop control** | Invariante de terminación (terminal completion invariant) — todo gate que una clase de cambio requiere debe pasar después de la última edición; el modelo elige cuándo y cómo ejecutarlos | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
+| 2 | **Digest-bound reminder state** | Los veredictos los anota el modelo (`node scripts/review-state.js note <plane> <pass\|fail>`) y quedan ligados al digest del árbol — una edición reabre el recordatorio de su plano porque el digest cambió; los sentinels de gate (`✅ Ready` / `## Overall: ✅ PASS`) siguen siendo señales de la capa de comportamiento | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 3 | **Context recovery across compaction** | Línea base de git (rama + archivos sin commit) y recordatorios de gates pendientes re-inyectados tras SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
+| 4 | **Lifecycle interceptors** | 5 tipos de hook event despachados a 7 scripts — cuatro hooks de recordatorio consultivos, un auto-formateador y dos guards bloqueantes (ediciones de rutas sensibles; un Codex dispatch mal lanzado) (SessionStart ejecuta además `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
+| 5 | **Preaprobación de permisos de herramientas** | El frontmatter `allowed-tools` enumera lo que se ejecuta sin preguntar; no bloquea otras herramientas — p. ej., `/ask` no preaprueba Edit/Write | 95 de 103 skills públicas declaran `allowed-tools` |
+| 6 | **Defense-in-depth safety** | Los guards a nivel de git instalados siguen siendo duros — commit-msg-guard allí donde lo instaló `/codex-setup init` (el plugin de Claude con `/project-setup` no lo instala), y pre-push-gate sobre `/dev/tty` cuando se ha optado por él; pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (un guard de seguridad, no enforcement de workflow — requiere `jq`; sin jq, el guard no se activa); el Stop hook recuerda — las capas que custodian acciones irreversibles conservaron sus dientes, la capa de review se volvió consultiva por diseño | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
+| 7 | **Generator-evaluator split** | Codex revisa lo que escribió Claude e investiga el repositorio por su cuenta — nunca recibe una conclusión que confirmar | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
+| 8 | **Incremental progress tracking** | Disciplina de estancamiento basada en evidencia: tres rondas de revisión que no cierran ningún hallazgo — contadas por el modelo a partir de los reportes de review — disparan una clasificación estructurada más un ajuste acotado. El presupuesto de rondas por tier (por defecto 6 / 15 / 30, sobrescribible 3–50) queda como red de seguridad ante un bucle desbocado y ejecuta el mismo diagnóstico en su primer hit, con salidas humanas enumeradas | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; detalles en `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop safety gates** | Aprobación por `AskUserQuestion` antes de cada push de `/push-ci` — obligatoria salvo que aplique Goal publish (un push normal a una rama no protegida, para un goal que tú fijaste, con la política `goal_publish: draft` adoptada y sus comprobaciones superadas), y toda la credencial cuando el hook `pre-push` opt-in no está instalado o no pregunta. Instalado, el hook pregunta por `/dev/tty` en dos casos: una rama protegida, y un push que reescribe un ref que otras personas pueden tener (la atestación unshared); un push non-fast-forward sin lease se rechaza antes de ambos | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 10 | **Self-improvement loop** | Corrección → registrar lesson → promover a regla tras 3+ recurrencias | [`rules/self-improvement.md`](rules/self-improvement.md) |
+| 11 | **Instruction residency** | Un núcleo de inicio medido — el Anchor Register, los gates, los tiers y un índice de contratos — con los procedimientos detallados en contratos que se leen cuando surge su situación; si la lectura falla, la acción gobernada se detiene ([Por qué v5](#por-qué-v5)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
+
+Cada fila enlaza al código que la implementa, lo que hace el repositorio útil como objeto de estudio, no solo como herramienta.
 
 ## Arquitectura
 

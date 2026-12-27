@@ -10,9 +10,11 @@ The Claude Code plugin you install from this repository is still named `sd0x-dev
 
 **Let the model choose the path. Keep "done" verifiable.**
 
-Claude has discretion inside a closed, test-pinned anchor set. Since v5 only a small rule core loads at launch, and the detailed procedures load when their situation arises. Hooks are digest-bound reminders that survive compaction, and Codex reviews independently.
+Claude has discretion inside a closed, test-pinned anchor set. Only a small rule core loads at launch, and the detailed procedures load when their situation arises. Hooks are digest-bound reminders that survive compaction, and Codex reviews independently.
 
 Full control plane on Claude Code. Skills-only distribution for Codex CLI and other compatible agents.
+
+**Find your way**: [Quick Start](#quick-start) · [When to Use](#when-to-use) · [Why v5](#why-v5) · [Benchmark](#compared-with-no-plugin) · [Upgrading](#upgrading) · [How It Works](#how-it-works) · [Workflows](#workflow-tracks) · [Skill Reference](#skill-reference) · [Architecture](#architecture)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — procedures load on demand
@@ -52,12 +54,17 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | AGENTS.md kernel + commit-msg hook (pre-push gate opt-in) |
 <!-- END:INSTALL-COVERAGE -->
 
-**Requirements**: Claude Code 2.1+ | Node.js 18+ | `jq` (`pre-edit-guard`, `pre-bash-codex-launch-guard` and `post-edit-format` parse their hook payload with it — without `jq` all three exit 0, so the sensitive-path guard, the Codex launch guard and auto-formatting are silently off) | [Codex CLI](https://github.com/openai/codex) (optional to install the plugin; the default reviewer for the `/codex-*` review gates — on `codex_fail` — the adapter's `start` or `resume` exiting 1, and nothing else — the gate is carried by a contract-aware fallback reviewer under the same mechanism, fail-closed per family contract with `[REVIEWER_FALLBACK]` recorded; a missing adapter, a configuration error, an unfinished run, or an `alloc`/`cleanup` failure dispatches no fallback, records no marker and leaves the gate open, and only when every carrier is exhausted does the review surface `⚠️ Need Human` instead of a verdict)
+**Requirements**:
+
+- Claude Code 2.1+
+- Node.js 18+
+- `jq` (`pre-edit-guard`, `pre-bash-codex-launch-guard` and `post-edit-format` parse their hook payload with it — without `jq` all three exit 0, so the sensitive-path guard, the Codex launch guard and auto-formatting are silently off)
+- [Codex CLI](https://github.com/openai/codex) (optional to install the plugin; it is the default reviewer for the `/codex-*` review gates). Only on `codex_fail`, when the adapter's `start` or `resume` exits 1, does a contract-aware fallback reviewer carry the gate under the same mechanism, fail-closed per family contract with `[REVIEWER_FALLBACK]` recorded. A missing adapter, a configuration error, an unfinished run, or an `alloc`/`cleanup` failure dispatches no fallback, records no marker and leaves the gate open. When every carrier is exhausted, the review shows `⚠️ Need Human` instead of a verdict
 
 ### Codex exec setup
 
 The review loop talks to Codex through `codex exec`, driven by a small adapter. There is no MCP
-server to register: this plugin no longer dispatches through `codex mcp-server`.
+server to register.
 
 **1. In a shell** — install the Codex CLI (>= 0.149.0) and sign in:
 
@@ -76,7 +83,7 @@ Step 2 is optional: the first review that needs the adapter auto-installs it, us
 three-level lookup `precommit-fast` uses for its runner. Run it explicitly when you would rather the
 install not happen inside a review.
 
-**Model and reasoning effort now live in a Codex profile, not on a registration command.** Name one
+**Set the model and reasoning effort in a Codex profile.** Name one
 in `.claude/rules/auto-loop-project.md`:
 
 ```markdown
@@ -87,41 +94,37 @@ review
 
 That name resolves to `$CODEX_HOME/<name>.config.toml` — the profile-v2 form `codex exec -p` layers
 on top of your base user config (`codex exec --help`: "Layer `$CODEX_HOME/<name>.config.toml` on top
-of the base user config"). So a `review` profile holding `model_reasoning_effort = "high"` gives the
-review loop the depth the old `-c` override gave it, and leaves your interactive Codex sessions
-alone. Leaving `## Codex Profile` empty is fine: the adapter then passes no `-p` and Codex uses its
+of the base user config"). So a `review` profile holding `model_reasoning_effort = "high"` makes the
+review loop reason at that effort and leaves your interactive Codex sessions alone. Leaving `## Codex Profile` empty is fine: the adapter then passes no `-p` and Codex uses its
 own default configuration.
 
 The adapter pins the sandbox and the approval policy itself for every dispatch, so neither is a
 setup decision — see `skills/codex-code-review/references/codex-transport.md` for the full contract.
 
-## Why v4
+## When to Use
 
-Frontier models can plan, batch, and recover from structured state — they no longer need the harness to dictate every next command. v4 moves from **choreography to contracts**: the harness stopped scripting the model's moves and started defining what must be true when the work is declared done, without relaxing a single safety or review anchor.
-
-| Dimension | v3 (choreography) | v4 (contracts) |
-|-----------|-------------------|----------------|
-| Hook role | Emit the next command to run | Print reminders + `[AUTO_LOOP_STATE]` facts — change class, per-plane verdict state |
-| Completion | Scripted step sequence ("fix → immediately re-review") | Terminal completion invariant: every gate the change class requires has passed after the last edit |
-| Rule force | Uniform — every rule reads as mandatory | Three tiers: **Anchor** (never), **Default** (judge from context; say so when it matters), **Guidance** (advisory) |
-| Review depth | Maximum by default | Risk-scaled tiers (`fast` / `standard` / `thorough`); security and data integrity always escalate |
-| Stall detected / round cap hit | Hand off to the human | First hit: structured self-diagnosis + one bounded adjustment, then resume — unless a human exit applies (security/data-integrity, architecture-level change, requirement ambiguity); the same change hitting the cap again after its diagnosis: always human |
-
-The non-negotiable core lives in a **closed Anchor Register** (`rules/discretion.md`) that no project override can downgrade — resolution is Anchor-first, and a test suite fails by design if a Register entry is removed. Inside that boundary, ownership is explicit:
-
-| Owner | Owns |
-|-------|------|
-| **Model** | Batching, timing, review depth escalation, Default-tier deviations (keep working; state the material ones) |
-| **Harness** | Digest-bound reminder state, git-level guards (`commit-msg` installed by `/codex-setup init`, `pre-push` opt-in), the closed anchor set |
-| **Human** | Irreversible approvals (push, commit, merge) and the enumerated exit points |
-
-The model owns the path. The harness owns the evidence and non-negotiable boundaries. The human retains irreversible authority.
+| Good Fit | Not Ideal |
+|----------|-----------|
+| Solo or small-team projects with Claude Code | Teams not using Claude Code |
+| Projects needing automated review gates | One-off scripts with no CI |
+| Codex CLI / Cursor / Windsurf users (skills subset) | Projects requiring custom LLM providers |
+| Repos where quality gates prevent regressions | Repos with no test infrastructure |
 
 ## Why v5
 
-**Recommended models: Claude Opus 5.5 or later.** The 3.x line is deprecated and suitable only for models before Claude Opus 4.8.
+**Recommended models: Claude Opus 5.5 or later.**
 
-v4 changed *who chooses the path*: the model owns the route inside a closed set of anchors. v5 changes *when procedural instructions enter the context*. Everything a session carries from launch competes with the task for attention, so 5.0 keeps at launch only what must hold before the task is known — the Anchor Register, the gates, the tiers and an index of contracts — and moves the step-by-step procedures into contracts read when their situation arises.
+The model decides how to get there, the harness checks what counts as done, and the irreversible steps stay with you:
+
+| Who | Decides |
+|---|---|
+| **Model** | How to batch the work, when and how deeply to review, and when to depart from a Default rule (it keeps working and states the departures that matter) |
+| **Harness** | Reminders tied to the current file contents, git-level guards (`commit-msg` installed by `/codex-setup init`, `pre-push` opt-in) and a closed set of Anchor rules |
+| **You** | Push, commit and merge, approved each time unless a goal or policy you set allows a commit or plain push in advance; and the listed points where work stops for you |
+
+The Anchor rules sit in a closed register (`rules/discretion.md`). No project override can weaken them, and the test suite fails if an entry is removed.
+
+Everything a session carries from launch competes with the task for attention. So only what must hold before the task is known loads at launch: the Anchor Register, the gates, the tiers and an index of contracts. The step-by-step procedures are contracts, read when their situation arises.
 
 | Loading path | What loads | When |
 |--------------|------------|------|
@@ -131,11 +134,7 @@ v4 changed *who chooses the path*: the model owns the route inside a closed set 
 
 - **A failed Read stops the action it governs** instead of proceeding from memory. The contracts ship with the plugin, so rules copied into a project without it have nothing to read.
 - **A path match is automatic; a contract is not.** It is reached through the trigger table, the resident rule's pointer, the skill that runs the work, or an advisory `procedure_hint` in the reminder facts.
-- **The budget is measured.** The plugin-managed launch core of a rendered fresh install is 49,614 characters / 582 lines at 5.0.0, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600. That is a reduction in resident text; the design does not claim a measured change in how well the model follows it.
-
-What every Anchor prohibits or authorizes is unchanged, and review, `/precommit` and doc review run exactly when they did.
-
-**Upgrading an installed project**: update the plugin, run `/install-rules --all`, and copy § Contract Triggers from the plugin's `CLAUDE.template.md` into `.claude/CLAUDE.md`. No `*-project.md` edit is required. The block-by-block 4.x → 5.0 mapping and the before/after measurement are in [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand).
+- **The launch core has a ceiling.** `test/rules/residency-budget.test.js` keeps the plugin-managed text of a rendered fresh install within 50,000 characters and 600 lines. This limits how much there is to read; it is not a measurement of how well the model follows it.
 
 ### New in 5.5: fewer rules to read on ordinary work
 
@@ -147,8 +146,6 @@ Claude settles reversible, low-risk choices without asking or filing a deviation
 | `/codex-review-doc`: no split or exemption to judge | 83,931 | 75,124 | −10.5% |
 
 This counts text to read. It is not a speed improvement, and the comparison below measured v5.4.0, not 5.5.
-
-**Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work).
 
 ### Compared with no plugin
 
@@ -164,59 +161,22 @@ In a small internal comparison on 2026-12-26 (three tasks, one run per setup, Cl
 
 Method, scoring formula, per-task results and limits: [docs/benchmark-v5.md](docs/benchmark-v5.md).
 
-## What's New in 4.4
+## Upgrading
 
-> If you notice review quality drop after upgrading to **4.4.0** — real defects slipping through, or reviews converging too eagerly — please
-> [open an issue](https://github.com/sd0xdev/sd0x-harness/issues). This release changes review
-> *judgment*, and field reports are the only way to validate it.
+**Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work).
 
-**The plain-language version**: the auto-loop used to let reviews dig ever deeper — a reviewer
-would flag a weak test, the fix added a stronger guard, the next round attacked that guard, and so
-on. We measured a real case: 9 review rounds where 7 of 8 blocking findings were about the *test
-guards' own strength*, and none were about the delivered change. 4.4 draws a line: once a property is
-demonstrated in both directions on its real path, further hardening of that property is
-non-blocking unless an AC or security invariant requires it.
+**Scripts and hooks in your project**: `/project-setup`, `/install-scripts` and `/install-hooks` put copies in `.claude/scripts/` and `.claude/hooks/`, and skills use the script copies before the plugin's own. `/install-rules` does not update them, and `/install-scripts --all` skips any that differ. If you have such copies:
 
-| What changed | Before | After |
-|--------------|--------|-------|
-| Where assurance stops | A guard could always be asked to guard the guard | A refusing test proves both directions on the actual path — that **representative proof is the boundary**; deeper hardening is a non-blocking Nit unless an AC or security invariant demands it |
-| The "Prevention" field | Read as "every fix must add another guard artifact" — the seed of the spiral | An **explanation** of which existing control catches the class; usually the regression test the fix already ships |
-| Review dispatch | Re-dispatches could accumulate "attack X next" directions, anchoring reviewers deeper each round | A **fixed three-part contract**: frozen task (task, baseline, ACs, user-supplied focus), current facts, fixed review contract — attack lists are a prohibited pattern |
-| Reviewer framing | "Focus on finding issues" | "Focus on **material defects**" — plus an assurance boundary and a boundary check replacing the open-ended gap check |
-| Design thinking | Left to review, after the code exists | Nudged at write time: when the shape is non-obvious, name the simplest design chosen and why — questions, not quotas |
+1. Preview with `/install-scripts --all --dry-run`, which covers the core scripts only. For each skill whose scripts you installed separately, also run `/install-scripts --skill <name> --dry-run`. Save your own changes in every script listed as different.
+2. Run `/install-scripts --all --force`. For each of those skills, also run `/install-scripts --skill <name> --force`. Both overwrite every script that differs.
+3. Run `/install-hooks --all`. It asks about each hook that differs.
+4. Check with `node .claude/scripts/review-state.js task show`. A usage error means the old copy is still there.
 
-**Why we believe this is right** (and why we still want your reports):
-[IFScale](https://arxiv.org/abs/2507.11538) measures model-specific adherence degradation as
-instruction density rises from 10 to 500 simultaneous instructions;
-[context-rot](https://www.trychroma.com/research/context-rot) research finds longer contexts and
-topically related distractors reduce reliability; and
-[Vercel's agent evals](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals)
-found an always-present documentation index scored 100% where a skill with explicit trigger
-instructions scored 79% — instruction load and unclear contracts have measurable costs.
-The auto-loop core is untouched: the terminal completion invariant, edit-reopens-gate, sub-threshold
-discipline, stall diagnosis, and every safety anchor remain exactly as they were.
+**Your `.claude/CLAUDE.md`**: the installer updates only its rule references. Compare the rest with the plugin's `CLAUDE.template.md`, § Contract Triggers first: later 5.x versions added to that table.
 
-## What This Harness Does
+<a id="why-v4"></a><a id="whats-new-in-44"></a>
 
-> [Harness engineering](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) is the discipline of engineering everything around the LLM — tool loops, context management, hooks, state machines, safety layers — as opposed to training the model itself. Mitchell Hashimoto coined the term in Feb 2026; [Anthropic engineering](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) and [Martin Fowler](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) have published on it; [arXiv 2603.05344](https://arxiv.org/html/2603.05344v1) formalizes it.
-
-sd0x-dev-flow is a reference implementation. Each row below maps a canonical harness sub-problem to concrete code you can study:
-
-| # | Harness sub-problem | sd0x-dev-flow implementation | Code evidence |
-|---|---------------------|------------------------------|---------------|
-| 1 | **Tool loop control** | Terminal completion invariant — every gate a change class requires must pass after the last edit; the model chooses when and how to run them | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Verdicts are noted by the model (`node scripts/review-state.js note <plane> <pass\|fail>`) and bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
-| 3 | **Context recovery across compaction** | Git baseline (branch + uncommitted files) and owed-gate reminders re-injected after SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
-| 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
-| 5 | **Tool permission pre-approval** | Skill frontmatter `allowed-tools` lists what runs without a prompt; it does not block other tools — e.g., `/ask` does not pre-approve Edit/Write | 95 of 103 public skills declare `allowed-tools` |
-| 6 | **Defense-in-depth safety** | Git-level guards stay hard where they are installed — commit-msg-guard wherever `/codex-setup init` installed it (the Claude plugin plus `/project-setup` does not), pre-push-gate over `/dev/tty` when opted in; edit-time pre-edit-guard still blocks sensitive-path edits (a security guard, not workflow enforcement — it needs `jq`, and without it the guard does not fire); the Stop hook reminds — the layers that gate irreversible actions and secrets kept their teeth, the review layer became advisory by design | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
-| 7 | **Generator-evaluator split** | Codex reviews what Claude wrote, researching the repo independently — never handed a conclusion to confirm | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **Incremental progress tracking** | Evidence-based stall discipline: three review rounds that close no findings — counted by the model from the review reports — trigger a structured classification plus one bounded adjustment. The per-tier round budget (default 6 / 15 / 30, overridable 3–50) is the runaway backstop and runs the same diagnosis on its first hit, with enumerated human exits | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; details in `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop safety gates** | `AskUserQuestion` approval before every `/push-ci` push — required unless Goal publish applies (a plain, non-protected push for a goal you set, under an adopted `goal_publish: draft` policy with its checks passing), and the whole credential where the opt-in `pre-push` hook is absent or does not prompt. Installed, the hook asks over `/dev/tty` in two cases: a protected branch, and a push that rewrites a ref other people may hold (the unshared attestation); a non-fast-forward push without a lease is refused before either | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
-| 10 | **Self-improvement loop** | Correction → record lesson → promote to rule after 3+ recurrences | [`rules/self-improvement.md`](rules/self-improvement.md) |
-| 11 | **Instruction residency** | A measured launch core — the Anchor Register, gates, tiers and a contract index — with the detailed procedures in contracts read when their situation arises; a failed Read stops the governed action ([Why v5](#why-v5)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
-
-Each row links to the code that implements it, which makes the repository useful as a study target, not just a tool.
+**From 4.x or older, or if your `.claude/CLAUDE.md` has no § Contract Triggers**: `/install-rules --all` is not enough on its own, because it does not add that table. Copy § Contract Triggers from the plugin's `CLAUDE.template.md` as well, or Claude may miss the detailed procedures. [The full steps](docs/archive/v4.md#upgrade-from-4x-or-older) are on the page that also keeps the v4 history.
 
 ## How It Works
 
@@ -236,7 +196,7 @@ Everything orbits one rule — the **terminal completion invariant**: work on a 
 
 Hooks report **facts, not orders**: they print reminders and an `[AUTO_LOOP_STATE]` fact line (change class, per-plane verdict state) and the model owns the decision. What blocks comes from the tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); findings below that line are logged and the loop proceeds rather than opening another round. A stall — three review rounds that close nothing, counted by the model — or, as a backstop, hitting the round cap triggers a structured self-diagnosis (architecture problem? doc too long? attention diffusion?) and one bounded adjustment before the loop resumes, rather than an automatic hand-off; the human exits stay in force whichever trigger fired (security and data-integrity changes skip the diagnosis entirely; a stall diagnosed as architecture-level or requirement ambiguity goes to the human).
 
-There is no enforcement mode (hook-lightweighting, 2026-08-13): every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict; the model then records it (`node scripts/review-state.js note <plane> <pass|fail>`, digest-bound — an edit re-opens its plane) to retire the reminder. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
+There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict; the model then records it (`node scripts/review-state.js note <plane> <pass|fail>`, digest-bound — an edit re-opens its plane) to retire the reminder. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
 
 A second reviewer is available via `/codex-review-branch --dual` and is off by default. See [docs/hooks.md](docs/hooks.md) for hook and dependency details.
 
@@ -278,37 +238,6 @@ sequenceDiagram
 ```
 
 </details>
-
-## Feature Spotlight: Tiered Review
-
-One reviewer — Codex — runs everywhere by default. The **tier** decides how much rigour a change gets, and what a reviewer finding has to be before it re-opens the loop:
-
-| Tier | Use for | Blocks on | Round cap |
-|------|---------|-----------|-----------|
-| `fast` | Docs, config, small low-risk edits | P0 | 6 |
-| `standard` **(default)** | Ordinary features and bug fixes | P0, P1 | 15 |
-| `thorough` | Security, data integrity, releases, public API | P0, P1, P2 | 30 |
-
-The configured tier is a baseline, not a ceiling — the model escalates when the change warrants it, and security or data-integrity changes are always reviewed at `thorough` whatever is configured.
-
-**80 is a passing grade.** Findings below the tier's blocking severity stay in the review report and the loop proceeds to `/precommit` — no fix pass or extra review round is owed. Taking a small one that is worth it is the model's call, and the edit is re-reviewed like any other. `/codex-review-branch` picks them up when the change is next reviewed at depth.
-
-The round caps above are deliberately loose, because **a cap cannot tell a converging loop from a churning one** — it stops both at the same number. What tells them apart is the evidence: three consecutive review rounds that close no findings — counted by the model from the review reports, normally many rounds before the cap — trigger the diagnosis below. The cap is left as the runaway backstop.
-
-The round caps above are the tier defaults — a project `## Max Rounds` override (3–50) takes precedence. Hitting the cap is a diagnosis point, not an automatic hand-off: the model classifies the stall (architecture, doc too long, attention diffusion, unverified claims, tier mismatch, requirement ambiguity), makes one bounded adjustment, and resumes. The human exits stay binding whichever trigger fired: security/data-integrity changes skip the diagnosis and go straight to the human, a stall classified as architecture-level or requirement ambiguity exits to the human, and the same change hitting the cap a second time after its diagnosis always does. (Architecture-level changes, feature removal, or a user request to stop exit to the human at any point — cap or no cap.)
-
-A second reviewer is available via `/codex-review-branch --dual` and is **off unless the flag is passed** — worth its doubled token and wall-clock cost on a release or a security review, not on a typical fix. Under `--dual`, findings are severity-normalized, deduplicated (file + issue key, ±5 line tolerance) and source-attributed.
-
-Gate: `✅ Ready` or `⛔ Blocked` — behaviour-layer signals the model acts on; the verdict is noted into the reminder state.
-
-## When to Use
-
-| Good Fit | Not Ideal |
-|----------|-----------|
-| Solo or small-team projects with Claude Code | Teams not using Claude Code |
-| Projects needing automated review gates | One-off scripts with no CI |
-| Codex CLI / Cursor / Windsurf users (skills subset) | Projects requiring custom LLM providers |
-| Repos where quality gates prevent regressions | Repos with no test infrastructure |
 
 ## Workflow Tracks
 
@@ -385,6 +314,28 @@ Real-world scenarios showing which skills to combine and in what order.
 
 [All 10 scenarios →](docs/cookbook/)
 
+## Feature Spotlight: Tiered Review
+
+One reviewer — Codex — runs everywhere by default. The **tier** decides how much rigour a change gets, and what a reviewer finding has to be before it re-opens the loop:
+
+| Tier | Use for | Blocks on | Round cap |
+|------|---------|-----------|-----------|
+| `fast` | Docs, config, small low-risk edits | P0 | 6 |
+| `standard` **(default)** | Ordinary features and bug fixes | P0, P1 | 15 |
+| `thorough` | Security, data integrity, releases, public API | P0, P1, P2 | 30 |
+
+The configured tier is a baseline, not a ceiling — the model escalates when the change warrants it, and security or data-integrity changes are always reviewed at `thorough` whatever is configured.
+
+**80 is a passing grade.** Findings below the tier's blocking severity stay in the review report and the loop proceeds to `/precommit` — no fix pass or extra review round is owed. Taking a small one that is worth it is the model's call, and the edit is re-reviewed like any other. `/codex-review-branch` picks them up when the change is next reviewed at depth.
+
+The round caps above are deliberately loose, because **a cap cannot tell a converging loop from a churning one** — it stops both at the same number. What tells them apart is the evidence: three consecutive review rounds that close no findings — counted by the model from the review reports, normally many rounds before the cap — trigger the diagnosis below. The cap is left as the runaway backstop.
+
+The round caps above are the tier defaults — a project `## Max Rounds` override (3–50) takes precedence. Hitting the cap is a diagnosis point, not an automatic hand-off: the model classifies the stall (architecture, doc too long, attention diffusion, unverified claims, tier mismatch, requirement ambiguity), makes one bounded adjustment, and resumes. The human exits stay binding whichever trigger fired: security/data-integrity changes skip the diagnosis and go straight to the human, a stall classified as architecture-level or requirement ambiguity exits to the human, and the same change hitting the cap a second time after its diagnosis always does. (Architecture-level changes, feature removal, or a user request to stop exit to the human at any point — cap or no cap.)
+
+A second reviewer is available via `/codex-review-branch --dual` and is **off unless the flag is passed** — worth its doubled token and wall-clock cost on a release or a security review, not on a typical fix. Under `--dual`, findings are severity-normalized, deduplicated (file + issue key, ±5 line tolerance) and source-attributed.
+
+Gate: `✅ Ready` or `⛔ Blocked` — behaviour-layer signals the model acts on; the verdict is noted into the reminder state.
+
 ## What's Included
 
 <!-- BEGIN:WHATS-INCLUDED-COUNT -->
@@ -399,7 +350,7 @@ Real-world scenarios showing which skills to combine and in what order.
 
 ### Minimal Context Footprint
 
-The plugin-managed launch core of a rendered fresh install measures **49,614 characters / 582 lines** at 5.0.0, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600 — [Why v5](#why-v5) describes what is in it. Path-scoped rules, contracts, skill bodies and agents load only when they are used.
+The plugin-managed launch core of a rendered fresh install measures **49,922 characters / 591 lines** at 5.5.0, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600 — [Why v5](#why-v5) describes what is in it. Path-scoped rules, contracts, skill bodies and agents load only when they are used.
 
 To measure your own project — your `CLAUDE.md`, your overrides and the plugin's share together — run `/claude-health --scope budget`. It reproduces Claude Code's launch accounting (measured on 2.1.281) in characters; the limits it compares against are model-dependent estimates, not a live token count.
 
@@ -657,6 +608,28 @@ credentials. Design and tests: [docs/features/agent-control-plane-mod/](docs/fea
 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) is a separate, public Codex skill for running Claude Code sessions from one Codex conversation. Invoke it in Codex as `$codex-dev-team`. Codex manages the goal, the scope and acceptance against usage scenarios; Claude chooses the approach and uses this plugin to implement, test and review.
 
 It is optional, and installing sd0x-dev-flow never installs it. If you use it, **every target project needs this harness**: install the Claude Code plugin there and run `/project-setup`. The skills-only `npx skills add` install is not enough.
+
+## What This Harness Does
+
+> [Harness engineering](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) is the discipline of engineering everything around the LLM — tool loops, context management, hooks, state machines, safety layers — as opposed to training the model itself. Mitchell Hashimoto coined the term in Feb 2026; [Anthropic engineering](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) and [Martin Fowler](https://martinfowler.com/articles/exploring-gen-ai/harness-engineering.html) have published on it; [arXiv 2603.05344](https://arxiv.org/html/2603.05344v1) formalizes it.
+
+sd0x-dev-flow is a reference implementation. Each row below maps a canonical harness sub-problem to concrete code you can study:
+
+| # | Harness sub-problem | sd0x-dev-flow implementation | Code evidence |
+|---|---------------------|------------------------------|---------------|
+| 1 | **Tool loop control** | Terminal completion invariant — every gate a change class requires must pass after the last edit; the model chooses when and how to run them | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
+| 2 | **Digest-bound reminder state** | Verdicts are noted by the model (`node scripts/review-state.js note <plane> <pass\|fail>`) and bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 3 | **Context recovery across compaction** | Git baseline (branch + uncommitted files) and owed-gate reminders re-injected after SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
+| 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
+| 5 | **Tool permission pre-approval** | Skill frontmatter `allowed-tools` lists what runs without a prompt; it does not block other tools — e.g., `/ask` does not pre-approve Edit/Write | 95 of 103 public skills declare `allowed-tools` |
+| 6 | **Defense-in-depth safety** | Git-level guards stay hard where they are installed — commit-msg-guard wherever `/codex-setup init` installed it (the Claude plugin plus `/project-setup` does not), pre-push-gate over `/dev/tty` when opted in; edit-time pre-edit-guard still blocks sensitive-path edits (a security guard, not workflow enforcement — it needs `jq`, and without it the guard does not fire); the Stop hook reminds — the layers that gate irreversible actions and secrets kept their teeth, the review layer became advisory by design | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
+| 7 | **Generator-evaluator split** | Codex reviews what Claude wrote, researching the repo independently — never handed a conclusion to confirm | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
+| 8 | **Incremental progress tracking** | Evidence-based stall discipline: three review rounds that close no findings — counted by the model from the review reports — trigger a structured classification plus one bounded adjustment. The per-tier round budget (default 6 / 15 / 30, overridable 3–50) is the runaway backstop and runs the same diagnosis on its first hit, with enumerated human exits | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; details in `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop safety gates** | `AskUserQuestion` approval before every `/push-ci` push — required unless Goal publish applies (a plain, non-protected push for a goal you set, under an adopted `goal_publish: draft` policy with its checks passing), and the whole credential where the opt-in `pre-push` hook is absent or does not prompt. Installed, the hook asks over `/dev/tty` in two cases: a protected branch, and a push that rewrites a ref other people may hold (the unshared attestation); a non-fast-forward push without a lease is refused before either | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 10 | **Self-improvement loop** | Correction → record lesson → promote to rule after 3+ recurrences | [`rules/self-improvement.md`](rules/self-improvement.md) |
+| 11 | **Instruction residency** | A measured launch core — the Anchor Register, gates, tiers and a contract index — with the detailed procedures in contracts read when their situation arises; a failed Read stops the governed action ([Why v5](#why-v5)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
+
+Each row links to the code that implements it, which makes the repository useful as a study target, not just a tool.
 
 ## Architecture
 
