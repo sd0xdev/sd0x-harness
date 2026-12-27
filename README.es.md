@@ -125,6 +125,20 @@ Lo que cada Anchor prohíbe o autoriza no cambió, y el review, `/precommit` y e
 
 **Actualizar un proyecto ya instalado**: actualiza el plugin, ejecuta `/install-rules --all` y copia § Contract Triggers del `CLAUDE.template.md` del plugin a `.claude/CLAUDE.md`. No hace falta editar ningún `*-project.md`. La correspondencia 4.x → 5.0 bloque por bloque y la medición antes/después están en [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand).
 
+### Comparación sin el plugin
+
+En una pequeña comparación interna del 2026-12-26 (tres tareas, una ejecución por configuración, Claude Opus 5.6), la calidad final fue parecida y la mayor parte de la diferencia de puntuación se debió al rendimiento de los programas terminados. v5.4.0 superó dos comprobaciones de casos límite más y conservó pruebas de página, y tardó unas 2.4 veces más. Con una sola ejecución por tarea no se puede demostrar que el plugin causara la diferencia ni que obtendrás el mismo resultado.
+
+| | Sin plugin | v5.4.0 |
+|---|---:|---:|
+| Puntuación de calidad sobre 100, incluidos la velocidad y el uso de memoria de los programas terminados | 97.00 | 97.90 |
+| La misma puntuación sobre 100, sin esa velocidad ni ese uso de memoria | 99.49 | 99.49 |
+| Comprobaciones de casos límite añadidas tras la aceptación | 16 de 18 | 18 de 18 |
+| Tareas entregadas con pruebas de regresión de página | 0 de 3 | 3 de 3 |
+| Tiempo total de desarrollo | 2,615 s | 6,338 s |
+
+Método, fórmula de puntuación, resultados por tarea y limitaciones: [docs/benchmark-v5.md](docs/benchmark-v5.md) (en inglés).
+
 ## Novedades en 4.4
 
 > Si tras actualizar a **4.4.0** notas una caída en la calidad de review — defectos reales que se cuelan, o revisiones que convergen demasiado pronto — por favor [abre un issue](https://github.com/sd0xdev/sd0x-harness/issues). Esta versión cambia el **criterio** del review, y los reportes de campo son la única forma de validarlo.
