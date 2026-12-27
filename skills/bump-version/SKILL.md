@@ -11,7 +11,7 @@ Update `package.json`, `.claude-plugin/plugin.json`, and `.sd0x/install-state.js
 
 0. Choose the target (below) — the plugin, or the agentctl mod
 1. Read current versions from all files
-2. Determine new version (from argument or auto-increment)
+2. Determine new version (from argument or auto-increment); in the plugin's own repository, check its release evidence (Step 2b)
 3. Update all files to the same version
 4. Report result
 
@@ -20,7 +20,7 @@ Update `package.json`, `.claude-plugin/plugin.json`, and `.sd0x/install-state.js
 | Invocation | Target | Steps |
 |------------|--------|-------|
 | `/bump-version agentctl [patch\|minor\|major\|<version>]` | the agentctl mod only | **Step 3b only** — the plugin's three files are not read or changed, so no plugin release is triggered |
-| anything else | the plugin | Steps 1–4; Step 3b is not run |
+| anything else | the plugin | Steps 1–4, including 2b; Step 3b is not run |
 
 Never bump both in one invocation: the plugin and the mod release separately, and a stray change to
 `package.json` triggers the plugin's release workflow. When the plugin is bumped and
@@ -50,6 +50,19 @@ If versions are already out of sync, warn user before proceeding.
 | `minor` | Bump minor: `1.8.1` → `1.9.0` |
 | `patch` (default) | Bump patch: `1.8.1` → `1.8.2` |
 | No argument | Default to `patch` |
+
+## Step 2b: Release Evidence (only where `.github/scripts/release-evidence.js` exists)
+
+This repository releases a plugin version only with measured evidence (`docs/release-standard.md`). Before
+editing any file, run:
+
+```bash
+node .github/scripts/release-evidence.js check --version <new version>
+```
+
+Exit 0 → go on to Step 3. Any other exit → change no version file, show the reported problems and stop.
+The record must already be committed. Never fill in, copy, edit or commit a record to make this pass. Other repositories have no such script and skip
+this step, and so does the agentctl target.
 
 ## Step 3: Update All Files
 

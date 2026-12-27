@@ -29,3 +29,8 @@ hooks/            # Git/review hooks
 rules/            # Always-on rules
 test/             # Tests (node --test)
 ```
+
+### Releasing the plugin
+
+A new `sd0x-dev-flow` version needs measured evidence first. Maintainers follow
+[docs/release-standard.md](docs/release-standard.md). The agentctl mod releases separately.
