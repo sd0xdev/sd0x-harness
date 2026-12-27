@@ -386,6 +386,8 @@ function combinedDigest(tree) {
   return `sha256:${crypto.createHash('sha256').update(parts.join('\n')).digest('hex')}`;
 }
 
+// Under an active task the ordinary line is also said once per task: a follow-up round moves the digest,
+// and asking again after each one is noise. An ended task never silences work that started without one.
 // Two markers, one per menu: `offer.json` for the ordinary menu, `offer-deferred.json` for the one
 // push menu a user goal held back — so each is shown once per digest and neither swallows the other.
 const shownFile = (deferred) => (deferred ? 'offer-deferred.json' : 'offer.json');
@@ -393,9 +395,9 @@ const shownFile = (deferred) => (deferred ? 'offer-deferred.json' : 'offer.json'
 function readShown(dir, deferred = false) {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(dir, shownFile(deferred)), 'utf8'));
-    return typeof j.digest === 'string' ? j.digest : null;
+    return j && typeof j === 'object' ? j : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -436,7 +438,9 @@ function computeOffer({ deferred = false } = {}) {
   if (required.some((p) => !planes[p].passed)) return out(false, 'none', 'gates-open');
 
   if (digest === null) return out(false, 'none', 'already-offered');
-  if (readShown(stateDir(root), deferred) === digest) return out(false, 'none', 'already-offered');
+  const shown = readShown(stateDir(root), deferred);
+  const task = deferred ? null : loadTask(root);
+  if (shown.digest === digest || (task && task.status === 'active' && shown.task === task.id)) return out(false, 'none', 'already-offered');
 
   // One label per dropped push, most specific first: the project's setting, then the branch, then
   // an unknown ahead range.
@@ -475,7 +479,8 @@ function offerShown(digest, deferred = false) {
   const root = repoRoot();
   const dir = stateDir(root);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, shownFile(deferred)), `${JSON.stringify({ digest, time: new Date().toISOString() })}\n`);
+  const task = loadTask(root);
+  fs.writeFileSync(path.join(dir, shownFile(deferred)), `${JSON.stringify({ digest, task: task ? task.id : null, time: new Date().toISOString() })}\n`);
   process.stdout.write(`[OFFER_SHOWN] ${digest}\n`);
 }
 

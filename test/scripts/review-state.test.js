@@ -589,6 +589,23 @@ test('offer when every required gate passed on a feature branch → commit+push,
   assert.notEqual(rearmed.digest, first.digest);
 });
 
+test('offer shown under a task → silent for its later rounds, due again for the next task', () => {
+  const repo = makeRemoteRepo();
+  const home = tmp('rs-home-');
+  const round = (n) => { writeFileSync(join(repo, 'a.js'), `const a = ${n};\n`); passAll(repo, home); return offerJson(repo, home); };
+  run(repo, home, ['task', 'start', '--intent', 'first request']);
+  const first = round(2);
+  assert.equal(first.offer, true, JSON.stringify(first));
+  run(repo, home, ['offer-shown', first.digest]);
+  const later = round(3);
+  assert.notEqual(later.digest, first.digest);
+  assert.deepEqual([later.offer, later.reason], [false, 'already-offered']);
+  run(repo, home, ['task', 'end', 'partial']);
+  assert.equal(offerJson(repo, home).offer, true, 'an ended task does not silence what follows it');
+  run(repo, home, ['task', 'start', '--intent', 'second request']);
+  assert.equal(round(4).offer, true);
+});
+
 test('offer when a required plane is open → gates-open, and a doc-only change needs only doc_review', () => {
   const repo = makeRemoteRepo();
   const home = tmp('rs-home-');
