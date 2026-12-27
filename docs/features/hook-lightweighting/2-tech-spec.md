@@ -25,7 +25,12 @@
 > obsolete list, deletes installed files only on a manifest hash match, and removes the old generated state files by
 > exact name without a hash; (5) that migration and its tests, and assertions that something is gone, are outside the § 6
 > deletion grep; (6) `pre-bash-codex-launch-guard.sh`, added later, also exits 2; (7) `loop.json` now keeps the review
-> rounds of a change.
+> rounds of a change; (8) `review-state.js round` runs a gate review's dispatch and files its round there when it finishes with one
+> clear verdict (`skills/codex-code-review/references/codex-transport.md` § Gate rounds). The slots are still written by `note`
+> alone, and a pass is bound to the content its review was sent; (9) in the § 6 "Reminder hooks" row the checker, fallback and silence
+> assertions are for the three hooks that read state: `post-skill` reads nothing and always prints its line, and `post-compact`
+> says so when git status cannot be read; (10) `stop-guard.sh` makes up to three state calls, each with its own
+> timeout, not the one of § 1, Goal 4.
 
 ## 1. Requirement Summary
 

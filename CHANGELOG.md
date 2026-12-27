@@ -40,7 +40,7 @@ already pushed stays pushed.
 | While a review runs | Progress messages | Claude waits for it to finish, and looks into it when you ask or it seems stuck |
 | A task's end | Declared | Checked: `completed` needs the evidence for its endpoint; a Draft PR task without passing CI for its commit ends `partial` |
 | Something only you know, such as what another system accepts | Could be settled by a common choice and handed over as finished | Looked up first, then asked once, together, while the rest goes on. A guess goes out only when no answer can be had, marked not confirmed |
-| Review rounds after a compaction or a new reviewer thread | Counted from memory | Kept per change by `review-state.js loop`, stalls and failed adjustments included |
+| Review rounds after a compaction or a new reviewer thread | Counted from memory | Each finished Codex gate review files its own round, the batches of one document plan together one (a fallback reviewer's is counted when its verdict is noted), kept per change by `review-state.js loop`, stalls and failed adjustments included |
 | A change to what people do on a page | Any test counted | Needs a re-runnable test that drives the page, with one failure and the recovery; if nothing can drive it, the gap is stated |
 
 Unchanged: `/goal`, every review and check, the round caps, and the other approvals.
