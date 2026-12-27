@@ -66,7 +66,7 @@ const TASK_CLAUSES = {
   'failed fetch creates nothing': 'a failed fetch creates nothing',
   'dirty never carried': 'Never stash, reset or carry the changes across bases',
   'ownership declared and checked': 'any path nobody declared — another agent\'s file, a stray artefact — stops the automatic commit',
-  'asks once, grouped, for what only the user knows': 'Ask only for what **both** holds: only the user has it, and without it the result cannot be used — what the receiving side accepts, a business rule nobody wrote down, a credential only they can grant. Ask **once, everything together**',
+  'asks once, grouped, for what only the user knows': 'What the result must satisfy is never yours to settle. What only the user can say is asked **once, everything together**',
   'changed page keeps its walk-through as a test': 'If a page will behave differently, keep that walk-through as the test `skills/test-review/references/testing-contract.md` § Behaviour people see on a page asks for',
   'local task ends with its commit': 'A local task ends with its commit; it does not wait for a PR merge',
 };

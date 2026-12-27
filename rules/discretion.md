@@ -59,7 +59,7 @@ the bracketed line stays a valid way to say it.
 
 Triggers — **closed set, scoped to rule-deviation approval only**: (1) a required action conflicts with an Anchor; (2) a Default deviation whose consequences are irreversible (data loss, external publication, git history rewrite). Only these open **this** channel. Human exits defined elsewhere are separate mechanisms this file does not narrow — `rules/auto-loop.md`'s own `⚠️/⛔ Need Human` exits (`REQUIREMENT_AMBIGUITY` → ask the human, architecture-level change, feature removal, user-requested stop, second cap-hit) remain fully in force.
 
-**Uncertainty is NOT a trigger for this channel.** "Not sure, so ask" is the wrong reading of this file: inside the Default range, decide and continue — do not stop to wait for a reply. (If the auto-loop **round cap is reached** and the cap diagnostic classifies the stall as `REQUIREMENT_AMBIGUITY`, take that rule's human exit; ordinary requirement uncertainty before the cap does not trigger it.)
+**Uncertainty is NOT a trigger for this channel.** "Not sure, so ask" is the wrong reading of this file: inside the Default range, decide and continue — do not stop to wait for a reply. What the result must satisfy is not in that range (`CLAUDE.md`, opening). (If the auto-loop **round cap is reached** and the cap diagnostic classifies the stall as `REQUIREMENT_AMBIGUITY`, take that rule's human exit; ordinary requirement uncertainty before the cap does not trigger it.)
 
 ## Efficacy Boundary
 

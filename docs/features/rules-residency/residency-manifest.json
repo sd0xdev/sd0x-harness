@@ -25,8 +25,8 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 6142,
-      "lines": 89
+      "chars": 6328,
+      "lines": 91
     },
     {
       "file": "rules/discretion.md",
@@ -39,7 +39,7 @@
       "carrier": [
         "test/rules/discretion-tiers.test.js"
       ],
-      "chars": 9355,
+      "chars": 9429,
       "lines": 78
     },
     {

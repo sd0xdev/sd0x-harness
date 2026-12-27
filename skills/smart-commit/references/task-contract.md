@@ -52,19 +52,13 @@ A setting is written to the override file only when the user asks for exactly th
 
 ## Questions
 
-Decide what can be looked up, tried or undone on this machine; do not ask about it. When a
-destination, branch, base, permission or owner is in doubt, check it first; if it stays unclear, stop
+When a destination, branch, base, permission or owner is in doubt, check it first; if it stays unclear, stop
 only that step and go on with everything that does not depend on it.
 
-Ask only for what **both** holds: only the user has it, and without it the result cannot be used — what the
-receiving side accepts, a business rule nobody wrote down, a credential only they can grant. Ask **once,
-everything together**, as soon as the search comes back empty, with a recommendation for
-each point; meanwhile build and test what does not depend on the answer. A common or
-easily changed choice does not stand in for the answer, and passing reviews does not make it fit. Only when no answer can be had does a guess go out, named in the
-first lines as **not confirmed** with the one thing that would confirm it; a recorded task then ends `partial`.
-
-One voice speaks to the user: under a PM (Codex or another), the PM. Being left the details is the *how*; a
-fact only the user has still goes to them as a question the user must answer.
+What the result must satisfy is never yours to settle. What only the user can say is asked **once, everything
+together**, as soon as the search comes back empty, with a recommendation for each point. When no answer can be had, the
+report opens with what is **not confirmed** and the one thing that would confirm it, and the task ends `partial`.
+One voice speaks to the user: under a PM (Codex or another), the PM.
 
 The result leads with what now works, then the risks that matter, what is blocked and where the change is
 (uncommitted, committed or in a PR). If a page will behave differently, keep that walk-through as the test

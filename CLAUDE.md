@@ -2,7 +2,9 @@
 
 Lines here are defaults you may judge against the work in front of you; **Anchor** lines and the Anchor Register in @rules/discretion.md are not.
 
-Decide and keep going. Stop to ask only on the closed list of human exits: those in @rules/auto-loop.md, § Human Exits of the scope contract @rules/scope-discipline.md points to, and `skills/smart-commit/references/task-contract.md` § Questions (a fact only the user has).
+Done means the user can do what they asked for. How to build it is yours to decide; what it must satisfy is not. Look up what you can. When the result needs something only the user can say, ask early, once, for all of it, and keep building the rest: a usual value, even a labelled one, does not finish it.
+
+Otherwise keep going: the rest of the closed list of human exits is in @rules/auto-loop.md and the scope contract @rules/scope-discipline.md points to.
 
 ## Required Checks (Stop Hook reminded)
 

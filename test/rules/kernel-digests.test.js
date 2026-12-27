@@ -18,7 +18,7 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 const PINS = {
   "CLAUDE.template.md": {
-    "(preamble)": "8d56c5d08cb198aedbf7411bd7144eb9f4be9f0f0f89573d343cf003205b03b1",
+    "(preamble)": "3f334a8466693dcb37589e0d55620222541fd470b584561522da724f5ea9077b",
     "Required Checks (Stop Hook reminded)": "ae25cdbf686b8fa3e2ba9bb4b9d0f583879193176598e2f10b652b473d04383f",
     "Auto-Loop": "f69a110de91c432ce4527af50eee4473a24a2f56bae5e96850d32a4eac874016",
     "Contract Triggers": "f568ed041e590f54aa00579ea9fe097cb620c88964e00acb7343cf7a8bf8140d",
@@ -63,7 +63,7 @@ const PINS = {
     "File Baselines (12 plugin-managed files)": "55ddfce5fd70c13ec6bf472be16cce7f1810677347fce67d078fcc0c83485079",
     "Anchor Register (closed list)": "edabc69a77532bf302476cce3a22d8f8eea0d085b1001528dac86301af3216b3",
     "Deviating from a Default": "bf2d0082bce9b0d99279b73b96b7f4eb2d4abe0bf56b43c2aa319c0a464a4051",
-    "Proposal Channel": "14572528e62bc53574eb72df123c93b370edcb676fc66df78dc0f76a9598eff9",
+    "Proposal Channel": "426f4a5ebde91e894d1a666b6c3fd232461dda03c8a67c7474eefdadc2064f72",
     "Efficacy Boundary": "c0b6daaf8c808e51f570a19439550dd769cb7d9f366c86f7da760b6fd7eb3cc2",
   },
   "rules/git-workflow.md": {

@@ -9,7 +9,8 @@ PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd)}"
 echo "Plugin root: $PLUGIN_ROOT"
 echo "Contract paths (skills/…) named in CLAUDE.md and .claude/rules/ resolve under it"
 # Printed here because a project that only loads the plugin has no CLAUDE.md or rules to say it.
-echo "Look up what you can; ask once, together, for what only the user knows and the result needs"
+echo "Done: the user can do what they asked. How to build it is yours, what it must satisfy is not"
+echo "Look it up; if only the user can say, ask early, all at once. A usual value is not an answer"
 echo "A page that behaves differently keeps a re-runnable test: main path, one failure, recovery"
 # The task contract is for work that goes on to a commit or a PR. A recorded choice sends every task
 # there; without one, or with an unreadable one, only a request that says so.

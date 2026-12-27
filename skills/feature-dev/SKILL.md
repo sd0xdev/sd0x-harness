@@ -52,7 +52,7 @@ demonstrate design. `/codex-architect` is for genuinely hard trade-offs (cross-m
 new public APIs, durable abstractions), not every feature.
 
 **A fact is not a decision.** What the receiving side already fixed — a format another system reads, a rule
-the business follows — is found or asked for (task contract § Questions), never designed or defaulted below.
+the business follows — is found or asked for, never designed or defaulted below.
 
 **Hard decisions: when to decide.** Only for a decision that is genuinely hard — a trivial feature
 skips this paragraph and records nothing. Weigh two things: the **cost of changing course** later
@@ -102,23 +102,23 @@ change an E2E test, and a page that behaves differently the kept test in
 
 ## Doc Sync (after precommit Pass)
 
-Only when change maps to a feature under `docs/features/`. Target detection uses 3-level fallback — see `/update-docs` for algorithm details.
+Only when change maps to a feature under `docs/features/`. `/update-docs` finds the target.
 
 ```
 precommit Pass
   → /codex-test-review --ac-trace <request-path>   (Adequacy Gate; only when a request doc with acceptance criteria maps to the change)
-  → Locate feature docs (see /update-docs 3-level fallback)
-  → /update-docs docs/features/<feature>/2-tech-spec.md      (current-authority doc)
+  → Locate feature docs (see /update-docs)
+  → /update-docs docs/features/<feature>/4-implementation.md (current-authority doc; a design record gets a dated note)
   → /create-request --update docs/features/<feature>/requests/<date>-<title>.md   (record: status + outcome only)
   → /codex-review-doc            (ONE review plan for every doc touched above, one dispatch per batch)
   → Safety valve: new code diff? → back to review loop (see /update-docs)
 ```
 
-**Sync the current-authority doc; append to the record.** The tech spec states what is true now, so
-code landing makes it stale and it is rewritten. A request ticket, review log or ADR states what was
-decided or done at a point in time — it is updated with status and outcome, never rewritten to match
+**Sync the current-authority doc; append to the record.** A current-authority doc states what is true now, so
+code landing makes it stale and it is rewritten. A record states what was decided or done at a point in time —
+it is updated with status, outcome or a dated note, never rewritten to match
 today's code, because rewriting it destroys the record. `scripts/lib/doc-metadata.js` decides which a
-file is; `/codex-review-doc` reviews each under the profile that classification earns.
+file is (by default `4-implementation.md` is current and a tech spec, ticket, review log or ADR is a record; the file's own declaration wins); `/codex-review-doc` reviews each under the profile that classification earns.
 
 ## Examples
 
