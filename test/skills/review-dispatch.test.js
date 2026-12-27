@@ -131,22 +131,6 @@ test('auto-loop.md escalates security and data-integrity changes regardless of c
     'tiers must not become a way to under-review a security change');
 });
 
-// --- rules/auto-loop.md: the deferral sentinel is a hook contract ---
-
-test('auto-loop.md pins the NIT_DEFERRED reporting convention and field order', () => {
-  const content = read('rules/auto-loop.md');
-  assert.ok(
-    content.includes('[NIT_DEFERRED] file:line | issue | reason: sub-threshold-<severity> | <ISO8601>'),
-    'the tag and field order are the greppable contract; a different shape breaks every '
-    + 'report/transcript grep that relies on it',
-  );
-  assert.match(content, /reporting convention/,
-    'since hook-lightweighting nothing parses the line — the rule must say so, or a reader '
-    + 'will assume persistence that no longer exists');
-  assert.match(content, /nothing parses or persists it/,
-    'the persistence retirement must be explicit, not implied');
-});
-
 // --- rules/auto-loop.md: sub-threshold findings do not re-open the loop ---
 
 test('auto-loop.md sub-threshold table maps each tier to what it defers', () => {
@@ -156,10 +140,28 @@ test('auto-loop.md sub-threshold table maps each tier to what it defers', () => 
   assert.match(content, /\| `thorough` \| P0, P1, P2 \| Nit \|/, 'thorough defers Nit only');
 });
 
-test('auto-loop.md forbids an extra sweep round on a passing gate', () => {
-  const content = read('rules/auto-loop.md');
-  assert.match(content, /No extra fix pass, no extra re-review/,
+test('auto-loop.md on a passing gate → no round owed, small fixes are a choice, security is not', () => {
+  const content = read('rules/auto-loop.md').replace(/\s+/g, ' ');
+  assert.match(content, /They owe no fix pass and no re-review/,
     'the P2/Nit sweep was the largest source of extra rounds; its removal must be explicit');
+  assert.match(content, /own line in the review report is its record — do not copy it out again/);
+  assert.match(content, /Taking a small one because it is worth it in this change is your call/);
+  assert.match(content, /a pre-existing defect this change does not affect stays in the report/);
+  assert.match(content, /really a security or data-integrity defect is escalated to `thorough` and fixed/);
+  assert.match(content, /Any fix is an edit like any other — the plane is re-reviewed at the new digest before any pass is noted/,
+    'choosing to fix never skips the re-review');
+});
+
+test('reviewer prompts ask for each finding once, with P1, P2 and Nit all still reported', () => {
+  const dir = 'skills/codex-code-review/references';
+  const prompts = ['fast', 'full', 'branch'].map((v) => `${dir}/codex-prompt-${v}.md`);
+  for (const p of [...prompts, 'skills/doc-review/references/codex-prompt-doc.md', 'skills/review-spec/SKILL.md']) {
+    assert.doesNotMatch(read(p), /### Deferred Findings|\[NIT_DEFERRED\]/, `${p} asks for a second copy`);
+  }
+  assert.match(read(prompts[0]), /^- \[P0\/P1\/P2\/Nit\] <file:line>/m, 'the findings line carries every severity');
+  for (const p of prompts.slice(1)) {
+    for (const h of ['#### P0', '#### P1', '#### P2', '#### Nit']) assert.ok(read(p).includes(`\n${h}\n`), `${p} lost ${h}`);
+  }
 });
 
 // --- rules/auto-loop.md: size discipline ---

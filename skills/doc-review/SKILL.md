@@ -8,11 +8,11 @@ agent: Explore
 
 # Document Review Skill
 
-**Read first**: `references/documentation-contract.md` — the split procedure, the
-functional-document exemption and the comment-block exemption list that a review of a feature
-document or a comment migration judges against (`rules/docs-numbering.md` and
-`rules/docs-writing.md` are its resident cores). If that Read fails, stop and report it; do not
-review from memory.
+**Read when it applies**: `references/documentation-contract.md` before judging a split, a line-budget
+exemption the resident rule does not settle, or a comment-block exemption or checker change. If that
+Read fails, stop that judgement, report it and keep the gate open: other files may still be reviewed, but
+no `doc_review pass` is noted while a judgement the plan needs is missing. Any other document is
+reviewed without it.
 
 ## Trigger
 
@@ -210,21 +210,13 @@ outcome auto-passes anything (Anchor Register #5, #6). Contract and escalation t
 
 The round budget is the tier's cap (`fast` — docs are the tier's primary case — caps at 6; an
 explicit `## Max Rounds` in `rules/auto-loop-project.md` overrides it, per `rules/auto-loop.md`
-§ Tiers). Still failing at the cap → report blocker.
+§ Tiers). At the cap, follow `@rules/auto-loop.md` § Stall Detection and Diagnosis.
 
-**🔴 only.** 🟡 and ⚪ are non-blocking: log them and proceed.
-
-```
-[NIT_DEFERRED] file:line | issue | reason: sub-threshold-doc | <ISO8601>
-```
-
-That tag and field order are a **reporting convention** — nothing parses or persists the line
-(hook-lightweighting § 3.3: the nit-history store retired with the hook that owned it). The durable
-record is the review report and the conversation, where the line is greppable; keep the fixed field
-order for exactly that grep. `references/codex-prompt-doc.md` asks Codex for a `### Deferred
-Findings` section so the report itself carries the deferrals.
-
-Do not batch-fix 🟡/⚪ and re-review to confirm — that spends a round on findings the gate already declared non-blocking. The two exceptions are the same as for code (`@rules/auto-loop.md` § Sub-Threshold Findings): a one-line fix in a file already open, and a mis-marked security / data-integrity issue that should have been 🔴.
+**🔴 only.** 🟡 and ⚪ are non-blocking: their line in the review report is the record; proceed. Do not
+batch-fix 🟡/⚪ and re-review to confirm — that spends a round on findings the gate already declared
+non-blocking. Taking a small one that is worth it is your call, and a mis-marked security /
+data-integrity issue that should have been 🔴 is always fixed (`@rules/auto-loop.md` § Sub-Threshold
+Findings); either edit is re-reviewed.
 
 What counts as 🔴 is pinned in `references/codex-prompt-doc.md § Severity Calibration` — it is the reviewer prompt, not this file, that keeps the loop short.
 

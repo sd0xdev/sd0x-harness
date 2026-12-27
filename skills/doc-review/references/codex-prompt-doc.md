@@ -205,16 +205,6 @@ Rate the batch as a whole; `N/A` where no file in it specifies a design.
 
 - Suggestion
 
-### Deferred Findings
-
-For every 🟡 and ⚪ above, emit one line here, starting at column 0:
-
-```
-[NIT_DEFERRED] <file:line> | <issue> | reason: sub-threshold-doc | <ISO8601 UTC>
-```
-
-That tag and field order are a **reporting convention** — nothing parses or persists these lines (hook-lightweighting): the durable record is this report and the conversation, they stay greppable there, and the same item may legitimately be re-found by a later deep review. Field 2 is the issue text, field 3 the reason — do not reorder them, and do not use a different tag. Omit this section entirely if there are no 🟡 or ⚪ items.
-
 ### Gate
 
 End the report with the verdict terminal ALONE at the start of the final line — never inside a

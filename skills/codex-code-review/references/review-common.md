@@ -20,12 +20,14 @@
 
 The gate has **two axes**. The severity axis is decided by the **tier's blocking severity** (see `@rules/auto-loop.md` § Tiers: `fast` blocks on P0, `standard` — the default — on P0/P1, `thorough` on P0/P1/P2), never a fixed list; the scope axis by `@rules/scope-discipline.md`. "Critical" below = P0, or a security/data-integrity finding.
 
-Scope and severity decide what a finding *is*; `fix_obligation` decides whether this change owes it **now** (`skills/codex-code-review/references/scope-contract.md` § Opportunistic Envelope). It is derived orchestration-side, never reported by a reviewer: `mandatory` unless the finding is a proven opportunistic candidate, then `admitted` when the model takes it into an open fix phase and `deferred` when it does not.
+Scope and severity decide what a finding *is*; `fix_obligation` decides whether this change owes it **now** (`skills/codex-code-review/references/scope-contract.md` § Opportunistic Envelope). It is derived orchestration-side, never reported by a reviewer: `mandatory` unless the finding is a proven opportunistic candidate, then `deferred`.
 
-- **Blocked** ⇔ at least one finding that is "in-scope (incl. `uncertain`) ∧ `fix_obligation=mandatory` ∧ at or above the tier's blocking severity", **or** "in-scope ∧ `fix_obligation=admitted`" at **any** severity, **or** "out-of-scope ∧ critical ∧ no valid `[USER_SKIPPED]`"
+**When this section is enough.** No findings, or every finding in-scope with complete fields and nothing to defer: decide the gate from here and § Scope Fields. Anything `rules/scope-discipline.md` § Load the full contract when lists — a finding outside the baseline, `uncertain` or incomplete fields, a blocking finding you would defer — is decided only after reading the scope contract; if that Read fails, the gate stays open.
+
+- **Blocked** ⇔ at least one finding that is "in-scope (incl. `uncertain`) ∧ `fix_obligation=mandatory` ∧ at or above the tier's blocking severity", **or** "out-of-scope ∧ critical ∧ no valid `[USER_SKIPPED]`"
 - **Ready**: no such finding — `gate_reason=NONE` is the only pairing lawful with Ready
 
-The report's Gate section carries one line `gate_reason=<NONE|IN_SCOPE_BLOCKING|OUT_OF_SCOPE_CRITICAL|BOTH>`. In-scope findings below the blocking line are **sub-threshold** (see `@rules/auto-loop.md` § Sub-Threshold Findings) — **unless `fix_obligation=admitted`**, which is owed at any severity for the fix phase it was admitted into; out-of-scope non-critical findings are recorded as `[OUT_OF_SCOPE_DEFERRED]` and listed under the report's "Out-of-Scope Findings" section — neither of those blocks Ready.
+The report's Gate section carries one line `gate_reason=<NONE|IN_SCOPE_BLOCKING|OUT_OF_SCOPE_CRITICAL|BOTH>`. In-scope findings below the blocking line are **sub-threshold** (see `@rules/auto-loop.md` § Sub-Threshold Findings); out-of-scope non-critical findings are recorded as `[OUT_OF_SCOPE_DEFERRED]` and listed under the report's "Out-of-Scope Findings" section — neither of those blocks Ready.
 
 ## Scope Fields (fail-closed)
 
@@ -69,7 +71,7 @@ Codex **must** perform its own research, not rely only on provided diff/context:
 A `Blocked` result is routed by the **derived** sentinel × `gate_reason` pair (parent `SKILL.md` Step 4.5), never by the bare sentinel: only `Blocked × IN_SCOPE_BLOCKING` with the breaker untriggered enters this fix loop; `OUT_OF_SCOPE_CRITICAL` is human exit E1 (do **not** fix), `BOTH` resolves E1 first, and a triggered breaker is E2. For the pairing that does enter:
 
 1. Remember the `threadId`
-2. Fix every **owed** in-scope (incl. `uncertain`) finding: `fix_obligation=mandatory` at or above the tier's blocking severity (`${BLOCKING}`), plus every `admitted` one at any severity — sub-threshold, `deferred` and out-of-scope ones are logged, not fixed
+2. Fix every **owed** in-scope (incl. `uncertain`) finding: `fix_obligation=mandatory` at or above the tier's blocking severity (`${BLOCKING}`). `deferred` and out-of-scope ones are recorded, not fixed; a sub-threshold one may ride along when it is worth it (`@rules/auto-loop.md` § Sub-Threshold Findings)
 3. Re-review using `--continue <threadId>` — unless a rotation condition below holds, in which case open a new thread instead
 4. Repeat until Ready — routing each round's result through Step 4.5 again
 
@@ -99,21 +101,9 @@ rotation; they measure the change, not the thread.
 
 ## Sub-Threshold Findings
 
-When review returns Ready with findings **below** the tier's blocking severity, they do **not** re-open the loop. Log them and move on — with one exception: a finding whose `fix_obligation` is `admitted` is **never** sub-threshold, whatever its severity. It was taken into an open fix phase deliberately, so it is owed for that phase and keeps it open until fixed (`skills/codex-code-review/references/scope-contract.md` § Opportunistic Envelope). And one exclusion in the other direction: the on-the-spot fixes `@rules/auto-loop.md` § Sub-Threshold Findings allows (a one-line fix in a file already open; a mis-severitized security or data-integrity defect) **never apply to a `deferred` opportunistic candidate** — fixing one on the spot would open the opportunistic-only round the contract forbids, so it is recorded and left; the security / data-integrity case is never a candidate in the first place.
+When review returns Ready with findings **below** the tier's blocking severity, they do **not** re-open the loop: proceed to `/precommit`. The finding's own line in the review report is its record — nothing parses or persists it, and nothing copies it out a second time; a depth review (`/codex-review-branch`) re-finds what is still true by reviewing.
 
-```
-[NIT_DEFERRED] file:line | issue | reason: sub-threshold-<severity> | <ISO8601>
-```
-
-That tag and field order are a **reporting convention** — nothing parses or persists the line
-(hook-lightweighting § 3.3: the nit-history store retired with the hook that owned it). The durable
-record is the review report and the conversation, where the line is greppable; keep the fixed field
-order for exactly that grep. Field 2 is the issue text, field 3 is the reason. Deferrals belong in
-the reviewer's output under the `### Deferred Findings` section of the prompt templates, so the
-report itself carries them — a depth review (`/codex-review-branch`) re-finds what is still true by
-reviewing, not by reading a store.
-
-Then proceed to `/precommit`. Two exceptions where fixing anyway is right (per `@rules/auto-loop.md` § Sub-Threshold Findings): the fix is one line in a file already open, or the finding is a mis-assigned security / data-integrity issue that should have been P0/P1.
+Whether a small one is worth taking in this change is the model's call, and a mis-assigned security / data-integrity issue is escalated to `thorough` and always fixed (`@rules/auto-loop.md` § Sub-Threshold Findings). Neither reaches a `deferred` opportunistic candidate. Any fix re-opens the plane.
 
 There is no batch-fix-then-re-review sweep. It cost a full extra review round per cycle to chase findings the tier had already declared non-blocking.
 
@@ -172,7 +162,7 @@ Please verify:
 > round-specific attack directions here (`rules/codex-invocation.md` § Prohibited patterns, cumulative
 > attack list).
 
-> The re-review deliberately does **not** ask for a status roll-call of sub-threshold findings. They were already logged as `[NIT_DEFERRED]` and are not what the loop is converging on; asking re-surfaces them and buys another round.
+> The re-review deliberately does **not** ask for a status roll-call of sub-threshold findings. They are already in the earlier report and are not what the loop is converging on; asking re-surfaces them and buys another round.
 
 `DISPOSITIONS` is the currently valid `[OUT_OF_SCOPE_DEFERRED]` / `[USER_SKIPPED]` lines for this task — carried by the model from the conversation and the prior reports (reporting conventions, nothing persists them). Validity is checked per `skills/codex-code-review/references/scope-contract.md` § Closed-Set Options before a line is included.
 
@@ -353,7 +343,7 @@ gate — in single-reviewer format, provenance on `gate_source=fallback:<agent>`
 Attribution) — and there is no aggregation to wait on: a secondary already running is not awaited
 and never merges into the fallback's gate derivation; whenever its report arrives it falls under
 the parent skill's Codex-down secondary policy (Step 3.5 Codex-failure path) — **owed** blocking findings
-escalate conservatively (`mandatory` at or above the blocking severity, or `admitted` at any
+escalate conservatively (`mandatory` at or above the blocking
 severity — `skills/codex-code-review/references/scope-contract.md` § Opportunistic Envelope defines
 the term), a `deferred` candidate is recorded and escalates nothing, but its `Ready` notes nothing and never substitutes for a validated
 fallback verdict or closes a Priority-4 exhaustion — never silently merged or dropped. Any code

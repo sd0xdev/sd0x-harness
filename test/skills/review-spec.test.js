@@ -87,5 +87,5 @@ test('review-spec SKILL.md documents its scope boundaries and the shared loop', 
   assert.match(content, /When NOT to Use/, 'should have a When NOT to Use section');
   assert.match(content, /codex-review-fast/, 'should route code review elsewhere');
   assert.match(content, /doc-review/, 'should point at the shared doc-review loop mechanics');
-  assert.match(content, /NIT_DEFERRED/, 'should carry the sub-threshold logging contract');
+  assert.match(content, /🟡 and ⚪ are non-blocking: they stay in the report; proceed/, 'should carry the sub-threshold contract');
 });

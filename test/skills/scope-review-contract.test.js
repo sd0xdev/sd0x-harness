@@ -59,8 +59,6 @@ test('single-reviewer gate when derived → dual disjunct with fail-closed norma
   assert.match(single, /derive each finding's `fix_obligation`/,
     'obligation is derived before the gate, not after');
   assert.match(single, /in-scope \(incl\. `uncertain`\) `mandatory` finding at or above the tier's blocking severity/);
-  assert.match(single, /in-scope `admitted` finding at any severity/,
-    'an admitted candidate blocks whatever its severity');
   assert.match(single, /out-of-scope critical finding \(P0 \/ security \/ data-integrity\) with no valid `\[USER_SKIPPED\]`/);
   assert.match(single, /READY with `gate_reason=NONE`/);
 });
@@ -125,7 +123,7 @@ test('review loop and late secondary when re-entered → only IN_SCOPE_BLOCKING 
   const down = skill.slice(downStart, skill.indexOf('### Step 4:', downStart));
   assert.match(down, /derive each finding's `fix_obligation`/,
     'the Codex-down secondary path must derive the obligation too');
-  assert.match(down, /secondary finding deriving `deferred` is recorded \(`\[OPPORTUNISTIC_DEFERRED\]` at blocking severity, `\[NIT_DEFERRED\]` below it\) and re-opens nothing/,
+  assert.match(down, /secondary finding deriving `deferred` is recorded \(`\[OPPORTUNISTIC_DEFERRED\]` at blocking severity; below it the report line is the record\) and re-opens nothing/,
     'a deferred secondary finding re-opens nothing');
 });
 
@@ -153,23 +151,25 @@ test('scope fields in the common contract → the hunk rule and every fail-close
   assert.match(fields, /proves \*adjacency\*/, 'the adjacency distinction is resident');
 });
 
-test('merge gate when stated in the common contract → three disjuncts, admitted at any severity', () => {
+test('merge gate when stated in the common contract → mandatory and out-of-scope critical block, nothing else', () => {
   const gate = common.slice(common.indexOf('## Merge Gate'), common.indexOf('## Scope Fields'));
   assert.match(gate, /`fix_obligation=mandatory` ∧ at or above the tier's blocking severity/,
     'the mandatory disjunct is severity-bounded');
-  assert.match(gate, /"in-scope ∧ `fix_obligation=admitted`" at \*\*any\*\* severity/,
-    'the admitted disjunct must not be severity-bounded — that is INV-004');
   assert.match(gate, /out-of-scope ∧ critical ∧ no valid `\[USER_SKIPPED\]`/,
     'the out-of-scope critical disjunct is unchanged');
   assert.match(gate, /derived orchestration-side, never reported by a reviewer/,
     'obligation is never a reviewer-declared field');
-  // …and the sub-threshold sentence right below it must carve admitted out, or a reader following
-  // that sentence lets an admitted P2 leave the loop.
-  assert.match(gate, /\*\*unless `fix_obligation=admitted`\*\*/,
-    'the sub-threshold sentence must except admitted findings');
-  const sub = common.slice(common.indexOf('## Sub-Threshold Findings'));
-  assert.match(sub, /a finding whose `fix_obligation` is `admitted` is \*\*never\*\* sub-threshold/,
-    'the sub-threshold section itself must state the exception');
+  // …and an ordinary round is decided right here: only the listed situations send a reader on, and an
+  // unreadable contract then leaves the gate open rather than defaulting to a verdict.
+  assert.match(gate, /every finding in-scope with complete fields and nothing to defer: decide the gate from here and § Scope Fields/);
+  for (const situation of ['outside the baseline', '`uncertain` or incomplete fields', 'a blocking finding you would defer']) {
+    assert.ok(gate.includes(situation), `the scope contract must still be read for: ${situation}`);
+  }
+  assert.match(gate, /if that Read fails, the gate stays open/);
+  const sub = common.slice(common.indexOf('## Sub-Threshold Findings'), common.indexOf('### Finding Identity'));
+  assert.match(sub, /they do \*\*not\*\* re-open the loop/);
+  assert.match(sub, /Neither reaches a `deferred` opportunistic candidate\. Any fix re-opens the plane\./,
+    'a voluntary fix is bounded and never skips re-review');
 });
 
 test('scope fields when defined → contract present in review-common and every prompt surface', () => {
@@ -287,16 +287,12 @@ test('fix obligation when derived → candidacy, fail-closed cases and the owed-
   // Compatibility work stays mandatory — the helper-sweep boundary is untouched.
   assert.match(env, /signature or semantics this\s+branch changed is `affected` by construction/,
     'a caller this branch forced to change is affected, never a candidate');
-  // Admission is bounded by an already-open phase, and is owed once taken.
-  assert.match(env, /a mandatory blocking finding already opened/,
-    'admission requires an open fix phase');
-  assert.match(env, /A report that would derive `✅ Ready` is never re-opened/,
+  assert.match(env, /report that would derive `✅ Ready` is never re-opened/,
     'a Ready report never re-opens for a candidate');
 
-  // Gate derivation: three disjuncts, and a deferred candidate in none of them.
+  // Gate derivation: two disjuncts, and a deferred candidate in neither.
   const gate = contract.slice(contract.indexOf('## Gate Derivation'));
   assert.match(gate, /`fix_obligation=mandatory` ∧ ≥ tier blocking severity/);
-  assert.match(gate, /`fix_obligation=admitted`" finding at any severity/);
   assert.match(gate, /out-of-scope ∧ critical ∧ no valid `\[USER_SKIPPED\]`/);
   assert.match(gate, /derived per § Opportunistic Envelope — orchestration-side, after\s+normalization/,
     'obligation is never a reviewer-declared field');
@@ -313,28 +309,16 @@ test('fix obligation when derived → candidacy, fail-closed cases and the owed-
   assert.ok(derivePos > -1 && matrixPos > -1 && derivePos < matrixPos,
     'obligation must be derived BEFORE the matrix is indexed');
   assert.match(step45, /`IN_SCOPE_BLOCKING` means \*\*owed now\*\*/);
-  assert.match(step45, /for the fix phase it was admitted into — that phase does not re-dispatch while it is unfixed; the verifying re-review derives it afresh/,
-    'Step 4.5 states phase-scoped admission');
   assert.match(step45, /derived pair is `✅ Ready × NONE`/,
     'a sole deferred candidate derives Ready');
-  // Record selection is severity × obligation: a sub-threshold non-admitted finding keeps
-  // NIT_DEFERRED, so an independent P2 under `standard` never gets two records or the wrong one.
+  // One record per finding: below the blocking severity the report's own line is it.
   assert.match(step45, /at or above the blocking severity it is recorded as `\[OPPORTUNISTIC_DEFERRED\]`/,
     'blocking-severity deferrals use the opportunistic record');
-  assert.match(step45, /below it, a non-admitted finding keeps `\[NIT_DEFERRED\]` exactly as before \(one record per finding/,
-    'sub-threshold non-admitted findings keep NIT_DEFERRED, one record per finding');
+  assert.match(step45, /below it, the report line is the record/, 'a sub-threshold finding is recorded once');
   const loop = skill.slice(skill.indexOf('## Review Loop'), skill.indexOf('### Loop Behavior'));
-  assert.match(loop, /Admission happens only inside a fix phase this loop already opened/,
-    'the loop states its own admission condition');
-  assert.match(loop, /a report deriving `✅ Ready` is not re-opened to fix a candidate/,
+  assert.match(loop, /A `deferred` candidate never opens or extends a fix round/,
     'the loop states the no-opportunistic-only-round rule itself');
-  assert.match(loop, /never into a round of its own/, 'no opportunistic-only round, stated in the loop');
-  assert.match(loop, /the round that a `mandatory` blocking finding put the change into/,
-    'the loop must name the opener as a MANDATORY blocking finding, not merely an open phase');
-  assert.match(loop, /an admitted fix that did not take is reported again and is a candidate again, and recorded, only if the fresh report still proves it one \(pre-existing, `independent` with hunks, not P0 \/ security \/ data-integrity\); under any other fresh classification it derives `mandatory`/,
-    'the loop states the CONDITIONAL outcome of an ineffective admitted fix');
-  assert.ok(!/reported again as a candidate and recorded, never blocking/.test(loop),
-    'the unconditional re-deferral sentence must be gone from the loop');
+  assert.match(loop, /`✅ Ready` is not re-opened to fix one/);
 });
 
 // v1 carries no obligation across rounds: every report is derived on its own terms. The two routes
@@ -355,49 +339,14 @@ test('obligation when a round rotates → derived afresh from the report, never 
   const env = contract.slice(contract.indexOf('## Opportunistic Envelope'), contract.indexOf('## Records'));
   assert.match(env, /\*\*The obligation is derived afresh every round, never carried\.\*\*/,
     'the contract must state the no-carry rule where the obligation is defined');
-  assert.match(env, /v1 keeps no per-finding obligation state at all/);
-  assert.match(env, /no obligation can be lost in a mapping between rounds\s+because no obligation is mapped/,
-    'the totality argument is that no obligation is mapped');
-  // `admitted` is phase-scoped: owed for the phase it was admitted into, and the phase does not
-  // close while it is unfixed. That is what makes the admitted disjunct meaningful without state.
-  assert.match(env, /What `admitted` means under this rule is \*\*phase-scoped\*\*/);
-  assert.match(env, /the phase is not closed — no re-review\s+is dispatched — while an admitted finding remains unfixed/,
-    'an admitted finding must be fixed before the phase re-dispatches');
-  assert.match(env, /it is never\s+silently\s+dropped/, 'a re-reported admitted finding is recorded, not lost');
-  assert.match(env, /Carrying obligation across rounds was tried and withdrawn on 2026-09-03/,
-    'the withdrawal is recorded so it is not re-tried');
-
-  // Cap adjustment (round 15): every carrier that states what happens to a re-reported admitted
-  // finding must state it CONDITIONALLY. Three rounds each found one more mirror saying
-  // "a candidate, recorded" with no condition — which lets a finding the fresh report now marks
-  // affected or P0 be deferred. Reject the unconditional shape everywhere, not only where fixed.
-  // "…recorded" followed by a sentence end is the unconditional shape; a comma or a qualifier
-  // after it (", only if", "— never blocking") is the conditional one this guard must pass.
-  const UNCONDITIONAL = /derived afresh(?: there)?,? as a candidate,? and recorded(?=[.;]|$)|reported again as a candidate and recorded(?=[.,;]|$)|candidate again → `deferred`, recorded(?=[.;]|$)|derived afresh as a candidate → `deferred`, recorded(?=[.;]|$)/m;
-  assert.ok(UNCONDITIONAL.test('If it is still present in the next report it is derived afresh there, as a candidate, and recorded'),
-    'the unconditional guard must catch the shape it exists for');
-  assert.ok(!UNCONDITIONAL.test('a candidate, recorded, only while that report still proves it one'),
-    'the unconditional guard must pass the conditional wording');
-  const carriers = {
-    'scope-contract.md': contract,
-    'review-common.md': common,
-    'SKILL.md': skill,
-    'scope-discipline.md': readFileSync(resolve(root, 'rules/scope-discipline.md'), 'utf8'),
-    // The Fix All Issues rule now lives in scope-contract.md § Fix Obligation, scanned above.
-    '2-tech-spec.md': readFileSync(resolve(root, 'docs/features/opportunistic-fix-envelope/2-tech-spec.md'), 'utf8'),
-  };
-  for (const [name, text] of Object.entries(carriers)) {
-    assert.ok(!UNCONDITIONAL.test(text),
-      `${name}: an unconditional re-deferral sentence survives — a re-reported admitted finding must be re-derived conditionally`);
-  }
-  assert.match(env, /derived afresh there from that report's own fields — a candidate,\s+recorded, only while that report still proves it one/,
-    'the no-carry paragraph states the conditional outcome');
+  assert.match(env, /a\s+`change_relation` that now reads `affected` or `uncertain`, a severity risen to P0, a defect now\s+recognised as security or data-integrity, or evidence that no longer cites a primary hunk makes the\s+finding `mandatory`/,
+    'every way a deferral stops being valid is named, and each lands on mandatory');
 
   // …and the prompt surface stays clean: the disposition list must not gain an opportunistic
   // record, which would anchor the reviewer's own re-evaluation.
   assert.match(common, /`DISPOSITIONS` is the currently valid `\[OUT_OF_SCOPE_DEFERRED\]` \/ `\[USER_SKIPPED\]` lines for this task/,
     'the prompt disposition list must not gain an opportunistic record');
-  assert.match(env, /deliberately \*\*not\*\* added to the re-review prompt's disposition list/,
+  assert.match(env, /deliberately \*\*not\*\* added to the re-review prompt's disposition\s+list/,
     'the contract must say the obligation stays out of the prompt');
   assert.match(env, /anchors the very\s+`change_relation` re-evaluation the next round asks for/,
     'the reason is anchoring, and it must be stated');
@@ -416,15 +365,15 @@ test('obligation when a round rotates → derived afresh from the report, never 
     'a restored unfixed finding must reset its stale relation, never reuse it');
   assert.match(common, /\*\*The same reconciliation applies to every stateless fallback re-dispatch\*\*/,
     'stateless fallback must reconcile exactly as rotation does');
-  assert.match(env, /After a \*\*thread rotation or a stateless fallback re-dispatch\*\*/,
+  assert.match(env, /After a \*\*thread rotation or a stateless\s+fallback re-dispatch\*\*/,
     'the contract names both fresh-dispatch paths');
-  assert.match(env, /re-enter as\s+`uncertain` and derive `mandatory` until a reviewer re-classifies them/,
+  assert.match(env, /re-enter as `uncertain` and derive `mandatory`\s+until a reviewer re-classifies them/,
     'the contract states the reset in the same terms');
   const fallbackLoop = skill.slice(skill.indexOf('- **Under fallback** (sticky carrier'), skill.indexOf('- **Secondary** (`--dual` only)'));
   assert.match(fallbackLoop, /\*\*Reconcile it like a rotated report\*\*/, 'the fallback loop row must reconcile');
   assert.match(fallbackLoop, /a fresh carrier's silence never retires an unfixed owed finding/,
     'fallback silence must not retire an owed finding');
-  assert.match(env, /the round's finding set is the fresh report plus the old thread's unclosed findings that were\s+\*\*not\*\* fixed/,
+  assert.match(env, /the round's finding set is the fresh report plus the old thread's unclosed\s+findings that were \*\*not\*\* fixed/,
     'the contract defines the post-rotation finding set');
 });
 
@@ -447,7 +396,7 @@ test('late and fallback reconciliation → every route is owed-scoped, none raw'
   // the fallback-carrier paragraph. Each must state the predicate itself.
   assert.match(stepThreeFive, /a late in-scope \*\*owed\*\* finding re-opens the fix loop/,
     'late-at-precommit row must be owed-scoped');
-  assert.match(stepThreeFive, /a late in-scope `deferred` candidate is recorded \(`\[OPPORTUNISTIC_DEFERRED\]` at blocking severity, `\[NIT_DEFERRED\]` below it\) and re-opens nothing/,
+  assert.match(stepThreeFive, /a late in-scope `deferred` candidate is recorded \(`\[OPPORTUNISTIC_DEFERRED\]` at blocking severity; below it the report line is the record\) and re-opens nothing/,
     'late-at-precommit row must carve out deferred, with the record chosen by severity');
   // The policy DEFINITION lives in Step 3.5; the fallback-carrier SUMMARY that points at it lives
   // in Step 4. Slicing both from one section is how the summary escaped the last guard.
@@ -455,12 +404,12 @@ test('late and fallback reconciliation → every route is owed-scoped, none raw'
   assert.ok(downPolicy.length > 0, 'the Codex-down policy must be defined in Step 3.5');
   assert.match(downPolicy, /act on its \*\*owed\*\* blocking findings only/,
     'Codex-down policy must be owed-scoped');
-  assert.match(downPolicy, /a secondary finding deriving `deferred` is recorded \(`\[OPPORTUNISTIC_DEFERRED\]` at blocking severity, `\[NIT_DEFERRED\]` below it\) and re-opens nothing/,
+  assert.match(downPolicy, /a secondary finding deriving `deferred` is recorded \(`\[OPPORTUNISTIC_DEFERRED\]` at blocking severity; below it the report line is the record\) and re-opens nothing/,
     'Codex-down policy must carve out deferred, with the record chosen by severity');
   const stepFour = skill.slice(skill.indexOf('### Step 4: Consolidate Output'), skill.indexOf('### Step 4.5:'));
   const fallbackPara = stepFour.slice(stepFour.indexOf('**Fallback carrier (Codex out'));
   assert.ok(fallbackPara.length > 0, 'the fallback-carrier paragraph must exist in Step 4');
-  assert.match(fallbackPara, /\*\*owed\*\* blocking findings escalate \(mandatory at or above the blocking severity, or admitted at any severity\)/,
+  assert.match(fallbackPara, /\*\*owed\*\* blocking findings escalate \(mandatory at or above the blocking severity\)/,
     'the fallback-carrier summary must state the predicate, not "blocking findings escalate"');
   assert.match(fallbackPara, /a `deferred` candidate is recorded and escalates nothing/,
     'the fallback-carrier summary must carve out deferred');
@@ -489,7 +438,7 @@ test('late and fallback reconciliation → every route is owed-scoped, none raw'
 test('human exit E2 when summarized → owed-scoped, and a deferred candidate is not a trigger', () => {
   const exits = contract.slice(contract.indexOf('## Human Exits'), contract.indexOf('## Anchor Compatibility'));
   assert.match(exits, /in-scope \*owed\* findings remaining/, 'E2 is defined over owed findings');
-  assert.match(exits, /`fix_obligation=mandatory` at\s+or above the tier's blocking severity, or `admitted` at any severity/,
+  assert.match(exits, /`fix_obligation=mandatory` at\s+or above the tier's blocking severity \(§ Circuit Breaker's owed row\)/,
     'the E2 summary states the same predicate as the breaker table');
   assert.match(exits, /A\s+`deferred` candidate remaining is \*\*not\*\* an E2 trigger/,
     'a deferred candidate must not reach E2 through the summary');
@@ -503,17 +452,17 @@ test('human exit E2 when summarized → owed-scoped, and a deferred candidate is
 // so weakening one scenario cannot hide behind another scenario's wording surviving.
 test('derivation scenarios when enumerated → each named input binds its outcome', () => {
   const env = contract.slice(contract.indexOf('## Opportunistic Envelope'), contract.indexOf('## Records'));
-  const worked = env.slice(env.indexOf('**Worked cases.**'), env.indexOf('**An admitted finding is owed'));
+  const worked = env.slice(env.indexOf('**Worked cases.**'), env.indexOf('**The term `owed`'));
   assert.ok(worked.length > 0, 'the envelope must carry a worked-case table');
   const rows = worked.split('\n').filter((l) => l.trim().startsWith('|')).slice(2);
-  assert.equal(rows.length, 6, 'the worked-case table is closed: six rows');
+  assert.equal(rows.length, 5, 'the worked-case table is closed: five rows');
 
   // Each scenario names a row and asserts BOTH halves — the input that identifies it and the
   // obligation it produces. A row whose outcome column were weakened fails here even though the
   // input text survives, which is what the previous prose-fragment version could not do.
   const scenarios = [
     ['one-hop independent → candidate, adjacency never forces mandatory',
-      /`scope_reason=one-hop`\), `change_relation=independent` with hunks, P1 \| candidate → `deferred`\/`admitted` \| adjacency alone never forces `mandatory`/],
+      /`scope_reason=one-hop`\), `change_relation=independent` with hunks, P1 \| `deferred` \| adjacency alone never forces `mandatory`/],
     ['one-hop affected → mandatory',
       /`change_relation=affected` \(this branch changed the signature it calls\) \| `mandatory` \| blocks at or above the tier's blocking severity/],
     // `mandatory` restores the ordinary severity rule rather than bypassing it: an in-diff P2 under
@@ -522,9 +471,7 @@ test('derivation scenarios when enumerated → each named input binds its outcom
     ['in-diff ∧ independent → mandatory via contradiction, still severity-bounded',
       /`origin=in-diff` reported with `change_relation=independent` \| `mandatory` \(contradiction → `uncertain`\) \| blocks at or above the tier's blocking severity — `mandatory` restores the ordinary severity rule, it does not bypass it/],
     ['baseline-file independent → deferred, does not block',
-      /candidate → `deferred` while the envelope is closed \| recorded `\[OPPORTUNISTIC_DEFERRED\]`; \*\*does not block\*\*/],
-    ['admitted P2 under standard → owed for its phase, re-derived afresh by the verifying re-review',
-      /A candidate admitted into an open fix phase, P2 under `standard` \| `admitted` — \*\*phase-scoped\*\* \| owed for that phase: the phase does not re-dispatch while it is unfixed, though the same finding unadmitted would be sub-threshold\. The verifying re-review derives it afresh from \*\*its own\*\* fields: a candidate again → `deferred`, recorded, only if that fresh report still proves it one \(pre-existing, independent with hunks, not P0 \/ security \/ data-integrity\); any other fresh classification derives `mandatory`/],
+      /baseline file, `change_relation=independent` with hunks, P1 \| `deferred` \| recorded `\[OPPORTUNISTIC_DEFERRED\]`; \*\*does not block\*\*/],
     ['dual merge, one uncertain source → mandatory',
       /one source `independent`, the other `uncertain` \| `mandatory` \| the conservative merge wins/],
   ];
@@ -534,11 +481,12 @@ test('derivation scenarios when enumerated → each named input binds its outcom
     assert.match(worked, pattern, `derivation scenario unpinned: ${name}`);
   }
 
-  // The two scenarios that live outside the table, each in the section that decides it.
+  // The user's request for a fix outranks deferral, and stays out of the reviewer's prompt.
+  assert.match(env, /∧ the user has not asked for this finding to be fixed in this task\n/);
+  assert.match(env, /mandatory for the rest of the task\. .*\n.*it never enters a reviewer prompt/);
+  // The scenario that lives outside the table, in the section that decides it.
   assert.match(skill, /when it is the only blocking-severity finding, the derived pair is `✅ Ready × NONE`/,
     'sole deferred → Ready is decided in Step 4.5');
-  assert.match(env, /A valid candidate the model takes into a fix phase \*\*a mandatory blocking finding already opened\*\*/,
-    'mandatory + admitted share one fix phase');
 });
 
 
