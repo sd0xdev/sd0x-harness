@@ -24,7 +24,7 @@ The configured tier (`auto-loop-project.md ## Tier`, unset → `standard`) is a 
 
 The caps are a deliberately loose runaway backstop. An explicit `## Max Rounds` (3–50) in `auto-loop-project.md` overrides the tier's cap. Count review rounds yourself; the state slot's `rounds` (`review-state.js check --format=json`) counts failed verdicts since the last pass — a floor, never the whole story. At the cap → § Stall Detection and Diagnosis. Architecture-level changes, feature removal, or the user asking to stop exit to ⛔ Need Human at any point. **80 is a passing grade.** When the remaining findings are all below the tier's blocking severity, the correct move is `/precommit`, not another round.
 
-Gate sequence: review Ready (no blocking findings) → `/precommit`; precommit Pass → Adequacy Gate → Doc Sync; a precommit failure is fixed and re-run. Adequacy Gate: when a request doc with `## Acceptance Criteria` maps to the change, run `/codex-test-review --ac-trace <request-path>`; mode from `testing-project.md ## Adequacy Mode` (advisory by default). Doc Sync: sync the **current-authority** docs, append status/outcome to the **records** (never rewritten to mirror later code); review them all in **one** `/codex-review-doc` dispatch, with reading depth and batching from `scripts/resolve-review-profile.js`. Then commit: `skills/smart-commit/references/task-contract.md`.
+Gate sequence: review Ready (no blocking findings) → `/precommit`; precommit Pass → Adequacy Gate → Doc Sync; a precommit failure is fixed and re-run. Adequacy Gate: when a request doc with `## Acceptance Criteria` maps to the change, run `/codex-test-review --ac-trace <request-path>`; mode from `testing-project.md ## Adequacy Mode` (advisory by default). Doc Sync: sync the **current-authority** docs, append status/outcome to the **records** (never rewritten to mirror later code); review them all in **one** `/codex-review-doc` dispatch — one plan covering every batch `scripts/resolve-review-profile.js` produces, at the reading depth it sets. Then commit: `skills/smart-commit/references/task-contract.md`.
 
 ## Stall Detection and Diagnosis
 
@@ -37,7 +37,7 @@ adjustment — report the trigger and the failed Read, and take ⚠️ Need Huma
 
 Every **owed** in-scope blocking finding is fixed — "unrelated", "pre-existing", "no impact" and
 "later" are not reasons. Owed means `fix_obligation=mandatory` at or above the tier's blocking
-severity, or `admitted` at any severity; in-scope includes `uncertain`. An out-of-scope critical
+severity; in-scope includes `uncertain`. An out-of-scope critical
 finding (P0 / security / data-integrity) routes to human exit E1, never into a repo-wide sweep. Fix
 the root cause when you find it, and every exception leaves a record — none is "I decided it didn't
 matter". The exception table, what a fix must explain, and the precedence rules are
@@ -53,7 +53,12 @@ obligation — report that the contract could not be read, and leave the gate op
 | `standard` | P0, P1 | P2, Nit |
 | `thorough` | P0, P1, P2 | Nit |
 
-On `✅ Ready` with only sub-threshold findings: log them and proceed. No extra fix pass, no extra re-review. The record is `[NIT_DEFERRED] file:line | issue | reason: sub-threshold-<severity> | <ISO8601>` at column 0 — a **reporting convention**: nothing parses or persists it. Two are fixed on the spot instead: a one-line fix in a file already open, and a sub-threshold finding that is really a security or data-integrity defect (escalate that one to `thorough` and say so). Either is an edit like any other — the plane is re-reviewed at the new digest before any pass is noted.
+On `✅ Ready` with only sub-threshold findings: proceed. They owe no fix pass and no re-review, and each
+finding's own line in the review report is its record — do not copy it out again. Taking a small one
+because it is worth it in this change is your call; a pre-existing defect this change does not affect
+stays in the report. One kind is not a choice: a sub-threshold finding that is really a security or
+data-integrity defect is escalated to `thorough` and fixed, and you say so. Any fix is an edit like any
+other — the plane is re-reviewed at the new digest before any pass is noted.
 
 ## Gate Sentinels (behaviour-layer, emit verbatim)
 

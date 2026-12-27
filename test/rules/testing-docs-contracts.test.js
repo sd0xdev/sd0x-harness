@@ -107,13 +107,21 @@ test('resident cores when read → keep the rules an ad-hoc session needs before
   }
 });
 
-test('owning skills when read → Read their contract first and stop when it fails', () => {
-  for (const [skill, ref] of [['skills/test-review/SKILL.md', 'references/testing-contract.md'],
-    ['skills/doc-review/SKILL.md', 'references/documentation-contract.md']]) {
-    const text = read(skill).replace(/\s+/g, ' ');
-    assert.ok(text.includes(`**Read first**: \`${ref}\``), `${skill} must Read ${ref} first`);
-    assert.ok(text.includes('If that Read fails, stop and report it'), `${skill} must stop when the Read fails`);
+test('owning skills when read → Read their contract when it governs the work, and stop when it fails', () => {
+  const testing = read('skills/test-review/SKILL.md').replace(/\s+/g, ' ');
+  assert.ok(testing.includes('**Read first**: `references/testing-contract.md`'));
+  assert.ok(testing.includes('If that Read fails, stop and report it'));
+  // The documentation contract holds splits and exemptions only, so an ordinary document is reviewed
+  // without it — and each act it does govern is still named, with its stop.
+  const doc = read('skills/doc-review/SKILL.md').replace(/\s+/g, ' ');
+  assert.doesNotMatch(doc, /\*\*Read first\*\*: `references\/documentation-contract\.md`/);
+  const pointer = doc.slice(doc.indexOf('**Read when it applies**: `references/documentation-contract.md`'), doc.indexOf('## Trigger'));
+  for (const act of ['a split', 'line-budget exemption', 'comment-block exemption', 'checker change']) {
+    assert.ok(pointer.includes(act), `doc-review must Read the contract for: ${act}`);
   }
+  assert.ok(pointer.includes('If that Read fails, stop that judgement, report it and keep the gate open'));
+  assert.ok(pointer.includes('no `doc_review pass` is noted while a judgement the plan needs is missing'),
+    'a missing judgement must not end in a plan-wide pass');
 });
 
 // Every original `##` heading stays in its rule: the repository cites them by name (`§`), so a

@@ -1,6 +1,6 @@
 # {PROJECT_NAME}
 
-**How binding is a line in this file?** Three tiers: **Anchor** (never deviate), **Default** (the normal call; deviate by stating a `[DEVIATION]` line that cites a fact signal, then *keep working*), **Guidance** (advisory). This file's own baseline is **Default** and lines above that baseline are marked inline -- @rules/discretion.md classifies the plugin-managed `rules/*.md`, not this file, but its **Anchor Register is the authority everywhere**: a line here that hits the Register is Anchor no matter how it is worded or where it is restated.
+**How binding is a line in this file?** Three tiers: **Anchor** (never deviate), **Default** (the normal call; judge otherwise when the context warrants it and *keep working* — say so when the deviation is material, @rules/discretion.md), **Guidance** (advisory). This file's own baseline is **Default** and lines above that baseline are marked inline -- @rules/discretion.md classifies the plugin-managed `rules/*.md`, not this file, but its **Anchor Register is the authority everywhere**: a line here that hits the Register is Anchor no matter how it is worded or where it is restated.
 
 Judgment inside the Default range is the expected behaviour, not a tolerated exception: decide from the change in front of you and continue. Uncertainty alone is not a reason to stop and ask -- the human exits are the union of the ones enumerated in @rules/auto-loop.md and, for scope, in the contract @rules/scope-discipline.md points to (`skills/codex-code-review/references/scope-contract.md` § Human Exits); those two enumerations are the closed list, not this sentence.
 
@@ -23,7 +23,7 @@ Before PR: `/pr-review`
 
 The table above is the loop: review, then on pass `/precommit` for code. The terminal completion invariant, tiers, sub-threshold handling, and sentinels live in @rules/auto-loop.md (highest priority). One reviewer — Codex — by default; when Codex is unavailable, a contract-aware fallback reviewer carries the gate under the same mechanism, fail-closed per family contract (@rules/auto-loop.md § Review Dispatch); `--dual` is `/codex-review-branch` opt-in only.
 
-**What is yours to decide**: the effective tier (escalate above the configured baseline when the change warrants it -- never below), when to batch and when to review, how deep to review, and when 80 is a passing grade rather than another round. **What is not**: the four Anchor corollaries -- Declaring != Executing, Summary != Completion, Fixing != Verifying, and an edit re-opening its own plane's gate. Naming a gate is not running it, and no context or session pressure outranks an open one. Sub-threshold findings are **logged and passed**, not weighed: the two on-the-spot fixes @rules/auto-loop.md § Sub-Threshold Findings allows are the only ones -- anything else is a `[DEVIATION]`, not a judgment call.
+**What is yours to decide**, without asking: the implementation approach, how evidence and documents are laid out, whether a minor suggestion is worth taking, the effective tier (escalate above the configured baseline when the change warrants it -- never below), when to batch and when to review, how deep to review, and when 80 is a passing grade rather than another round. **What is not**: the four Anchor corollaries -- Declaring != Executing, Summary != Completion, Fixing != Verifying, and an edit re-opening its own plane's gate. Naming a gate is not running it, and no context or session pressure outranks an open one. Sub-threshold findings owe nothing further (@rules/auto-loop.md § Sub-Threshold Findings).
 
 ## Contract Triggers
 
@@ -33,7 +33,7 @@ Detailed contracts load on demand. Their `skills/…` paths, here and in `.claud
 |-----------|-----------|
 | First or rotated Codex review dispatch | `skills/codex-code-review/references/codex-invocation-contract.md` |
 | A review report arrives, or a verdict blocks | `skills/codex-code-review/references/review-common.md` |
-| A finding or edit outside the frozen baseline; uncertain scope | `skills/codex-code-review/references/scope-contract.md` |
+| A finding or edit outside the frozen baseline; uncertain scope; deferring or excepting a blocking finding | `skills/codex-code-review/references/scope-contract.md` |
 | Repeated failed rounds; no progress | `skills/codex-code-review/references/loop-diagnostics.md` |
 | Intent to commit, push or otherwise mutate git | `skills/push-ci/references/authorization-contract.md` |
 | A task starts; an automatic commit | `skills/smart-commit/references/task-contract.md` |
@@ -107,7 +107,7 @@ There is no command table here by design: each skill's frontmatter `description`
 
 ## Development Rules
 
-Tier is marked per rule; the unmarked ones are Default and you may deviate with a stated signal.
+Tier is marked per rule; the unmarked ones are Default.
 
 1. *(Guidance)* **Reference existing code** -- find similar files first, keep style consistent; when the shape is non-obvious, name the simplest design chosen and why
 2. **Test command** -- `{TEST_COMMAND}`

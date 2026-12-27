@@ -58,9 +58,9 @@ test('behavior table when parsed → exactly the seven closed rows, in order', (
   const rows = parseTable(section(contract, 'Behavior Table'), ['Finding', 'Behavior']);
   assert.equal(rows.length, 7, 'the behavior table is closed: exactly seven data rows');
   assert.deepEqual(rows.map((r) => r[0]), [
-    'in-scope ∧ **owed** (§ Opportunistic Envelope: `mandatory` ∧ ≥ tier blocking severity, **or** `admitted` at any severity)',
+    'in-scope ∧ **owed** (§ Opportunistic Envelope: `mandatory` ∧ ≥ tier blocking severity)',
     'in-scope ∧ ≥ tier blocking severity ∧ `fix_obligation=deferred`',
-    'in-scope ∧ sub-threshold ∧ **not** `admitted`',
+    'in-scope ∧ sub-threshold',
     'out-of-scope ∧ not critical',
     'out-of-scope ∧ critical ∧ no valid `[USER_SKIPPED]`',
     'out-of-scope ∧ critical ∧ valid `[USER_SKIPPED]`',
@@ -70,42 +70,25 @@ test('behavior table when parsed → exactly the seven closed rows, in order', (
   assert.match(rows[1][1], /does not block `✅ Ready`/,
     'a deferred opportunistic candidate must not block Ready');
   assert.match(rows[1][1], /\[OPPORTUNISTIC_DEFERRED\]/, 'the deferred row names its record');
-  // The composed predicate, not merely the word: the fix row must reach an admitted finding at ANY
-  // severity, and the sub-threshold row must not claim it.
-  assert.match(rows[0][0], /`admitted` at any severity/,
-    'the fix row must cover an admitted finding whatever its severity');
-  assert.match(rows[2][1], /An `admitted` sub-threshold finding is \*\*not\*\* in this row — it is owed, and the fix row above routes it/,
-    'the sub-threshold row must route an admitted finding away, not merely mention it');
+  assert.match(rows[2][1], /Owes nothing further; its line in the review report is the record/,
+    'a sub-threshold finding is neither owed nor dropped');
   assert.match(rows[3][1], /does not block `✅ Ready`/, 'non-critical out-of-scope must not block');
   assert.match(rows[4][1], /human exit E1/, 'critical out-of-scope routes to E1');
   assert.match(rows[4][1], /a pass must not be noted/, 'no pass may be noted on the E1 row');
   assert.match(rows[4][1], /does \*\*not\*\* enter the fix loop/, 'the model must not auto-fix the E1 row');
 });
 
-// The opportunistic axis: candidacy is narrow and fail-closed, deferral is not dismissal, and an
-// admitted finding is owed at any severity. Each of these three is a route by which a real defect
-// could otherwise leave the gate silently.
-test('the owed term when defined → stated once canonically, with the admitted disjunct unbounded', () => {
+// The opportunistic axis: candidacy is narrow and fail-closed, and deferral is not dismissal. Each is
+// a route by which a real defect could otherwise leave the gate silently.
+test('the owed term when defined → stated once, over in-scope, mandatory and the blocking severity', () => {
   const env = section(contract, 'Opportunistic Envelope');
-  assert.match(env, /\*\*The term `owed` — defined canonically here, mirrored in the named carriers\.\*\*/,
-    'the term is defined canonically in one place and its mirrors are declared, not denied');
-  assert.match(env, /fix_obligation\(f\)=mandatory ∧ severity\(f\) ≥ tier_blocking/,
-    'the mandatory disjunct is severity-bounded');
-  assert.match(env, /∨\s+fix_obligation\(f\)=admitted\s*\)\s+-- admitted carries no severity bound/,
-    'the admitted disjunct must carry no severity bound');
-  assert.match(env, /\*\*mirror\*\* it in their own words/,
-    'the routing sites are declared mirrors, not restatements that drift unchecked');
-  assert.match(env, /this definition is the one each mirror is checked against/,
-    'the canonical form is the reference the mirrors are pinned to');
-  assert.match(env, /each prose copy is a chance to drop the `admitted` disjunct/,
-    'the reason duplication is banned must be stated, or it will be reintroduced');
-  // The two resident rules files are the deliberate exception, and saying so is what stops a later
-  // consolidation from stripping the expansion a session needs before it loads this contract.
-  assert.match(env, /two \*\*resident\*\* rules files/);
-  assert.match(env, /carries them before it has loaded this\s+contract/);
+  assert.match(env, /\*\*The term `owed` — defined canonically here\.\*\*/);
+  assert.match(env, /owed\(f\) ⇔ in-scope\(f\) ∧ fix_obligation\(f\)=mandatory ∧ severity\(f\) ≥ tier_blocking\n/,
+    'all three conjuncts, and no fourth that would let an owed finding leave the gate');
+  assert.match(env, /decides on \*\*this\*\* predicate/, 'every routing site shares the one definition');
 });
 
-test('opportunistic envelope when read → candidacy fails closed and admission is owed at any severity', () => {
+test('opportunistic envelope when read → candidacy fails closed and a deferral creates no work', () => {
   const env = section(contract, 'Opportunistic Envelope');
   assert.match(env, /origin = pre-existing/, 'only pre-existing findings are candidates');
   assert.match(env, /scope_reason ∈ \{diff-file, one-hop\}/, 'both in-scope reasons are candidates');
@@ -117,29 +100,19 @@ test('opportunistic envelope when read → candidacy fails closed and admission 
   assert.match(env, /origin=in-diff ∧ independent/, 'the in-diff contradiction is named');
   assert.match(env, /branch-introduced ∧\s+independent/, 'the branch-introduced contradiction is named');
   assert.match(env, /any source read\s+`affected` or `uncertain`/, 'the dual merge is conservative');
-  assert.match(env, /owed for the fix phase it was admitted into, whatever its severity/,
-    'an admitted finding holds its phase open regardless of severity');
-  assert.match(env, /the phase does not re-dispatch while it is unfixed \(Fixing ≠ Verifying/,
-    'an admitted finding must be fixed before the phase re-dispatches');
-  assert.match(env, /reported again and derived afresh — a candidate, \*\*recorded\*\*, if the fresh report still proves it\s+one, and `mandatory` under any other fresh classification/,
-    'an ineffective admitted fix is re-derived from the fresh report, conditionally, never dropped');
-  assert.match(env, /No opportunistic-only round/, 'the envelope never creates work');
-  assert.match(env, /never reach a `deferred` candidate either — a one-line candidate fixed "on the spot" is exactly the\s+opportunistic-only round in miniature/,
-    'the sub-threshold on-the-spot exception must not reach a deferred candidate');
-  assert.match(env, /only if that fresh report still proves it one \(pre-existing, independent with hunks, not P0 \/ security \/ data-integrity\); any other fresh classification derives `mandatory`/,
-    'a re-reported admitted finding is deferred only when freshly proven a candidate');
+  assert.match(env, /No opportunistic-only round/, 'a candidate never creates work');
+  assert.match(env, /never opens or extends a fix round/);
+  assert.match(env, /report that would derive `✅ Ready` is never re-opened for one/);
   assert.match(env, /Deferral is not dismissal/, 'a deferral leaves the finding actionable');
   assert.match(env, /no `\[DISMISS_VERDICT\]`|carries no `\[DISMISS_VERDICT\]`/,
     'a deferral is not a seek-verdict dismissal');
-  assert.match(env, /the envelope is \*\*`closed`\*\*/,
-    'until capacity is defined the envelope is closed — every candidate defers');
-  const oblig = env.slice(env.indexOf('| `fix_obligation` | When |'));
-  for (const value of ['`mandatory`', '`admitted`', '`deferred`']) {
-    assert.ok(oblig.includes(value), `the obligation table must define ${value}`);
-  }
+  const obligations = env.split('\n').filter((l) => /^\| `(mandatory|deferred|admitted)` \|/.test(l));
+  assert.deepEqual(obligations.map((l) => l.split('|')[1].trim()), ['`mandatory`', '`deferred`'],
+    'the obligation set is closed: owed by default, or proven deferrable');
+  assert.match(obligations[0], /missing or contradictory \(fail-closed\)/);
 });
 
-test('record formats when pinned → all five literal field orders survive verbatim', () => {
+test('record formats when pinned → all three literal field orders survive verbatim', () => {
   assert.ok(
     rule.includes('[OUT_OF_SCOPE_DEFERRED] file:line | issue | suggested-ticket | <ISO8601>'),
     'OUT_OF_SCOPE_DEFERRED field order is a literal contract'
@@ -149,15 +122,7 @@ test('record formats when pinned → all five literal field orders survive verba
     'USER_SKIPPED field order is a literal contract'
   );
   assert.ok(
-    rule.includes('[OPPORTUNISTIC_BUDGET] class=<closed|micro|small> | ceiling=<closed|micro|small> | purpose=<FIX|FEATURE|REFACTOR|DOC|OTHER> | path_risk=<rule|none|unknown> | facts=<csv> | semantic=<contained|shared|rollout-sensitive|unknown> | base=<ref> | <ISO8601>'),
-    'OPPORTUNISTIC_BUDGET field order is a literal contract'
-  );
-  assert.ok(
-    rule.includes('[OPPORTUNISTIC_FIX] key=<file|canonical_issue> | severity=<P1|P2|Nit> | class=<micro|small> | relation=independent | source=<codex|toolkit|both|fallback:<agent>|self> | hunks=<file:hunk-range[,..]> | used=<findings>/<production-files> | <ISO8601>'),
-    'OPPORTUNISTIC_FIX field order is a literal contract'
-  );
-  assert.ok(
-    rule.includes('[OPPORTUNISTIC_DEFERRED] key=<file|canonical_issue> | severity=<P1|P2|Nit> | class=<closed|micro|small> | reason=<closed|no-open-fix-phase|footprint|exhausted|breaker> | relation=independent | source=<codex|toolkit|both|fallback:<agent>|self> | hunks=<file:hunk-range[,..]> | <ISO8601>'),
+    rule.includes('[OPPORTUNISTIC_DEFERRED] key=<file|canonical_issue> | severity=<P1|P2|Nit> | class=closed | reason=<closed|breaker> | relation=independent | source=<codex|toolkit|both|fallback:<agent>|self> | hunks=<file:hunk-range[,..]> | <ISO8601>'),
     'OPPORTUNISTIC_DEFERRED field order is a literal contract'
   );
   assert.match(section(contract, 'Records (reporting conventions)'), /no TTL, no hook parsing, no\npersistence|no TTL, no hook parsing, no persistence/,
@@ -232,24 +197,16 @@ test('circuit breaker when triggered → stops expansion only, defers candidates
   assert.equal(rows.length, 4, 'the breaker disposition table is closed: four rows');
   assert.deepEqual(rows.map((r) => r[0]), [
     'Independently out-of-scope (complete negative evidence)',
-    'in-scope (incl. `uncertain`) ∧ **owed**: (`fix_obligation=mandatory` ∧ ≥ blocking) ∨ `fix_obligation=admitted` at any severity',
+    'in-scope (incl. `uncertain`) ∧ **owed**: `fix_obligation=mandatory` ∧ ≥ blocking',
     'in-scope ∧ ≥ blocking ∧ `fix_obligation=deferred`',
-    'in-scope ∧ sub-threshold ∧ not `admitted`',
+    'in-scope ∧ sub-threshold',
   ], 'the four remaining-finding classes, in this order');
   // What the breaker escalates is what the change OWES. An owed blocking finding still cannot be
   // deferred — that is E2, unchanged. A proven candidate the change never owed is recorded, not
   // escalated: routing it to E2 would ask a human to re-scope a task over a defect it does not owe.
   assert.match(rows[1][1], /\*\*Must not be deferred\*\*/, 'an owed in-scope blocker survives the breaker');
   assert.match(rows[1][1], /human exit E2/);
-  // The partition must be total over owed findings. An admitted P2 under `standard` is owed but
-  // sub-threshold: with the owed row bounded by severity it would match no row at all — neither an
-  // E2 route nor a lawful deferral — and silently leave the gate. The owed row therefore carries
-  // the admitted disjunct unbounded by severity, and the sub-threshold row excludes admitted.
-  assert.match(rows[1][0], /`fix_obligation=admitted` at any severity/,
-    'the owed breaker row must cover an admitted finding whatever its severity');
-  assert.match(rows[3][0], /not `admitted`/, 'the sub-threshold row must exclude admitted');
-  assert.match(rows[3][1], /covered by the owed row above, never by this one/,
-    'the sub-threshold row must say where an admitted finding goes instead');
+  assert.match(rows[3][1], /Stays in the report/, 'a sub-threshold finding is not dropped');
   assert.match(rows[2][1], /\[OPPORTUNISTIC_DEFERRED\]/, 'a breaker-deferred candidate is recorded');
   assert.match(rows[2][1], /reason=breaker/, 'the deferral names the breaker as its reason');
   assert.match(rows[2][1], /does not reach E2/, 'a candidate never escalates to the human exit');
@@ -340,10 +297,8 @@ test('resident guard when read → the seven semantics survive resident, and poi
   assert.match(guard, /Opportunistic candidates/, 'the candidate class must be resident');
   assert.match(guard, /change_relation=independent/, 'the independence requirement must be resident');
   assert.match(guard, /Deferral is not dismissal/, 'deferral-≠-dismissal must be resident');
-  assert.match(guard, /owed \*\*for that phase, whatever its\s+severity\*\*/,
-    'phase-scoped admission must be resident');
-  assert.match(guard, /no obligation is carried across rounds/, 'the no-carry rule must be resident');
-  assert.match(guard, /it is `closed`/, 'the interim closed envelope must be resident');
+  assert.match(guard, /no\s+obligation is carried across rounds/, 'the no-carry rule must be resident');
+  assert.match(guard, /A candidate never opens or extends a fix round/, 'no opportunistic-only round, resident');
   // `rules/discretion.md` § File Baselines binds these three to THIS file by name, so the pin has
   // to be on the resident copy. Repointing this suite's other assertions to the contract removed
   // the only guard on their residency: deleting them from the guard left every suite green, where
@@ -362,8 +317,6 @@ const MOVED_TO_CONTRACT = ['Gate Derivation', 'Circuit Breaker', 'scope_reason',
 const RESIDENT_ONLY = [
   '[OUT_OF_SCOPE_DEFERRED] file:line',
   '[USER_SKIPPED] key=<file',
-  '[OPPORTUNISTIC_BUDGET] class=<closed',
-  '[OPPORTUNISTIC_FIX] key=<file',
   '[OPPORTUNISTIC_DEFERRED] key=<file',
 ];
 
@@ -375,7 +328,7 @@ test('resident guard when it defers → it names the contract file that carries 
   // re-adding a `## Gate Derivation` section to the resident rule passes the whole suite — the
   // split-brain this extraction exists to prevent, reachable with nothing red.
   assert.equal(MOVED_TO_CONTRACT.length, 4, 'the move-not-copy list must not shrink');
-  assert.equal(RESIDENT_ONLY.length, 5, 'the resident-only list must not shrink');
+  assert.equal(RESIDENT_ONLY.length, 3, 'the resident-only list must not shrink');
   for (const moved of MOVED_TO_CONTRACT) {
     assert.ok(!rule.includes(moved), `"${moved}" must live in the contract only, not in both`);
   }
@@ -394,51 +347,35 @@ test('resident guard when it defers → it names the contract file that carries 
 // Until this test existed, reverting every change in fix-all-issues.md left the suite green — so
 // the file that actually tells an executor what to fix was the one nothing guarded.
 
-test('fix-all-issues when read → the obligation is owed-scoped and admitted survives the threshold', () => {
+test('fix-all-issues when read → the obligation is owed-scoped and every deferral is bounded', () => {
   // Preamble: the sentence an executor reads first.
   assert.match(fixAll, /Every \*owed\* in-scope blocking issue gets fixed/,
     'the headline obligation must be owed-scoped');
   assert.match(fixAll, /only a proven causal-independence classification followed by a recorded `\[OPPORTUNISTIC_DEFERRED\]` does/,
     '"pre-existing" alone must still not remove the obligation');
-  // The scope paragraph must not re-bound the obligation by severity alone — that is the
-  // contradiction that lets an admitted P2 be dropped after the mandatory P1 is fixed.
-  assert.match(fixAll, /`fix_obligation=mandatory` at or above the tier's blocking severity, \*\*plus\*\* every `fix_obligation=admitted` finding at any severity/,
-    'the obligation definition must carry the admitted disjunct unbounded by severity');
+  assert.match(fixAll, /\(including `uncertain`, which fail-closed reads as in-scope\): `fix_obligation=mandatory` at or above the tier's blocking severity\./,
+    'the obligation definition carries uncertain findings and the severity bound');
 
   // The exception table: the new row, and the two rows it must not silently widen.
   const exceptions = section(fixAll, 'Exceptions');
-  assert.match(exceptions, /\| Opportunistic budget deferral \|/,
+  assert.match(exceptions, /\| Opportunistic deferral \|/,
     'the opportunistic deferral exception row must exist');
-  const row = exceptions.split('\n').find((l) => l.startsWith('| Opportunistic budget deferral'));
+  const row = exceptions.split('\n').find((l) => l.startsWith('| Opportunistic deferral'));
   assert.match(row, /\[OPPORTUNISTIC_DEFERRED\]/, 'the row names its record');
   for (const never of ['origin=in-diff', 'branch-introduced', '`uncertain`',
     'change_relation=affected', 'P0', 'security', 'data-integrity']) {
     assert.ok(row.includes(never), `the never-applies list must name ${never}`);
   }
-  assert.match(row, /already `admitted`, which is owed at any severity/,
-    'an admitted finding must not be deferrable through this exception');
-  // Record selection is severity × obligation here too, or a standard-tier independent P2 is
-  // logged under the wrong disposition by the file an executor reads first.
-  assert.match(row, /`\[OPPORTUNISTIC_DEFERRED\]` when at or above the tier's blocking severity; a sub-threshold non-admitted candidate keeps `\[NIT_DEFERRED\]` \(one record per finding, never both\)/,
-    'the exception row must choose the record by severity');
-  // The below-threshold exception is where an admitted P2 would otherwise escape.
-  const below = exceptions.split('\n').find((l) => l.startsWith("| Below the tier's blocking severity"));
-  assert.match(below, /\*\*Not available to a `fix_obligation=admitted` finding\*\*/,
-    'the below-threshold exception must exclude admitted findings');
+  assert.match(row, /`\[OPPORTUNISTIC_DEFERRED\]` when at or above the tier's blocking severity; below it the report line is the record/,
+    'one record per finding, chosen by severity');
 
   // Precedence: the closing paragraph must agree with the preamble.
   const precedence = section(fixAll, 'Precedence');
   assert.match(precedence, /\*\*in-scope, owed\*\* findings/, 'precedence is owed-scoped');
-  // The resident expansion must match the canonical predicate exactly: the severity bound belongs
-  // to `mandatory` alone. Dropping it here made a mandatory P2 owed under `standard`, manufacturing
+  // Dropping the severity bound here once made a mandatory P2 owed under `standard`, manufacturing
   // blocking work — the mirror of the escape the rest of this suite guards against.
-  assert.match(precedence, /`fix_obligation=mandatory` \*\*at or above the tier's blocking severity\*\*, or `fix_obligation=admitted` at \*\*any\*\* severity/,
-    'the resident expansion must carry the severity bound on mandatory only');
-  assert.match(precedence, /the severity bound applies to `mandatory` alone, exactly as in the preamble above/,
-    'the two resident copies must agree by construction');
-  assert.match(precedence, /except an `admitted` one/,
-    'the NIT_DEFERRED sentence must carve out admitted findings');
-  // Record selection in the Precedence paragraph too — an executor may read only this section.
-  assert.match(precedence, /`\[OPPORTUNISTIC_DEFERRED\]` \*\*when at or above the blocking line\*\* and with `\[NIT_DEFERRED\]` below it \(one record per finding, never both\)/,
-    'the Precedence paragraph must choose the record by severity, one per finding');
+  assert.match(precedence, /`fix_obligation=mandatory` \*\*at or above the tier's blocking severity\*\*/,
+    'the obligation keeps its severity bound');
+  assert.match(precedence, /findings below the blocking line stay in the report/, 'sub-threshold findings are kept, not dropped');
+  assert.match(precedence, /candidate at or above it is deferred with `\[OPPORTUNISTIC_DEFERRED\]`/);
 });
