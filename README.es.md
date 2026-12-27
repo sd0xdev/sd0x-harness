@@ -29,7 +29,7 @@ Control plane completo en Claude Code. Distribución solo de skills para Codex C
 /project-setup
 ```
 
-Un solo comando autodetecta framework, package manager, base de datos, entry points y scripts. Instala un subconjunto de rules y hooks; el plugin completo incluye 16 rules + 7 hooks. Usa `--lite` para solo configurar CLAUDE.md (sin rules/hooks).
+Un solo comando autodetecta framework, package manager, base de datos, entry points y scripts. Instala los 16 archivos de rules (13 reglas gestionadas y 3 plantillas de override que editas tú) y 7 hooks. Usa `--lite` para solo configurar CLAUDE.md (sin rules/hooks).
 
 ```bash
 # Codex CLI / Cursor / Windsurf / Aider — solo skills
@@ -50,7 +50,7 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | Kernel AGENTS.md + hook commit-msg (la puerta pre-push es opt-in) |
 <!-- END:INSTALL-COVERAGE -->
 
-**Requisitos**: Claude Code 2.1+ | Node.js 18+ | `jq` (`pre-edit-guard` y `post-edit-format` procesan el payload del hook con él — sin `jq` ambos terminan con código 0, así que la protección de rutas sensibles y el formateo automático quedan desactivados en silencio) | [Codex CLI](https://github.com/openai/codex) (opcional para instalar el plugin; es el reviewer por defecto de los gates de review `/codex-*` — ante `codex_fail` — que el `start` o el `resume` del adaptador terminen con código 1, y nada más — un reviewer de respaldo consciente del contrato asume el gate con el mismo mecanismo, fail-closed según el contrato de cada familia y registrando `[REVIEWER_FALLBACK]`; si falta el adaptador, hay un error de configuración, la ejecución no concluye o falla un `alloc`/`cleanup`, no se despacha ningún respaldo, no se registra marcador alguno y el gate queda abierto; solo cuando ningún revisor alternativo produce un veredicto válido la review emite `⚠️ Need Human` en lugar de un veredicto)
+**Requisitos**: Claude Code 2.1+ | Node.js 18+ | `jq` (`pre-edit-guard`, `pre-bash-codex-launch-guard` y `post-edit-format` procesan el payload del hook con él — sin `jq` los tres terminan con código 0, así que la protección de rutas sensibles, la de lanzamiento de Codex y el formateo automático quedan desactivados en silencio) | [Codex CLI](https://github.com/openai/codex) (opcional para instalar el plugin; es el reviewer por defecto de los gates de review `/codex-*` — ante `codex_fail` — que el `start` o el `resume` del adaptador terminen con código 1, y nada más — un reviewer de respaldo consciente del contrato asume el gate con el mismo mecanismo, fail-closed según el contrato de cada familia y registrando `[REVIEWER_FALLBACK]`; si falta el adaptador, hay un error de configuración, la ejecución no concluye o falla un `alloc`/`cleanup`, no se despacha ningún respaldo, no se registra marcador alguno y el gate queda abierto; solo cuando ningún revisor alternativo produce un veredicto válido la review emite `⚠️ Need Human` en lugar de un veredicto)
 
 ### Configuración de Codex exec
 
@@ -71,7 +71,7 @@ un comando de shell: escrito en una terminal intentaría ejecutar una ruta absol
 
 El paso 2 es opcional: la primera revisión que necesite el adaptador lo instala automáticamente, con la misma búsqueda de tres niveles que `precommit-fast` usa para su runner. Ejecútalo de forma explícita solo si prefieres que la instalación no ocurra durante una revisión.
 
-**El modelo y el esfuerzo de razonamiento viven ahora en un perfil de Codex, no en un comando de registro.** Indica uno en `rules/auto-loop-project.md`:
+**El modelo y el esfuerzo de razonamiento viven ahora en un perfil de Codex, no en un comando de registro.** Indica uno en `.claude/rules/auto-loop-project.md`:
 
 ```markdown
 ## Codex Profile
@@ -124,6 +124,19 @@ v4 cambió *quién elige el camino*: el modelo decide la ruta dentro de un conju
 Lo que cada Anchor prohíbe o autoriza no cambió, y el review, `/precommit` y el review de documentación se ejecutan exactamente cuando antes.
 
 **Actualizar un proyecto ya instalado**: actualiza el plugin, ejecuta `/install-rules --all` y copia § Contract Triggers del `CLAUDE.template.md` del plugin a `.claude/CLAUDE.md`. No hace falta editar ningún `*-project.md`. La correspondencia 4.x → 5.0 bloque por bloque y la medición antes/después están en [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand).
+
+### Novedades de 5.5: menos reglas que leer en el trabajo habitual
+
+Claude resuelve las decisiones reversibles y de bajo riesgo sin preguntar ni dejar un registro de desviación, y sigue avisando cuando una desviación importa. Los contratos largos se leen solo cuando corresponden. Texto de instrucciones que prescribe una ruta habitual, en caracteres:
+
+| Ruta habitual, primera ronda | 5.4.0 | 5.5.0 | Cambio |
+|---|---:|---:|---:|
+| `/codex-review-fast`: nada fuera de alcance, incierto ni aplazado | 161,202 | 127,550 | −20.9% |
+| `/codex-review-doc`: sin división ni exención que juzgar | 83,931 | 75,124 | −10.5% |
+
+Esto mide el texto que se lee. No es una mejora de velocidad, y la comparación de abajo midió v5.4.0, no 5.5.
+
+**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work) (en inglés).
 
 ### Comparación sin el plugin
 
@@ -337,7 +350,7 @@ Escenarios reales que muestran qué habilidades combinar y en qué orden.
 |-----------|-------|------|
 | Primer día en un repositorio | `/project-setup` → `/repo-intake` → `/next-step` | [→](docs/cookbook/first-day.md) |
 | Implementar una nueva funcionalidad | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | [→](docs/cookbook/new-feature.md) |
-| Resolver comentarios de review de PR | `/load-pr-review` → corregir → `/codex-review-fast` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
+| Resolver comentarios de review de PR | `/load-pr-review` → corregir → `/codex-review-fast` → `/precommit` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
 | Revisión de seguridad pre-merge | `/codex-security` → `/dep-audit` → `/risk-assess` → `/pre-pr-audit` | [→](docs/cookbook/security-pre-merge.md) |
 | **Destacado:** Validar dirección | `/deep-research` → `/best-practices` → `/feasibility-study` → `/codex-brainstorm` | [→](docs/cookbook/validate-direction.md) |
 | **Destacado:** Diseño adversarial | `/codex-brainstorm` (debate adversarial) → `/codex-architect` | [→](docs/cookbook/adversarial-design.md) |
@@ -604,6 +617,12 @@ flowchart LR
 
 Es un control y una visualización, **no un límite de seguridad** — production sigue protegido por tus credenciales. Diseño y tests: [docs/features/agent-control-plane-mod/](docs/features/agent-control-plane-mod/) ·
 [mods/agentctl/README.md](mods/agentctl/README.md).
+
+## Opcional: Codex Dev Team
+
+[Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) es un skill público e independiente de Codex para dirigir sesiones de Claude Code desde una sola conversación de Codex. Se invoca en Codex como `$codex-dev-team`. Codex gestiona el objetivo, el alcance y la aceptación según escenarios de uso; Claude elige cómo hacerlo y usa este plugin para implementar, probar y revisar.
+
+Es opcional, e instalar sd0x-dev-flow nunca lo instala. Si lo usas, **cada proyecto de destino necesita este harness**: instala allí el plugin de Claude Code y ejecuta `/project-setup`. La instalación de solo skills con `npx skills add` no basta.
 
 ## Arquitectura
 

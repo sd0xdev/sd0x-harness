@@ -29,7 +29,7 @@ Claude Code에서는 전체 control plane을 제공합니다. Codex CLI와 기�
 /project-setup
 ```
 
-하나의 명령어로 프레임워크, 패키지 매니저, 데이터베이스, 엔트리포인트, 스크립트를 자동 감지합니다. Rules와 Hooks의 서브셋을 설치하며, 전체 플러그인에는 16개 Rules + 7개 Hooks가 포함됩니다. `--lite`를 사용하면 CLAUDE.md만 설정합니다 (Rules/Hooks 스킵).
+하나의 명령어로 프레임워크, 패키지 매니저, 데이터베이스, 엔트리포인트, 스크립트를 자동 감지합니다. 16개 rule 파일 전부(관리 대상 규칙 13개와 직접 편집하는 오버라이드 템플릿 3개)와 7개 Hooks를 설치합니다. `--lite`를 사용하면 CLAUDE.md만 설정합니다 (Rules/Hooks 스킵).
 
 ```bash
 # Codex CLI / Cursor / Windsurf / Aider — skills만
@@ -50,7 +50,7 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | AGENTS.md 커널 + commit-msg hook (pre-push 게이트는 opt-in) |
 <!-- END:INSTALL-COVERAGE -->
 
-**요구 사항**: Claude Code 2.1+ | Node.js 18+ | `jq`(`pre-edit-guard`와 `post-edit-format`이 hook 페이로드를 이것으로 파싱합니다 — `jq`가 없으면 둘 다 exit 0 하므로, 민감 경로 가드와 자동 포매팅이 조용히 꺼집니다) | [Codex CLI](https://github.com/openai/codex)(플러그인 설치에는 선택 사항입니다. `/codex-*` 리뷰 게이트의 기본 리뷰어이며, `codex_fail`(어댑터의 `start` 또는 `resume` exit 1)일 때만 컨트랙트를 인지하는 폴백 리뷰어가 같은 메커니즘으로 게이트를 이어받아 패밀리 컨트랙트에 따라 fail-closed로 동작하고 `[REVIEWER_FALLBACK]`을 기록합니다. 어댑터를 찾지 못했거나 설정 오류이거나 실행이 끝나지 않았거나 `alloc`/`cleanup`이 실패한 경우에는 폴백을 보내지 않고, 마커도 기록하지 않으며, 게이트를 열어 둡니다. 모든 대체 리뷰어가 유효한 판정을 내리지 못한 경우에만 리뷰가 판정 대신 `⚠️ Need Human`을 냅니다)
+**요구 사항**: Claude Code 2.1+ | Node.js 18+ | `jq`(`pre-edit-guard`, `pre-bash-codex-launch-guard`, `post-edit-format`이 hook 페이로드를 이것으로 파싱합니다 — `jq`가 없으면 셋 다 exit 0 하므로, 민감 경로 가드, Codex 실행 가드, 자동 포매팅이 조용히 꺼집니다) | [Codex CLI](https://github.com/openai/codex)(플러그인 설치에는 선택 사항입니다. `/codex-*` 리뷰 게이트의 기본 리뷰어이며, `codex_fail`(어댑터의 `start` 또는 `resume` exit 1)일 때만 컨트랙트를 인지하는 폴백 리뷰어가 같은 메커니즘으로 게이트를 이어받아 패밀리 컨트랙트에 따라 fail-closed로 동작하고 `[REVIEWER_FALLBACK]`을 기록합니다. 어댑터를 찾지 못했거나 설정 오류이거나 실행이 끝나지 않았거나 `alloc`/`cleanup`이 실패한 경우에는 폴백을 보내지 않고, 마커도 기록하지 않으며, 게이트를 열어 둡니다. 모든 대체 리뷰어가 유효한 판정을 내리지 못한 경우에만 리뷰가 판정 대신 `⚠️ Need Human`을 냅니다)
 
 ### Codex exec 설정
 
@@ -71,7 +71,7 @@ codex --version
 
 2단계는 선택 사항입니다. 어댑터가 필요한 첫 리뷰가 `precommit-fast` 가 러너에 사용하는 것과 같은 3단계 조회로 자동 설치합니다. 설치가 리뷰 도중에 일어나지 않기를 원할 때만 직접 실행하세요.
 
-**모델과 추론 강도는 이제 등록 명령이 아니라 Codex 프로필에 있습니다.** `rules/auto-loop-project.md` 에 이름을 지정합니다:
+**모델과 추론 강도는 이제 등록 명령이 아니라 Codex 프로필에 있습니다.** `.claude/rules/auto-loop-project.md` 에 이름을 지정합니다:
 
 ```markdown
 ## Codex Profile
@@ -124,6 +124,19 @@ v4가 바꾼 것은 *누가 경로를 고르는가*입니다. 모델은 닫힌 a
 각 Anchor가 금지하거나 허용하는 내용은 바뀌지 않았고, 리뷰·`/precommit`·문서 리뷰도 이전과 같은 시점에 실행됩니다.
 
 **설치된 프로젝트 업그레이드**: 플러그인을 업데이트하고 `/install-rules --all`을 실행한 뒤, 플러그인의 `CLAUDE.template.md`에 있는 § Contract Triggers를 `.claude/CLAUDE.md`에 복사하세요. `*-project.md`는 수정할 필요가 없습니다. 블록별 4.x → 5.0 대응과 전후 측정값은 [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand)에 있습니다.
+
+### 5.5의 새로운 점: 일반 작업에서 읽는 규칙 감소
+
+되돌릴 수 있는 저위험 선택은 묻거나 이탈 기록을 남기지 않고 Claude가 결정합니다. 중요한 이탈은 계속 설명합니다. 긴 contract는 해당될 때만 읽습니다. 일반 경로에서 읽도록 정해진 지시 텍스트(문자 수):
+
+| 일반 경로, 첫 라운드 | 5.4.0 | 5.5.0 | 변화 |
+|---|---:|---:|---:|
+| `/codex-review-fast`: 범위 밖, 범위 불명확, 미룰 항목 없음 | 161,202 | 127,550 | −20.9% |
+| `/codex-review-doc`: 분할이나 예외 판단 없음 | 83,931 | 75,124 | −10.5% |
+
+이것은 읽을 텍스트의 양이며 속도 향상이 아닙니다. 아래 비교는 5.5가 아니라 v5.4.0을 측정한 것입니다.
+
+**이전 5.x에서 업그레이드**: 플러그인을 업데이트하고 `/install-rules --all`을 실행하세요. 수정하지 않은 규칙은 업데이트되고, 사용자만 수정한 규칙은 유지되며, 양쪽에서 바뀐 규칙은 먼저 묻습니다. `*-project.md`는 절대 덮어쓰지 않습니다. 자세한 내용은 [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)(영어)에 있습니다.
 
 ### 플러그인이 없을 때와의 비교
 
@@ -337,7 +350,7 @@ flowchart TD
 |----------|------|------|
 | 레포지토리 온보딩 첫날 | `/project-setup` → `/repo-intake` → `/next-step` | [→](docs/cookbook/first-day.md) |
 | 새 기능 구현 | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | [→](docs/cookbook/new-feature.md) |
-| PR 리뷰 코멘트 반영 | `/load-pr-review` → 수정 → `/codex-review-fast` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
+| PR 리뷰 코멘트 반영 | `/load-pr-review` → 수정 → `/codex-review-fast` → `/precommit` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
 | 머지 전 보안 점검 | `/codex-security` → `/dep-audit` → `/risk-assess` → `/pre-pr-audit` | [→](docs/cookbook/security-pre-merge.md) |
 | **주요 콤보:** 방향성 검증 | `/deep-research` → `/best-practices` → `/feasibility-study` → `/codex-brainstorm` | [→](docs/cookbook/validate-direction.md) |
 | **주요 콤보:** 적대적 설계 | `/codex-brainstorm` (적대적 토론) → `/codex-architect` | [→](docs/cookbook/adversarial-design.md) |
@@ -604,6 +617,12 @@ flowchart LR
 
 제어 및 표시 도구이며 **보안 경계가 아닙니다** — production은 여전히 사용자의 자격 증명으로 보호됩니다. 설계와 테스트: [docs/features/agent-control-plane-mod/](docs/features/agent-control-plane-mod/) ·
 [mods/agentctl/README.md](mods/agentctl/README.md).
+
+## 선택 사항: Codex Dev Team
+
+[Codex Dev Team](https://github.com/sd0xdev/codex-dev-team)은 하나의 Codex 대화에서 여러 Claude Code session을 관리하는 별도의 공개 Codex skill입니다. Codex에서 `$codex-dev-team`으로 호출합니다. Codex는 목표와 범위를 관리하고 사용 시나리오에 따라 인수 확인을 하며, Claude는 방법을 스스로 선택하고 이 플러그인으로 구현, 테스트, 리뷰를 수행합니다.
+
+선택 사항이며 sd0x-dev-flow를 설치해도 함께 설치되지 않습니다. 사용하려면 **모든 대상 프로젝트에 이 harness가 필요합니다**. 각 프로젝트에 Claude Code 플러그인을 설치하고 `/project-setup`을 실행하세요. `npx skills add`로 skill만 설치하는 것으로는 충분하지 않습니다.
 
 ## 아키텍처
 

@@ -29,7 +29,7 @@ Claude 在一組封閉、由測試釘死的 anchor 集合內擁有裁量權。�
 /project-setup
 ```
 
-一個指令自動偵測 framework、package manager、資料庫、entry point 和 script 指令。安裝部分 rules 與 hooks；完整 plugin 包含 16 條 rules + 7 個 hooks。使用 `--lite` 僅設定 CLAUDE.md（跳過 rules/hooks）。
+一個指令自動偵測 framework、package manager、資料庫、entry point 和 script 指令。安裝全部 16 個 rule 檔（13 條受管理的規則，加上 3 個由你編輯的覆寫範本）與 7 個 hooks。使用 `--lite` 僅設定 CLAUDE.md（跳過 rules/hooks）。
 
 ```bash
 # Codex CLI / Cursor / Windsurf / Aider — 僅 skills
@@ -50,7 +50,7 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | AGENTS.md kernel + commit-msg hook（pre-push 護欄為 opt-in） |
 <!-- END:INSTALL-COVERAGE -->
 
-**需求**：Claude Code 2.1+ | Node.js 18+ | `jq`（`pre-edit-guard` 與 `post-edit-format` 用它解析 hook payload——沒有 `jq` 時兩者都直接 exit 0，敏感路徑防護與自動格式化等於默默關閉）| [Codex CLI](https://github.com/openai/codex)（安裝 plugin 可不裝；它是 `/codex-*` review gate 的預設 reviewer——僅在 `codex_fail`（adapter 的 `start` 或 `resume` exit 1）時，由契約感知的 fallback reviewer 以同一機制承接 gate，依 family contract fail-closed 並記錄 `[REVIEWER_FALLBACK]`；找不到 adapter、設定錯誤、執行未完成或 `alloc`/`cleanup` 失敗都不會派發 fallback，也不會記錄任何標記，gate 保持開啟；唯有所有備援 reviewer 都無法產生有效判定時，review 才輸出 `⚠️ Need Human` 而非 verdict）
+**需求**：Claude Code 2.1+ | Node.js 18+ | `jq`（`pre-edit-guard`、`pre-bash-codex-launch-guard` 與 `post-edit-format` 用它解析 hook payload——沒有 `jq` 時三者都直接 exit 0，敏感路徑防護、Codex 啟動防護與自動格式化等於默默關閉）| [Codex CLI](https://github.com/openai/codex)（安裝 plugin 可不裝；它是 `/codex-*` review gate 的預設 reviewer——僅在 `codex_fail`（adapter 的 `start` 或 `resume` exit 1）時，由契約感知的 fallback reviewer 以同一機制承接 gate，依 family contract fail-closed 並記錄 `[REVIEWER_FALLBACK]`；找不到 adapter、設定錯誤、執行未完成或 `alloc`/`cleanup` 失敗都不會派發 fallback，也不會記錄任何標記，gate 保持開啟；唯有所有備援 reviewer 都無法產生有效判定時，review 才輸出 `⚠️ Need Human` 而非 verdict）
 
 ### Codex exec 設定
 
@@ -71,7 +71,7 @@ codex --version
 
 第 2 步是選用的：第一次需要用到 adapter 的審查會自動安裝它，走的是 `precommit-fast` 為它的 runner 使用的同一套三層查找。如果你不希望安裝動作發生在審查過程中，就先手動執行。
 
-**模型與推理強度現在寫在 Codex profile 裡，而不是註冊指令上。** 在 `rules/auto-loop-project.md` 指定一個：
+**模型與推理強度現在寫在 Codex profile 裡，而不是註冊指令上。** 在 `.claude/rules/auto-loop-project.md` 指定一個：
 
 ```markdown
 ## Codex Profile
@@ -124,6 +124,19 @@ v4 改變的是*由誰決定路徑*：模型在一組封閉的 anchor 之內自�
 每條 Anchor 禁止或授權的事項都沒有改變，審查、`/precommit` 與文件審查的執行時機也和以前一樣。
 
 **已安裝專案的升級方式**：更新外掛、執行 `/install-rules --all`，再把外掛 `CLAUDE.template.md` 裡的 § Contract Triggers 複製到 `.claude/CLAUDE.md`。不需要修改任何 `*-project.md`。每個區塊的 4.x → 5.0 對照與前後量測請見 [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand)。
+
+### 5.5 新增：日常工作要讀的規則更少
+
+可逆、低風險的選擇由 Claude 直接決定，不必詢問，也不必填偏離紀錄；真正重要的偏離仍會說明。長 contract 只在適用時才讀。一般路徑規定要讀的指示文字（字元數）：
+
+| 一般路徑，第一輪 | 5.4.0 | 5.5.0 | 變化 |
+|---|---:|---:|---:|
+| `/codex-review-fast`：沒有範圍外、範圍不明或要延後的項目 | 161,202 | 127,550 | −20.9% |
+| `/codex-review-doc`：不涉及拆檔或豁免 | 83,931 | 75,124 | −10.5% |
+
+這裡計算的是要讀的文字量，不是速度提升；下方比較測的是 v5.4.0，不是 5.5。
+
+**從較早的 5.x 升級**：更新外掛，再執行 `/install-rules --all`。沒改過的規則會更新，只有你改過的會保留，兩邊都改過的會先詢問，`*-project.md` 絕不會被覆寫。詳見 [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)（英文）。
 
 ### 與不裝外掛的比較
 
@@ -337,7 +350,7 @@ flowchart TD
 |------|------|------|
 | 第一天進入新 repo | `/project-setup` → `/repo-intake` → `/next-step` | [→](docs/cookbook/first-day.md) |
 | 實作新功能 | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | [→](docs/cookbook/new-feature.md) |
-| 處理 PR 審查意見 | `/load-pr-review` → 修正 → `/codex-review-fast` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
+| 處理 PR 審查意見 | `/load-pr-review` → 修正 → `/codex-review-fast` → `/precommit` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
 | 合併前安全審查 | `/codex-security` → `/dep-audit` → `/risk-assess` → `/pre-pr-audit` | [→](docs/cookbook/security-pre-merge.md) |
 | **精選組合：** 驗證方向 | `/deep-research` → `/best-practices` → `/feasibility-study` → `/codex-brainstorm` | [→](docs/cookbook/validate-direction.md) |
 | **精選組合：** 對抗式設計 | `/codex-brainstorm`（對抗式辯論）→ `/codex-architect` | [→](docs/cookbook/adversarial-design.md) |
@@ -604,6 +617,12 @@ flowchart LR
 
 它是控制與顯示工具，**不是安全邊界** — production 仍由你的憑證保護。設計與測試：[docs/features/agent-control-plane-mod/](docs/features/agent-control-plane-mod/) ·
 [mods/agentctl/README.md](mods/agentctl/README.md)。
+
+## 選用：Codex Dev Team
+
+[Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) 是另一個公開的 Codex skill，讓你從一個 Codex 對話管理多個 Claude Code session，在 Codex 裡以 `$codex-dev-team` 呼叫。Codex 管理目標、範圍，並依使用情境驗收；Claude 自行選擇做法，並用本外掛實作、測試與審查。
+
+這是選配，安裝 sd0x-dev-flow 不會一併安裝它。如果要使用，**每個目標專案都必須安裝本 harness**：在該專案安裝 Claude Code 外掛並執行 `/project-setup`。只用 `npx skills add` 安裝技能並不夠。
 
 ## 架構
 

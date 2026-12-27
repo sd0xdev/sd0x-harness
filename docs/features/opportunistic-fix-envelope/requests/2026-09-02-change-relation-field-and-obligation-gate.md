@@ -4,6 +4,7 @@
 > **Created**: 2026-09-02
 > **Status**: Candidate Complete
 > **Note**: Work item 1 of 5 in the tech spec's § 5. Lands first because it closes the "always mandatory" hole with contract text and tests alone — no envelope latch, no config change, no script.
+> **Outcome note (2026-12-27)**: 5.5.0 removed the never-enabled `admitted` state, `[OPPORTUNISTIC_BUDGET]` and `[OPPORTUNISTIC_FIX]`. The criteria below that name them record what this ticket shipped, not the current contract; `mandatory`, `deferred` and `change_relation` remain.
 > **Priority**: P1
 > **Tech Spec**: [2-tech-spec.md](../2-tech-spec.md) <- § 3.3 is the contract this ticket implements
 > **Intent**: [intent-opportunistic-fix-envelope.md](../intent-opportunistic-fix-envelope.md) <- INV-001, INV-004, INV-005 bind this ticket

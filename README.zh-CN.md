@@ -29,7 +29,7 @@ Claude 在一个封闭、由测试钉住的 anchor 集合之内拥有自由裁�
 /project-setup
 ```
 
-一个命令自动检测框架、包管理器、数据库、入口文件和脚本命令。安装部分 rules 和 hooks；完整插件包含 16 条 rules + 7 个 hooks。使用 `--lite` 仅配置 CLAUDE.md（跳过 rules/hooks）。
+一个命令自动检测框架、包管理器、数据库、入口文件和脚本命令。安装全部 16 个 rule 文件（13 条受管理的规则，加上 3 个由你编辑的覆盖模板）和 7 个 hooks。使用 `--lite` 仅配置 CLAUDE.md（跳过 rules/hooks）。
 
 ```bash
 # Codex CLI / Cursor / Windsurf / Aider — 仅 skills
@@ -50,7 +50,7 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | AGENTS.md kernel + commit-msg hook（pre-push 守卫为 opt-in） |
 <!-- END:INSTALL-COVERAGE -->
 
-**环境要求**：Claude Code 2.1+ | Node.js 18+ | `jq`（`pre-edit-guard` 与 `post-edit-format` 用它解析 hook payload——没有 `jq` 时两者都直接 exit 0，敏感路径防护与自动格式化等于悄悄关闭）| [Codex CLI](https://github.com/openai/codex)（安装 plugin 可不装；它是 `/codex-*` review gate 的默认 reviewer——仅在 `codex_fail`（adapter 的 `start` 或 `resume` exit 1）时，由契约感知的 fallback reviewer 以同一机制承接 gate，按 family contract fail-closed 并记录 `[REVIEWER_FALLBACK]`；找不到 adapter、配置错误、执行未完成或 `alloc`/`cleanup` 失败都不会派发 fallback，也不会记录任何标记，gate 保持开启；只有当所有备用 reviewer 均无法给出有效判定时，review 才输出 `⚠️ Need Human` 而非 verdict）
+**环境要求**：Claude Code 2.1+ | Node.js 18+ | `jq`（`pre-edit-guard`、`pre-bash-codex-launch-guard` 与 `post-edit-format` 用它解析 hook payload——没有 `jq` 时三者都直接 exit 0，敏感路径防护、Codex 启动防护与自动格式化等于悄悄关闭）| [Codex CLI](https://github.com/openai/codex)（安装 plugin 可不装；它是 `/codex-*` review gate 的默认 reviewer——仅在 `codex_fail`（adapter 的 `start` 或 `resume` exit 1）时，由契约感知的 fallback reviewer 以同一机制承接 gate，按 family contract fail-closed 并记录 `[REVIEWER_FALLBACK]`；找不到 adapter、配置错误、执行未完成或 `alloc`/`cleanup` 失败都不会派发 fallback，也不会记录任何标记，gate 保持开启；只有当所有备用 reviewer 均无法给出有效判定时，review 才输出 `⚠️ Need Human` 而非 verdict）
 
 ### Codex exec 配置
 
@@ -71,7 +71,7 @@ codex --version
 
 第 2 步是可选的：第一次需要用到 adapter 的审查会自动安装它，使用的是 `precommit-fast` 为其 runner 采用的同一套三层查找。如果你不希望安装发生在审查过程中，就先手动执行。
 
-**模型与推理强度现在写在 Codex profile 里，而不是注册命令上。** 在 `rules/auto-loop-project.md` 指定一个：
+**模型与推理强度现在写在 Codex profile 里，而不是注册命令上。** 在 `.claude/rules/auto-loop-project.md` 指定一个：
 
 ```markdown
 ## Codex Profile
@@ -124,6 +124,19 @@ v4 改变的是*由谁决定路径*：模型在一个封闭的 anchor 集合之�
 每条 Anchor 禁止或授权的事项都没有改变，审查、`/precommit` 和文档审查的运行时机也与以前一致。
 
 **已安装项目的升级方式**：更新插件，运行 `/install-rules --all`，再把插件 `CLAUDE.template.md` 中的 § Contract Triggers 复制到 `.claude/CLAUDE.md`。无需修改任何 `*-project.md`。每个区块的 4.x → 5.0 对照与前后测量见 [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand)。
+
+### 5.5 新增：日常工作要读的规则更少
+
+可逆、低风险的选择由 Claude 直接决定，不必询问，也不必填写偏离记录；真正重要的偏离仍会说明。长 contract 只在适用时才读。一般路径规定要读的指示文本（字符数）：
+
+| 一般路径，第一轮 | 5.4.0 | 5.5.0 | 变化 |
+|---|---:|---:|---:|
+| `/codex-review-fast`：没有范围外、范围不明或要延后的项目 | 161,202 | 127,550 | −20.9% |
+| `/codex-review-doc`：不涉及拆分或豁免 | 83,931 | 75,124 | −10.5% |
+
+这里统计的是要读的文本量，不是速度提升；下方对比测的是 v5.4.0，不是 5.5。
+
+**从较早的 5.x 升级**：更新插件，再运行 `/install-rules --all`。没改过的规则会更新，只有你改过的会保留，两边都改过的会先询问，`*-project.md` 绝不会被覆盖。详见 [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)（英文）。
 
 ### 与不装插件的比较
 
@@ -337,7 +350,7 @@ flowchart TD
 |------|------|------|
 | 第一天上手新仓库 | `/project-setup` → `/repo-intake` → `/next-step` | [→](docs/cookbook/first-day.md) |
 | 实现新功能 | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | [→](docs/cookbook/new-feature.md) |
-| 处理 PR 审查意见 | `/load-pr-review` → 修复 → `/codex-review-fast` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
+| 处理 PR 审查意见 | `/load-pr-review` → 修复 → `/codex-review-fast` → `/precommit` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
 | 合并前安全检查 | `/codex-security` → `/dep-audit` → `/risk-assess` → `/pre-pr-audit` | [→](docs/cookbook/security-pre-merge.md) |
 | **精选组合：** 验证方向 | `/deep-research` → `/best-practices` → `/feasibility-study` → `/codex-brainstorm` | [→](docs/cookbook/validate-direction.md) |
 | **精选组合：** 对抗式设计 | `/codex-brainstorm`（对抗式辩论）→ `/codex-architect` | [→](docs/cookbook/adversarial-design.md) |
@@ -604,6 +617,12 @@ flowchart LR
 
 它是控制与显示工具，**不是安全边界** — production 仍由你的凭证保护。设计与测试：[docs/features/agent-control-plane-mod/](docs/features/agent-control-plane-mod/) ·
 [mods/agentctl/README.md](mods/agentctl/README.md)。
+
+## 可选：Codex Dev Team
+
+[Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) 是另一个公开的 Codex skill，让你从一个 Codex 对话管理多个 Claude Code session，在 Codex 里以 `$codex-dev-team` 调用。Codex 管理目标、范围，并按使用场景验收；Claude 自行选择做法，并用本插件实现、测试与审查。
+
+这是可选项，安装 sd0x-dev-flow 不会一并安装它。如果要使用，**每个目标项目都必须安装本 harness**：在该项目安装 Claude Code 插件并运行 `/project-setup`。只用 `npx skills add` 安装技能并不够。
 
 ## 架构
 

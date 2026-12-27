@@ -29,7 +29,7 @@ Claude Code ではフルコントロールプレーン。Codex CLI やその他�
 /project-setup
 ```
 
-1つのコマンドでフレームワーク、パッケージマネージャー、データベース、エントリポイント、スクリプトを自動検出します。ルールとフックのサブセットをインストールします。完全なプラグインには 16 ルール + 7 フックが含まれます。`--lite` で CLAUDE.md のみ設定（ルール/フックをスキップ）。
+1つのコマンドでフレームワーク、パッケージマネージャー、データベース、エントリポイント、スクリプトを自動検出します。16 のルールファイルすべて（管理対象のルール 13 と、自分で編集するオーバーライドテンプレート 3）と 7 つのフックをインストールします。`--lite` で CLAUDE.md のみ設定（ルール/フックをスキップ）。
 
 ```bash
 # Codex CLI / Cursor / Windsurf / Aider — スキルのみ
@@ -50,7 +50,7 @@ $codex-setup init
 | `$codex-setup init` | Codex CLI | AGENTS.md カーネル + commit-msg フック（pre-push ゲートはオプトイン） |
 <!-- END:INSTALL-COVERAGE -->
 
-**必要環境**: Claude Code 2.1+ | Node.js 18+ | `jq`（`pre-edit-guard` と `post-edit-format` が hook のペイロードをこれで解析します — `jq` が無いと両者とも exit 0 するため、センシティブパスのガードと自動フォーマットが黙って無効になります）| [Codex CLI](https://github.com/openai/codex)（プラグインのインストールには不要です。`/codex-*` レビューゲートの既定のレビューアーであり、`codex_fail`（アダプタの `start` または `resume` の exit 1）のときだけ、コントラクトを理解するフォールバックレビューアーが同じ仕組みでゲートを引き継ぎ、ファミリーコントラクトに従ってフェイルクローズドで動作し `[REVIEWER_FALLBACK]` を記録します。アダプタが見つからない場合・設定エラー・実行が完了しない場合・`alloc` / `cleanup` の失敗では、フォールバックを起動せず、マーカーも記録せず、ゲートは開いたままです。すべての担い手が尽きたときにのみ、レビューは判定の代わりに `⚠️ Need Human` を出します）
+**必要環境**: Claude Code 2.1+ | Node.js 18+ | `jq`（`pre-edit-guard`、`pre-bash-codex-launch-guard`、`post-edit-format` が hook のペイロードをこれで解析します — `jq` が無いと 3 つとも exit 0 するため、センシティブパスのガード、Codex 起動ガード、自動フォーマットが黙って無効になります）| [Codex CLI](https://github.com/openai/codex)（プラグインのインストールには不要です。`/codex-*` レビューゲートの既定のレビューアーであり、`codex_fail`（アダプタの `start` または `resume` の exit 1）のときだけ、コントラクトを理解するフォールバックレビューアーが同じ仕組みでゲートを引き継ぎ、ファミリーコントラクトに従ってフェイルクローズドで動作し `[REVIEWER_FALLBACK]` を記録します。アダプタが見つからない場合・設定エラー・実行が完了しない場合・`alloc` / `cleanup` の失敗では、フォールバックを起動せず、マーカーも記録せず、ゲートは開いたままです。すべての担い手が尽きたときにのみ、レビューは判定の代わりに `⚠️ Need Human` を出します）
 
 ### Codex exec のセットアップ
 
@@ -71,7 +71,7 @@ codex --version
 
 手順 2 は任意です。アダプタを必要とする最初のレビューが、`precommit-fast` がランナーに使うのと同じ三段階の探索で自動的にインストールします。インストールをレビューの最中に起こしたくない場合だけ、明示的に実行してください。
 
-**モデルと推論の深さは、登録コマンドではなく Codex プロファイルで指定します。** `rules/auto-loop-project.md` に名前を書きます:
+**モデルと推論の深さは、登録コマンドではなく Codex プロファイルで指定します。** `.claude/rules/auto-loop-project.md` に名前を書きます:
 
 ```markdown
 ## Codex Profile
@@ -124,6 +124,19 @@ v4 が変えたのは*誰が経路を選ぶか*です。モデルは閉じた An
 各 Anchor が禁止・承認する内容は変わっておらず、レビュー・`/precommit`・ドキュメントレビューもこれまでと同じタイミングで実行されます。
 
 **インストール済みプロジェクトのアップグレード**：プラグインを更新し、`/install-rules --all` を実行してから、プラグインの `CLAUDE.template.md` にある § Contract Triggers を `.claude/CLAUDE.md` にコピーしてください。`*-project.md` の編集は不要です。ブロックごとの 4.x → 5.0 の対応と前後の計測は [CHANGELOG.md](CHANGELOG.md#500--rules-load-on-demand) にあります。
+
+### 5.5 の新機能：通常の作業で読むルールを削減
+
+元に戻せる低リスクの選択は、確認も逸脱記録もなしに Claude が決めます。重要な逸脱は引き続き説明します。長い contract は該当するときだけ読みます。通常の経路で読むと定められた指示テキスト（文字数）：
+
+| 通常の経路、初回ラウンド | 5.4.0 | 5.5.0 | 変化 |
+|---|---:|---:|---:|
+| `/codex-review-fast`：スコープ外・スコープ不明・延期の項目なし | 161,202 | 127,550 | −20.9% |
+| `/codex-review-doc`：分割や例外の判断なし | 83,931 | 75,124 | −10.5% |
+
+これは読むテキストの量であり、速度の向上ではありません。下の比較で測定したのは v5.4.0 で、5.5 ではありません。
+
+**以前の 5.x からのアップグレード**：プラグインを更新し、`/install-rules --all` を実行します。編集していないルールは更新され、自分だけが編集したルールは保持され、両方で変更されたルールは確認を求められます。`*-project.md` が書き換えられることはありません。詳細は [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)（英語）にあります。
 
 ### プラグインなしとの比較
 
@@ -337,7 +350,7 @@ flowchart TD
 |----------|--------|------------|
 | リポジトリ初日 | `/project-setup` → `/repo-intake` → `/next-step` | [→](docs/cookbook/first-day.md) |
 | 新機能の実装 | `/feature-dev` → `/verify` → `/codex-test-review` → `/codex-review-fast` → `/precommit` | [→](docs/cookbook/new-feature.md) |
-| PR レビューコメントの対応 | `/load-pr-review` → 修正 → `/codex-review-fast` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
+| PR レビューコメントの対応 | `/load-pr-review` → 修正 → `/codex-review-fast` → `/precommit` → `/push-ci` | [→](docs/cookbook/pr-review-comments.md) |
 | マージ前のセキュリティチェック | `/codex-security` → `/dep-audit` → `/risk-assess` → `/pre-pr-audit` | [→](docs/cookbook/security-pre-merge.md) |
 | **注目コンボ：** 方向性の検証 | `/deep-research` → `/best-practices` → `/feasibility-study` → `/codex-brainstorm` | [→](docs/cookbook/validate-direction.md) |
 | **注目コンボ：** 敵対的設計 | `/codex-brainstorm`（敵対的ディベート）→ `/codex-architect` | [→](docs/cookbook/adversarial-design.md) |
@@ -604,6 +617,12 @@ flowchart LR
 
 これは制御と表示のための仕組みであり、**セキュリティ境界ではありません** — production は引き続きあなたの認証情報で守られます。設計とテスト：[docs/features/agent-control-plane-mod/](docs/features/agent-control-plane-mod/) ·
 [mods/agentctl/README.md](mods/agentctl/README.md)。
+
+## オプション：Codex Dev Team
+
+[Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) は、1 つの Codex の会話から複数の Claude Code セッションを管理するための、別の公開 Codex skill です。Codex では `$codex-dev-team` で呼び出します。Codex は目標とスコープを管理し、利用シナリオに基づいて受け入れを確認します。Claude は進め方を自分で選び、このプラグインで実装・テスト・レビューを行います。
+
+これはオプションで、sd0x-dev-flow をインストールしても一緒には入りません。使う場合は、**対象プロジェクトごとにこの harness が必要です**。各プロジェクトに Claude Code プラグインをインストールし、`/project-setup` を実行してください。`npx skills add` による skill だけのインストールでは不十分です。
 
 ## アーキテクチャ
 
