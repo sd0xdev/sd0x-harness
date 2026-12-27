@@ -117,7 +117,7 @@ sandbox 與 approval policy 由 adapter 為每次派送自行釘定，因此都�
 | 「以後做完就提交」 | 提交到本機的任務分支 |
 | 「以後做完就開 Draft PR」 | 推送、開一個 Draft PR，並確認該次提交的 CI 通過 |
 
-把「以後」換成「這次」就只適用於一個任務。之前選過的設定，或 5.6 之前啟用的自動提交，會一直有效到你更改為止。工作目錄原本就有改動時不會替你提交；選了 Draft PR 而 CI 失敗或讀不到時，任務會回報為未完成。選 Draft PR 會把變更與提交歷史送到遠端，可能觸發 CI 費用與通知；它不會合併、發版或部署。「不要推送」「只看就好」立即生效，也可以隨時問目前的設定或收回。
+把「以後」換成「這次」就只適用於一個任務。之前選過的設定，或 5.6 之前啟用的自動提交，會一直有效到你更改為止。工作目錄原本就有改動時不會替你提交；選了 Draft PR，但推送被拒絕（例如被 Claude Code 自己的權限設定擋下），或無法確認 CI 通過時，任務會回報為未完成。如果是這次改動弄壞 CI，任務會先嘗試修好，再推送到同一個 PR。只有選 Draft PR 才會推送：變更與提交歷史會送到遠端，可能觸發 CI 費用與通知。它不會推送到受保護的分支、強制推送、合併、發版或部署；這些都要你另外核准。「不要推送」「只看就好」立即生效，也可以隨時問目前的設定或收回。
 
 ## 適用場景
 
@@ -130,31 +130,36 @@ sandbox 與 approval policy 由 adapter 為每次派送自行釘定，因此都�
 
 ### 與不裝外掛的比較
 
-**三件小工作，各只交代一句話，Claude 裝不裝外掛都做對了。裝外掛多了獨立審查，Fable 5.2 對測試涵蓋邊界情況的評分也較高，但時間約為兩倍。**
+**三件小工作，各只交代一句話，Claude 裝不裝外掛都做對了。尚未發布的 5.6 候選版（`55adeea`）全程不用你回覆，也都留下可重跑的頁面測試，但時間是不裝外掛的兩倍多。**
 
-在既有網站上加三種網頁功能，每種做法各做兩次：每列 6 件，共 24 件。使用 Claude Opus 5.6，2026-12-27 完成。
+在既有網站上加三種網頁功能，每種做法各做兩次：每列 6 件，共 36 件。使用 Claude Opus 5.6，2026-12-27 完成。
 
-| 做法 | 平均實測／100 | 沒找使用者就做對 | 使用者必須回覆 | Fable 5.2 使用觀點／100 |
-|---|---:|---:|---:|---:|
-| 不裝外掛 | 100 | 6/6 | 0 次 | 83.8 |
-| 不裝外掛＋PM | 99.2 | 6/6 | 0 次 | 81.2 |
-| 5.5.0 | 100 | 5/6 | 1 次 | 78.3 |
-| 5.5.0＋PM | 100 | 6/6 | 0 次 | 76.8 |
+| 做法 | 檢查全部通過 | 使用者必須回覆 | 留下可重跑的頁面測試 | 平均耗時（分鐘） | Fable 5.2 使用體驗評分／100 |
+|---|---:|---:|---:|---:|---:|
+| 直接交辦 · 不裝外掛 | 6/6 | 0 次 | 0/6 | 3.1 | 79.2 |
+| 直接交辦 · 5.5.0 | 6/6 | 2 次 | 0/6 | 7.3 | 76.2 |
+| 直接交辦 · 5.6 候選版 | 6/6 | 0 次 | 6/6 | 6.7 | 80.8 |
+| 搭配 PM · 不裝外掛 | 6/6 | 0 次 | 0/6 | 3.5 | 79.7 |
+| 搭配 PM · 5.5.0 | 6/6 | 0 次 | 0/6 | 7.2 | 83.7 |
+| 搭配 PM · 5.6 候選版 | 6/6 | 0 次 | 6/6 | 7.6 | 78.7 |
 
-24 件都通過三項日常操作和三項額外邊界檢查。唯一一次使用者回覆，是 5.5.0 做完後跳出的提交選單。使用者由腳本模擬；兩列有 PM 的做法，PM 另外各回覆一次。「使用觀點」是一個模型對頁面好不好用的看法，不計入實測分數。
+使用者由腳本模擬。兩次回覆都是 5.5.0 做完後跳出的提交選單。「使用體驗評分」是一個模型對頁面好不好用的看法。
 
-- **能不能自己完成？** 這三件可以，不裝外掛也行。分數都貼近滿分，分不出哪種做法比較好。
-- **值不值得裝？** 小工作、你會自己驗收，這次不裝就夠。程式之後要交給別人維護，再考慮裝。Fable 5.2 看測試對邊界情況的涵蓋，滿分 10 分，有裝的兩組都是 8.0，不裝是 7.0，不裝但有 PM 是 6.3。代價是每件平均約 7.3 分鐘，不裝約 3.6 分鐘，使用觀點的分數也較低。
-- **什麼時候該先問你？** 答案只有你知道的時候。另一題沒說明店家系統收哪種檔案格式，沒有 PM 的兩組先問，一次就做對；有 PM 的兩組用猜的，第一次交的檔案匯不進去，拿到格式後才修好。每組只跑一次，不能說是 PM 造成的。這類資訊請直接寫進交辦內容。
+- **值不值得裝？** 小工作、你會自己驗收，這次不裝就夠。程式之後要交給別人維護，再考慮裝：裝外掛的每一件都經過獨立審查，候選版 12 件都留下可重跑的頁面測試。這次沒有證明它能做對更多功能。
+- **會不會比較省心？** 這次沒有證明。提交選單不見了，但候選版 12 件中仍有 11 件在結尾提出不必回覆的後續建議，過程訊息有 124 段；5.5.0 是 114 段，不裝外掛是 31 段。
+- **成品比較好用嗎？PM 有幫助嗎？** 有好有壞。Fable 5.2 的使用體驗評分，直接交辦時，候選版比 5.5.0 高，搭配 PM 時反而較低。有 PM 也沒有通過更多檢查。
+- **什麼時候該先問你？** 答案只有你知道的時候。另一題沒說明店家系統收哪種檔案格式。直接交辦的三組都先問，一次就做對。搭配 PM 時，不裝外掛和 5.5.0 用猜的，第一次交的檔案匯不進去；這個候選版有先問，但更早的 5.6 候選版也猜錯過。每組只跑一次。這類資訊請直接寫進交辦內容。
 
 這次的 PM 是在測試機上負責協調的 Codex，不是公開的 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team)。想嘗試類似的分工，推薦從它開始：由一個 Codex 對話管理多個 Claude Code session 的目標與驗收。它是選用的，這次沒有測它；每個目標專案都要完整安裝本外掛，所以裝了它也不會重現不裝外掛的那兩列（[說明](#選用codex-dev-team)）。
 
-這次沒有量真人花的時間；每題只做兩次，也不保證你會得到相同結果。[逐件結果、方法與限制](docs/benchmark-one-line.md)（英文）。
+這次沒有量真人花的時間，也沒有測真實的 GitHub 推送或 CI；每題只做兩次，不保證你會得到相同結果。[逐件結果、未通過的候選版、方法與限制](docs/benchmark-v5-6.md)（英文）。
 
 <details>
-<summary>先前用詳細規格做的兩輪：5.5.0、5.4.0 與不裝外掛</summary>
+<summary>先前幾輪：5.5.0、5.4.0 與不裝外掛</summary>
 
-這兩輪的任務和計分方式不同，分數不能和上表直接比較。
+**前一輪的一句話交辦**：同樣三題，另外做的 24 件，比較 5.5.0 與不裝外掛。全部通過日常操作和邊界檢查，平均 99.2 到 100 分。Fable 5.2 看測試對邊界情況的涵蓋，滿分 10 分，有裝的是 8.0，不裝是 7.0，不裝但有 PM 是 6.3；有裝的使用體驗評分較低。每件約 7.3 分鐘，不裝約 3.6 分鐘。這些不計入上表。[完整結果](docs/benchmark-one-line.md)（英文）。
+
+**詳細規格的兩輪**：這兩輪的任務和計分方式不同，分數不能和上表直接比較。
 
 三個任務，每種做法各跑一次，使用 Claude Opus 5.6 和很詳細的規格。比較在 2026-12-27 完成，18 件成品中有 6 件來自前一批。「PM 式交辦」另外要求說明風險、回報進度、附上證據，並走完適用的審查流程。
 
@@ -189,7 +194,7 @@ Claude 做事，Codex 檢查，無法復原的步驟留給你決定：
 | **Claude** | 安排並分批進行工作，決定何時審查、審多深。情況需要時可以不照預設規則走，影響重大時會說明 |
 | **Codex** | 獨立審查：自己讀專案，不會先拿到 Claude 的結論 |
 | **外掛** | 依檔案目前的內容，追蹤還欠哪些檢查；並守住一份專案設定無法放寬的規則清單。另有兩個選用的 git hook，在 commit 和 push 時檢查：`commit-msg` 由 `/codex-setup init` 安裝，`pre-push` 要另外啟用 |
-| **你** | push、commit 與 merge：每次都要你核准，除非你設定的目標或政策已預先允許 commit 或一般 push；另外還有明列的、必須停下來交給你的情況 |
+| **你** | push、commit 與 merge：每次都要你核准，除非你設定的目標、政策或選擇的任務終點已預先允許 commit 或一般 push；另外還有明列的、必須停下來交給你的情況 |
 
 這些不能放寬的規則稱為 **Anchor**，涵蓋安全、機密、資料完整性、破壞性 git 操作，以及必過的檢查。清單在 `rules/discretion.md`，刪掉任何一條，測試就會失敗。
 
@@ -234,10 +239,12 @@ Claude 做事，Codex 檢查，無法復原的步驟留給你決定：
 
 **實際執行前請注意**：`--force` 會直接換掉內容不同的腳本，不會合併你的修改。不論有沒有加，這兩個安裝指令都會清理退役檔案，並移除它們在設定檔中的項目，你改過的 hook 也一樣。
 
+**只有想讓任務自動提交時才需要**：提交要用到專案裡的四支腳本，通常放在 `.claude/scripts/`。5.6 的完整 `/project-setup` 會一併裝好。如果缺少其中任何一支（例如專案是更早設定的，或只裝了外掛），請先用 `/install-scripts --skill smart-commit --dry-run` 預覽，再拿掉 `--dry-run` 執行。內容不同的腳本會保留並列出：請逐一處理，不要一律加 `--force`，再把結果單獨提交。這不會安裝 Git hook。任務做完不提交的話，可以略過這一步。
+
 <details>
 <summary>完整步驟：預覽、備份、覆寫、檢查</summary>
 
-**專案裡的 scripts 與 hooks**：`/project-setup`、`/install-scripts` 和 `/install-hooks` 會把副本放進 `.claude/scripts/` 與 `.claude/hooks/`，skill 會優先使用其中的腳本副本，而不是外掛自帶的版本。`/install-rules` 不會更新它們，`/install-scripts --all` 遇到內容不同的檔案也會略過。如果你有這些副本：
+**專案裡的 scripts 與 hooks**：`/project-setup`、`/install-scripts` 和 `/install-hooks` 會把副本放進 `.claude/scripts/` 與 `.claude/hooks/`，多數 skill 會優先使用其中的腳本副本；任務交付與審查紀錄則使用外掛自帶的腳本。`/install-rules` 不會更新它們，`/install-scripts --all` 遇到內容不同的檔案也會略過。如果你有這些副本：
 
 1. **預覽。** `/install-scripts --all --dry-run` 只涵蓋核心腳本。如果另外安裝過某個 skill 的腳本，每個 skill 也要執行 `/install-scripts --skill <name> --dry-run`。hooks 則執行 `/install-hooks --all --dry-run`。預覽不會寫入任何檔案。
 2. **備份。** 把 `.claude/scripts/`、`.claude/hooks/`、`.claude/settings.json` 和 `.claude/settings.local.json` 複製到 repo 以外的私人位置。不要只靠 commit：`.claude/settings.local.json` 是個人設定，不該進版本控制，被忽略的檔案也不會包含在內。
@@ -274,7 +281,7 @@ flowchart LR
 
 Hooks 回報的是**事實，不是命令**：它們印出提醒與一行 `[AUTO_LOOP_STATE]` 事實（change class、各 plane 的 verdict 狀態），決定權在模型。什麼算 blocking 由 tier 決定（`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2）；低於該門檻的 findings 只記錄下來，loop 繼續往前，不再多開一輪。如果連續幾輪審查都關不掉 finding，loop 會自我診斷並做一次有界調整；明列的情況則交給你決定，見[分檔 Review](#功能亮點分檔-review)。
 
-沒有強制執行模式：每個 review 層 hook 都是以 exit 0 結束的提醒。建立 verdict 的是 reviewer 的報告。程式碼與文件審查的結果，由模型用 `node .claude/scripts/review-state.js note <plane> <pass|fail>` 記錄，這是 `/project-setup` 安裝的副本；`/precommit` 會自行記錄結果。只有針對目前檔案內容記錄的 `pass` 才會關掉提醒；記錄 `fail` 時提醒仍在，之後再修改，提醒也會重新出現。沒被記錄的 verdict 依然成立——只是提醒會一直響——而讓提醒安靜下來的誠實做法，是真的跑完 gate 並記下結果。review 層以外的護欄仍然保有牙齒：pre-edit-guard 仍會阻擋敏感路徑編輯（需要 `jq`，缺 jq 時護欄不會啟動），而已安裝的 git 層級護欄維持硬性（commit-msg-guard 由 `/codex-setup init` 安裝、pre-push-gate 為 opt-in）。
+沒有強制執行模式：每個 review 層 hook 都是以 exit 0 結束的提醒。建立 verdict 的是 reviewer 的報告。程式碼與文件審查的結果，由模型用外掛自帶的 `review-state.js note <plane> <pass|fail>` 記錄；`/precommit` 會自行記錄結果。只有針對目前檔案內容記錄的 `pass` 才會關掉提醒；記錄 `fail` 時提醒仍在，之後再修改，提醒也會重新出現。沒被記錄的 verdict 依然成立——只是提醒會一直響——而讓提醒安靜下來的誠實做法，是真的跑完 gate 並記下結果。review 層以外的護欄仍然保有牙齒：pre-edit-guard 仍會阻擋敏感路徑編輯（需要 `jq`，缺 jq 時護欄不會啟動），而已安裝的 git 層級護欄維持硬性（commit-msg-guard 由 `/codex-setup init` 安裝、pre-push-gate 為 opt-in）。
 
 第二位 reviewer 走 `/codex-review-branch --dual`，預設不啟用。Hook 與相依細節詳見 [docs/hooks.md](docs/hooks.md)。
 
@@ -690,7 +697,7 @@ sd0x-dev-flow 是一個 reference implementation。下表每一列都將一個�
 | # | Harness 子問題 | sd0x-dev-flow 實作 | 程式碼佐證 |
 |---|---------------|-------------------|-----------|
 | 1 | **Tool loop control** | Terminal completion invariant——change class 所需的每個 gate 都必須在最後一次編輯之後通過；何時、如何執行由模型決定 | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | 程式碼與文件的 verdict 由模型記錄（`node .claude/scripts/review-state.js note <plane> <pass\|fail>`），precommit 由 runner 記錄，都綁定 tree digest——一次編輯就會因 digest 改變而重新打開該 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）仍是行為層的訊號 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md)（§ Gate Sentinels、§ Enforcement） |
+| 2 | **Digest-bound reminder state** | 程式碼與文件的 verdict 由模型記錄（`review-state.js note <plane> <pass\|fail>`），precommit 由 runner 記錄，都綁定 tree digest——一次編輯就會因 digest 改變而重新打開該 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）仍是行為層的訊號 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md)（§ Gate Sentinels、§ Enforcement） |
 | 3 | **Context recovery across compaction** | SessionStart(compact) 後重新注入 git baseline（分支 + 未提交檔案）與欠著的 gate 提醒 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 種 hook 事件分派到 7 支腳本——4 支建議性提醒 hook、1 支自動格式化、2 支會阻擋的護欄（敏感路徑編輯；啟動方式錯誤的 Codex dispatch）（SessionStart 另外執行 `scripts/namespace-hint.sh`）:PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/)(7 支腳本)+ [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **工具權限預先核准** | Skill frontmatter 的 `allowed-tools` 列出免詢問即可使用的工具，不會封鎖其他工具 — 例如 `/ask` 沒有預先核准 Edit/Write | 103 個公開 skill 中有 95 個宣告 `allowed-tools` |

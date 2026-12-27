@@ -117,7 +117,7 @@ Di qué quieres cambiar; no hace falta `/goal` ni un comando de inicio. Claude h
 | "A partir de ahora, haz commit al terminar" | Con commit en una rama local de la tarea |
 | "A partir de ahora, abre un Draft PR al terminar" | Con push, en un solo Draft PR y con el CI en verde para ese commit |
 
-"Esta vez" en lugar de "a partir de ahora" vale para una sola tarea. Una elección anterior, o los commits automáticos que adoptaste antes de 5.6, sigue vigente hasta que la cambies. Si el árbol de trabajo ya tenía cambios, no se hace ningún commit por ti; si elegiste un Draft PR y el CI falla o no se puede leer, la tarea se informa como incompleta. Un Draft PR envía los cambios y su historial a tu remoto y puede generar costes de CI y notificaciones; nunca fusiona, publica versiones ni despliega. "No hagas push" y "solo mira" se aplican al momento, y puedes preguntar qué está fijado o retirarlo cuando quieras.
+"Esta vez" en lugar de "a partir de ahora" vale para una sola tarea. Una elección anterior, o los commits automáticos que adoptaste antes de 5.6, sigue vigente hasta que la cambies. Si el árbol de trabajo ya tenía cambios, no se hace ningún commit por ti; si elegiste un Draft PR y el push se rechaza, por ejemplo por los permisos del propio Claude Code, o no se puede confirmar que el CI pasó, la tarea se informa como incompleta. Si fue su propio cambio lo que rompió el CI, primero intenta corregirlo y vuelve a hacer push al mismo PR. Solo la opción de Draft PR hace push: envía los cambios y su historial a tu remoto y puede generar costes de CI y notificaciones. Nunca hace push a una rama protegida, push forzado, merge, publicación de versiones ni despliegue; todo eso necesita tu aprobación aparte. "No hagas push" y "solo mira" se aplican al momento, y puedes preguntar qué está fijado o retirarlo cuando quieras.
 
 ## Cuándo usar
 
@@ -130,31 +130,36 @@ Di qué quieres cambiar; no hace falta `/goal` ni un comando de inicio. Claude h
 
 ### Comparación sin el plugin
 
-**Con una sola frase para cada uno de tres trabajos pequeños, Claude los hizo bien con y sin el plugin. Con el plugin hubo además una revisión independiente y Fable 5.2 valoró mejor cómo cubrían las pruebas los casos límite, pero se tardó aproximadamente el doble.**
+**Con una sola frase para cada uno de tres trabajos pequeños, Claude los hizo todos bien, con y sin el plugin. La versión candidata 5.6 (`55adeea`), aún sin publicar, no necesitó ninguna respuesta y siempre dejó pruebas de página que se pueden repetir, pero tardó algo más del doble que sin plugin.**
 
-Tres funciones de página en un sitio ya existente, dos ejecuciones de cada una por configuración: 6 entregas por fila, 24 en total. Claude Opus 5.6; se completó el 2026-12-27.
+Tres funciones de página en un sitio ya existente, dos ejecuciones de cada una por configuración: 6 entregas por fila, 36 en total. Claude Opus 5.6; se completó el 2026-12-27.
 
-| Configuración | Puntuación media comprobada /100 | Correctas sin respuesta del usuario | Respuestas que tuvo que dar el usuario | Valoración de usabilidad de Fable 5.2 /100 |
-|---|---:|---:|---:|---:|
-| Sin plugin | 100 | 6/6 | 0 | 83.8 |
-| Sin plugin + PM | 99.2 | 6/6 | 0 | 81.2 |
-| 5.5.0 | 100 | 5/6 | 1 | 78.3 |
-| 5.5.0 + PM | 100 | 6/6 | 0 | 76.8 |
+| Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de página repetibles | Minutos por entrega | Valoración de usabilidad de Fable 5.2 /100 |
+|---|---:|---:|---:|---:|---:|
+| Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 | 79.2 |
+| Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 | 76.2 |
+| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 6.7 | 80.8 |
+| Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 | 79.7 |
+| Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 | 83.7 |
+| Con PM · candidata 5.6 | 6/6 | 0 | 6/6 | 7.6 | 78.7 |
 
-Las 24 superaron las tres comprobaciones de uso diario y los tres casos límite adicionales. La única respuesta del usuario fue a un menú de commit que 5.5.0 abrió con el trabajo ya terminado. El usuario era un script; aparte, el PM respondió una vez en cada fila con PM. La «valoración de usabilidad» es la opinión de un solo modelo sobre lo cómoda que resulta la página y no entra en la puntuación comprobada.
+El usuario era un script. Las dos respuestas fueron a un menú de commit que 5.5.0 abrió con el trabajo ya terminado. La «valoración de usabilidad» es la opinión de un solo modelo sobre lo cómoda que resulta la página.
 
-- **¿Puede terminar por su cuenta?** En estos trabajos, sí, incluso sin el plugin. Con notas tan cercanas a 100 no se puede decir qué configuración es mejor.
-- **¿Vale la pena instalarlo?** Para un trabajo pequeño que vas a comprobar tú mismo, aquí bastó sin él. Considéralo si otras personas mantendrán el código. Fable 5.2 puntuó sobre 10 cuánto cubrían las pruebas los casos límite: 8.0 en las dos configuraciones con plugin, 7.0 sin él y 6.3 sin él pero con PM. A cambio, cada entrega tardó de media unos 7.3 minutos en lugar de 3.6, y la valoración de usabilidad fue más baja.
-- **¿Cuándo debería preguntarte antes?** Cuando solo tú sabes la respuesta. En un trabajo aparte, nadie había indicado qué formato de archivo acepta el sistema de una tienda. Las dos configuraciones sin PM preguntaron y acertaron; las dos con PM lo supusieron y su primer archivo no se pudo importar; ambas lo corrigieron al conocer el formato. Con una sola ejecución de cada una, no se puede decir que la causa sea el PM. Incluye ese tipo de datos en tu encargo.
+- **¿Vale la pena instalarlo?** Para un trabajo pequeño que vas a comprobar tú mismo, aquí bastó sin él. Considéralo si otras personas mantendrán el código: todas las entregas con plugin pasaron una revisión independiente, y la candidata dejó pruebas de página repetibles en 12 de 12. No se demostró que acierte en más funciones.
+- **¿Exige menos atención?** No se demostró. Los menús de commit desaparecieron, pero 11 de las 12 entregas de la candidata aún terminaron con una propuesta opcional, y escribió 124 mensajes de progreso, frente a 114 con 5.5.0 y 31 sin plugin.
+- **¿Resultó más cómoda? ¿Ayudó el PM?** Depende. En la valoración de usabilidad de Fable 5.2, la candidata superó a 5.5.0 en el encargo directo y quedó por debajo con PM. Con PM no se superaron más comprobaciones.
+- **¿Cuándo debería preguntarte antes?** Cuando solo tú sabes la respuesta. En un trabajo aparte, nadie había indicado qué formato de archivo acepta el sistema de una tienda. En el encargo directo, las tres configuraciones preguntaron primero y acertaron. Con PM, tanto la configuración sin plugin como la de 5.5.0 dieron por supuesto el formato, y el primer archivo de cada una no se pudo importar; esta candidata preguntó, pero una candidata 5.6 anterior también había fallado al suponerlo. Cada configuración se ejecutó una vez. Incluye ese tipo de datos en tu encargo.
 
 El PM de esta prueba era Codex, que coordinaba en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar: una conversación de Codex gestiona el objetivo y la aceptación de varias sesiones de Claude Code. Es opcional y no se midió. Cada proyecto de destino necesita el plugin completo, así que no reproduce las filas sin plugin ([detalles](#opcional-codex-dev-team)).
 
-No se midió el tiempo de ninguna persona real, y dos ejecuciones por trabajo no garantizan que obtengas lo mismo. [Todas las entregas, método y límites](docs/benchmark-one-line.md) (en inglés).
+No se midió el tiempo de ninguna persona real ni se probó un push o un CI reales en GitHub. Dos ejecuciones por trabajo no garantizan que obtengas lo mismo. [Todas las entregas, la candidata que no pasó, método y límites](docs/benchmark-v5-6.md) (en inglés).
 
 <details>
-<summary>Rondas anteriores con especificaciones detalladas: 5.5.0, 5.4.0 y sin plugin</summary>
+<summary>Rondas anteriores: 5.5.0, 5.4.0 y sin plugin</summary>
 
-Estas rondas usaron otras tareas y otra escala. No compares sus puntuaciones con la tabla de arriba.
+**Encargos de una frase, la ronda previa**: los mismos tres trabajos, 24 entregas aparte, con 5.5.0 y sin plugin. Todas superaron las comprobaciones de uso diario y los casos límite, con medias de 99.2 a 100. Fable 5.2 puntuó sobre 10 cuánto cubrían las pruebas los casos límite: 8.0 con plugin, 7.0 sin él y 6.3 sin él pero con PM; la valoración de usabilidad fue más baja con plugin. Tardó unos 7.3 minutos en lugar de 3.6. Estas entregas no entran en la tabla de arriba. [Resultados completos](docs/benchmark-one-line.md) (en inglés).
+
+**Especificaciones detalladas, dos rondas**: Estas rondas usaron otras tareas y otra escala. No compares sus puntuaciones con la tabla de arriba.
 
 Tres tareas, una ejecución por configuración, con Claude Opus 5.6 y una especificación muy detallada. La comparación se completó el 2026-12-27; seis de las 18 entregas proceden de la tanda anterior. El encargo «estilo PM» pide además riesgos, informes de avance, pruebas de lo comprobado y los pasos de revisión que correspondan.
 
@@ -189,7 +194,7 @@ Claude hace el trabajo, Codex lo comprueba y los pasos que no se pueden deshacer
 | **Claude** | Planifica y agrupa el trabajo, y elige cuándo revisar y con qué profundidad. Puede apartarse de una regla por defecto si la situación lo pide, y lo explica cuando es importante |
 | **Codex** | Revisa de forma independiente: lee el proyecto por su cuenta y no recibe las conclusiones de Claude |
 | **El plugin** | Lleva la cuenta de las comprobaciones que faltan para los archivos tal como están ahora y mantiene una lista corta de reglas que la configuración del proyecto no puede relajar. Hay dos hooks de git opcionales que comprueban el commit y el push: `commit-msg`, que instala `/codex-setup init`, y `pre-push`, que activas aparte |
-| **Tú** | Push, commit y merge, que apruebas cada vez salvo que un objetivo o una política que hayas fijado permita de antemano un commit o un push normal; y los casos enumerados en que el trabajo se detiene y pasa a ti |
+| **Tú** | Push, commit y merge, que apruebas cada vez salvo que un objetivo o una política que hayas fijado, o el punto final que elegiste para la tarea, permita de antemano un commit o un push normal; y los casos enumerados en que el trabajo se detiene y pasa a ti |
 
 Esas reglas fijas se llaman **Anchors**. Cubren la seguridad, los secretos, la integridad de los datos, las operaciones de git destructivas y las comprobaciones obligatorias. Están en `rules/discretion.md`, y los tests fallan si se elimina alguna.
 
@@ -234,10 +239,12 @@ Esto mide el texto que se lee. No dice nada de la velocidad ni de la calidad.
 
 **Antes de una ejecución real**: `--force` reemplaza un script que difiere sin combinar tus cambios. Con o sin esa opción, ambos instaladores también limpian los archivos retirados y quitan sus entradas de la configuración, incluso las de un hook que hayas editado.
 
+**Solo si quieres que las tareas hagan commit por sí mismas**: un commit necesita cuatro scripts en el proyecto, normalmente en `.claude/scripts/`. Un `/project-setup` completo de 5.6 los incluye. Si falta alguno, por ejemplo porque el proyecto se configuró antes o solo tiene el plugin, haz una vista previa con `/install-scripts --skill smart-commit --dry-run` y ejecútalo después sin `--dry-run`. Los scripts que difieren se conservan y se enumeran: resuelve cada uno, sin un `--force` general, y haz un commit aparte con el resultado. Esto no instala ningún hook de git. Si tus tareas terminan sin commit, omite este paso.
+
 <details>
 <summary>Pasos completos: vista previa, copia de seguridad, sobrescribir, comprobar</summary>
 
-**Scripts y hooks en tu proyecto**: `/project-setup`, `/install-scripts` e `/install-hooks` dejan copias en `.claude/scripts/` y `.claude/hooks/`, y los skills usan esas copias de los scripts antes que las del plugin. `/install-rules` no las actualiza, y `/install-scripts --all` omite las que difieren. Si tienes esas copias:
+**Scripts y hooks en tu proyecto**: `/project-setup`, `/install-scripts` e `/install-hooks` dejan copias en `.claude/scripts/` y `.claude/hooks/`, y la mayoría de los skills usan primero esas copias de los scripts; la entrega de tareas y el registro de revisiones usan el script del propio plugin. `/install-rules` no las actualiza, y `/install-scripts --all` omite las que difieren. Si tienes esas copias:
 
 1. **Vista previa.** `/install-scripts --all --dry-run` solo cubre los scripts principales. Por cada skill cuyos scripts instalaste aparte, ejecuta también `/install-scripts --skill <name> --dry-run`. Para los hooks, `/install-hooks --all --dry-run`. La vista previa no escribe nada.
 2. **Copia de seguridad.** Copia `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json` y `.claude/settings.local.json` a un lugar privado fuera del repositorio. No te fíes solo de un commit: `.claude/settings.local.json` contiene ajustes personales y no debe estar en el control de versiones, y los archivos ignorados quedarían fuera.
@@ -274,7 +281,7 @@ Todo orbita alrededor de una sola regla — el **terminal completion invariant**
 
 Los hooks reportan **hechos, no órdenes**: imprimen recordatorios y una línea de hechos `[AUTO_LOOP_STATE]` (clase de cambio, estado de veredicto por plano) y el modelo es dueño de la decisión. Qué bloquea lo decide el tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); los hallazgos por debajo de esa línea se registran y el bucle continúa en lugar de abrir otra ronda. Si las rondas de revisión dejan de cerrar hallazgos, el bucle se autodiagnostica y hace un ajuste acotado, y los casos indicados pasan a ti: consulta [Review por tiers](#funcionalidad-destacada-review-por-tiers).
 
-No hay modo de enforcement: todo hook de la capa de review es un recordatorio que sale con 0. El informe del reviewer es lo que establece el veredicto. El modelo anota los veredictos de código y documentos con `node .claude/scripts/review-state.js note <plane> <pass|fail>`, usando la copia que instala `/project-setup`; `/precommit` anota su propio resultado. Solo un `pass` anotado para el contenido actual de los archivos retira el recordatorio: un `fail` lo mantiene, y una edición posterior lo hace volver. Un veredicto sin anotar sigue en pie — solo mantiene vivo su recordatorio —, y la manera honesta de silenciar un recordatorio es ejecutar el gate y anotar el resultado. Los guards fuera de la capa de review conservan su fuerza: pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (con `jq` disponible; sin jq, el guard no se activa), y los guards a nivel de git instalados siguen siendo duros (commit-msg-guard mediante `/codex-setup init`, pre-push-gate opt-in).
+No hay modo de enforcement: todo hook de la capa de review es un recordatorio que sale con 0. El informe del reviewer es lo que establece el veredicto. El modelo anota los veredictos de código y documentos con `review-state.js note <plane> <pass|fail>`, usando el script del propio plugin; `/precommit` anota su propio resultado. Solo un `pass` anotado para el contenido actual de los archivos retira el recordatorio: un `fail` lo mantiene, y una edición posterior lo hace volver. Un veredicto sin anotar sigue en pie — solo mantiene vivo su recordatorio —, y la manera honesta de silenciar un recordatorio es ejecutar el gate y anotar el resultado. Los guards fuera de la capa de review conservan su fuerza: pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (con `jq` disponible; sin jq, el guard no se activa), y los guards a nivel de git instalados siguen siendo duros (commit-msg-guard mediante `/codex-setup init`, pre-push-gate opt-in).
 
 Un segundo reviewer está disponible vía `/codex-review-branch --dual` y viene desactivado por defecto. Ver [docs/hooks.md](docs/hooks.md) para detalles de hooks y dependencias.
 
@@ -690,7 +697,7 @@ sd0x-dev-flow es una reference implementation. Cada fila de la tabla mapea un su
 | # | Subproblema de harness | Implementación en sd0x-dev-flow | Evidencia de código |
 |---|------------------------|--------------------------------|---------------------|
 | 1 | **Tool loop control** | Invariante de terminación (terminal completion invariant) — todo gate que una clase de cambio requiere debe pasar después de la última edición; el modelo elige cuándo y cómo ejecutarlos | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Los veredictos de código y documentos los anota el modelo (`node .claude/scripts/review-state.js note <plane> <pass\|fail>`) y el resultado de precommit, su runner; todos quedan ligados al digest del árbol — una edición reabre el recordatorio de su plano porque el digest cambió; los sentinels de gate (`✅ Ready` / `## Overall: ✅ PASS`) siguen siendo señales de la capa de comportamiento | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | Los veredictos de código y documentos los anota el modelo (`review-state.js note <plane> <pass\|fail>`) y el resultado de precommit, su runner; todos quedan ligados al digest del árbol — una edición reabre el recordatorio de su plano porque el digest cambió; los sentinels de gate (`✅ Ready` / `## Overall: ✅ PASS`) siguen siendo señales de la capa de comportamiento | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | Línea base de git (rama + archivos sin commit) y recordatorios de gates pendientes re-inyectados tras SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 tipos de hook event despachados a 7 scripts — cuatro hooks de recordatorio consultivos, un auto-formateador y dos guards bloqueantes (ediciones de rutas sensibles; un Codex dispatch mal lanzado) (SessionStart ejecuta además `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **Preaprobación de permisos de herramientas** | El frontmatter `allowed-tools` enumera lo que se ejecuta sin preguntar; no bloquea otras herramientas — p. ej., `/ask` no preaprueba Edit/Write | 95 de 103 skills públicas declaran `allowed-tools` |

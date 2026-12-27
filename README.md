@@ -126,10 +126,12 @@ reviewed and fixes what the review finds, then stops where you chose:
 | "From now on, open a Draft PR when it is done" | Pushed, in one Draft PR, with CI passing for that commit |
 
 "This time" instead of "from now on" covers one task. An earlier choice, or automatic commits you adopted before 5.6, keeps
-applying until you change it. If the work tree already had changes, nothing is committed for you; if you chose a
-Draft PR and CI fails or cannot be read, the task is reported as unfinished. A Draft PR sends the changes and their history to your
-remote and can trigger CI cost and notifications; it never merges, releases or deploys. "Do not push" and
-"just look" apply at once, and you can ask what is set or withdraw it at any time.
+applying until you change it. If the work tree already had changes, nothing is committed for you; if you chose a Draft PR and the
+push is refused, for example by Claude Code's own permission settings, or passing CI cannot be confirmed, the task is reported as
+unfinished. If its own change broke CI, it first tries to fix that and pushes to the same PR again. Only the Draft PR choice
+pushes: it sends the changes and their history to your remote and can trigger CI cost and notifications. It never pushes to a
+protected branch, force-pushes, merges, releases or deploys; those need your separate approval. "Do not push" and "just look"
+apply at once, and you can ask what is set or withdraw it at any time.
 
 ## When to Use
 
@@ -142,31 +144,36 @@ remote and can trigger CI cost and notifications; it never merges, releases or d
 
 ### Compared with no plugin
 
-**Given one sentence for each of three small jobs, Claude did them correctly with or without the plugin. The plugin added an independent review, and Fable 5.2 rated its tests higher for covering edge cases, but it took about twice as long.**
+**Given one sentence for each of three small jobs, Claude got all of them right, with or without the plugin. The 5.6 candidate (`55adeea`), which is not released yet, needed no replies and always left page tests you can run again, but took a little over twice as long as no plugin.**
 
-Three page features on an existing site, two runs each: 6 deliveries per row, 24 in all. Claude Opus 5.6, completed on 2026-12-27.
+Three page features on an existing site, two runs each: 6 deliveries per row, 36 in all. Claude Opus 5.6, completed on 2026-12-27.
 
-| Setup | Average tested score /100 | Right with no user reply | Replies the user had to give | Fable 5.2 user view /100 |
-|---|---:|---:|---:|---:|
-| No plugin | 100 | 6/6 | 0 | 83.8 |
-| No plugin + PM | 99.2 | 6/6 | 0 | 81.2 |
-| 5.5.0 | 100 | 5/6 | 1 | 78.3 |
-| 5.5.0 + PM | 100 | 6/6 | 0 | 76.8 |
+| Setup | Passed every check | Replies the user had to give | Page tests you can re-run | Minutes per delivery | Fable 5.2 user view /100 |
+|---|---:|---:|---:|---:|---:|
+| Direct · no plugin | 6/6 | 0 | 0/6 | 3.1 | 79.2 |
+| Direct · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 | 76.2 |
+| Direct · 5.6 candidate | 6/6 | 0 | 6/6 | 6.7 | 80.8 |
+| With a PM · no plugin | 6/6 | 0 | 0/6 | 3.5 | 79.7 |
+| With a PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 | 83.7 |
+| With a PM · 5.6 candidate | 6/6 | 0 | 6/6 | 7.6 | 78.7 |
 
-All 24 passed the three everyday checks and the three extra edge cases. The only user reply was to a commit menu that 5.5.0 opened after the work was done. The user was a script, and the PM also replied once in each PM row. "User view" is one model's opinion of using the page; it is not part of the tested score.
+The user was a script. Both replies went to a commit menu that 5.5.0 opened after the work was done. "User view" is one model's opinion of using the page.
 
-- **Can it finish on its own?** In these jobs, yes, even without the plugin. Scores this close to 100 cannot rank the setups.
-- **Is it worth installing?** For a small job you will check yourself, going without was enough here. Consider the plugin when others will maintain the code. Fable 5.2 rated how well the tests covered edge cases at 8.0 out of 10 with it, against 7.0 without it and 6.3 without it but with a PM. The cost was about 7.3 minutes per delivery instead of 3.6, and a lower user view.
-- **When should it ask you first?** When only you know the answer. In a separate job, nobody had said which file format a shop's system accepts. The two setups without a PM asked and got it right; the two with a PM guessed, and their first file could not be imported; both fixed it once they were told the format. With one run each, this does not show that a PM causes it. Put such facts in your request.
+- **Is it worth installing?** For a small job you will check yourself, going without was enough here. Consider the plugin when others will maintain the code: every plugin delivery had an independent review, and the candidate left page tests you can re-run in 12 of 12. It was not shown to make more features correct.
+- **Will it take less of my attention?** Not shown. The commit menus were gone, but 11 of the candidate's 12 deliveries still ended with an optional offer, and it wrote 124 progress messages, against 114 for 5.5.0 and 31 without the plugin.
+- **Was it nicer to use, and did a PM help?** Mixed. Fable 5.2's user view of the candidate was higher than of 5.5.0 when Claude worked directly, and lower with a PM. A PM did not raise the number of checks passed.
+- **When should it ask you first?** When only you know the answer. In a separate job, nobody had said which file format a shop's system accepts. Working directly, all three setups asked first and got it right. With a PM, no plugin and 5.5.0 guessed, and their first file could not be imported; this candidate asked, but an earlier 5.6 candidate had guessed too. Each setup ran once. Put such facts in your request.
 
 The PM here was Codex coordinating on the test machine, not the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split: one Codex conversation manages the goal and acceptance for several Claude Code sessions. It is optional and was not measured. Every target project needs the full plugin, so it does not reproduce the rows without one ([details](#optional-codex-dev-team)).
 
-No real person's time was measured, and two runs per job do not promise you the same result. [Every delivery, method and limits](docs/benchmark-one-line.md).
+No real person's time was measured, and no real GitHub push or CI was tested. Two runs per job do not promise you the same result. [Every delivery, the failed candidate, method and limits](docs/benchmark-v5-6.md).
 
 <details>
-<summary>Earlier rounds with detailed specs: 5.5.0, 5.4.0 and no plugin</summary>
+<summary>Earlier rounds: 5.5.0, 5.4.0 and no plugin</summary>
 
-These rounds used other tasks and another scale. Do not compare their scores with the table above.
+**One-sentence requests, the round before**: the same three jobs, 24 separate deliveries with 5.5.0 and without the plugin. All passed the everyday and edge-case checks, with average scores from 99.2 to 100. Fable 5.2 rated how well the tests covered edge cases at 8.0 out of 10 with the plugin, against 7.0 without it and 6.3 without it but with a PM; its user view was lower with the plugin. Time was about 7.3 minutes instead of 3.6. These runs are not part of the table above. [Full results](docs/benchmark-one-line.md).
+
+**Detailed specs, two rounds**: These rounds used other tasks and another scale. Do not compare their scores with the table above.
 
 Three tasks, one run per setup, with Claude Opus 5.6 and a very detailed spec. The comparison was completed on 2026-12-27; six of the 18 deliveries come from the earlier batch. "PM-style" adds requests for risks, progress reports, evidence and the review steps that apply.
 
@@ -201,7 +208,7 @@ Claude does the work, Codex checks it, and the steps that cannot be undone stay 
 | **Claude** | Plans and groups the work, and chooses when to review and how deeply. It may depart from a default rule when the situation calls for it, and says so when it matters |
 | **Codex** | Reviews independently: it reads the project itself and is not handed Claude's conclusions |
 | **The plugin** | Tracks which checks are due for the files as they are now, and holds a short list of rules that project settings cannot loosen. Two optional git hooks add a check at commit and push: `commit-msg`, installed by `/codex-setup init`, and `pre-push`, which you turn on separately |
-| **You** | Push, commit and merge, approved each time unless a goal or policy you set allows a commit or plain push in advance; and the listed points where work stops for you |
+| **You** | Push, commit and merge, approved each time unless a goal, policy or task endpoint you chose allows a commit or plain push in advance; and the listed points where work stops for you |
 
 Those fixed rules are called **Anchors**. They cover security, secrets, data integrity, destructive git operations and the required checks. They are listed in `rules/discretion.md`, and the test suite fails if one is removed.
 
@@ -246,10 +253,12 @@ This counts text to read. It says nothing about speed or quality.
 
 **Before a real run**: `--force` replaces a differing script without merging your edits. With or without it, both installers also clean up retired files and remove their settings entries, even for a hook you edited.
 
+**Only if you want tasks to commit on their own**: a commit needs four scripts in the project, normally in `.claude/scripts/`. A full `/project-setup` from 5.6 includes them. If any are missing, for example because the project was set up earlier or has only the plugin, preview with `/install-scripts --skill smart-commit --dry-run`, then run it without `--dry-run`. Scripts that differ are kept and listed: settle each one, without a blanket `--force`, and commit the result on its own. This installs no git hook. If your tasks stay uncommitted, skip this.
+
 <details>
 <summary>Full steps: preview, back up, overwrite, check</summary>
 
-**Scripts and hooks in your project**: `/project-setup`, `/install-scripts` and `/install-hooks` put copies in `.claude/scripts/` and `.claude/hooks/`, and skills use the script copies before the plugin's own. `/install-rules` does not update them, and `/install-scripts --all` skips any that differ. If you have such copies:
+**Scripts and hooks in your project**: `/project-setup`, `/install-scripts` and `/install-hooks` put copies in `.claude/scripts/` and `.claude/hooks/`, and most skills use those script copies first; task delivery and review notes use the plugin's own script. `/install-rules` does not update them, and `/install-scripts --all` skips any that differ. If you have such copies:
 
 1. **Preview.** `/install-scripts --all --dry-run` covers the core scripts only. For each skill whose scripts you installed separately, also run `/install-scripts --skill <name> --dry-run`. For hooks, run `/install-hooks --all --dry-run`. These write nothing.
 2. **Back up.** Copy `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json` and `.claude/settings.local.json` to a private place outside the repository. Do not rely on a commit: `.claude/settings.local.json` holds personal settings and does not belong in version control, and ignored files would be left out.
@@ -286,7 +295,7 @@ Everything orbits one rule — the **terminal completion invariant**: work on a 
 
 Hooks report **facts, not orders**: they print reminders and an `[AUTO_LOOP_STATE]` fact line (change class, per-plane verdict state) and the model owns the decision. What blocks comes from the tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); findings below that line are logged and the loop proceeds rather than opening another round. If review rounds stop closing findings, the loop diagnoses itself and makes one bounded adjustment, and the listed cases go to you: see [Tiered Review](#feature-spotlight-tiered-review).
 
-There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict. The model then records code and document verdicts with `node .claude/scripts/review-state.js note <plane> <pass|fail>`, using the copy `/project-setup` installs; `/precommit` records its own result. Only a `pass` recorded for the current file contents clears the reminder: a `fail` leaves it on, and a later edit brings it back. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
+There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict. The model then records code and document verdicts with `review-state.js note <plane> <pass|fail>`, using the plugin's own script; `/precommit` records its own result. Only a `pass` recorded for the current file contents clears the reminder: a `fail` leaves it on, and a later edit brings it back. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
 
 A second reviewer is available via `/codex-review-branch --dual` and is off by default. See [docs/hooks.md](docs/hooks.md) for hook and dependency details.
 
@@ -708,7 +717,7 @@ sd0x-dev-flow is a reference implementation. Each row below maps a canonical har
 | # | Harness sub-problem | sd0x-dev-flow implementation | Code evidence |
 |---|---------------------|------------------------------|---------------|
 | 1 | **Tool loop control** | Terminal completion invariant — every gate a change class requires must pass after the last edit; the model chooses when and how to run them | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Code and document verdicts are noted by the model (`node .claude/scripts/review-state.js note <plane> <pass\|fail>`), the precommit result by its runner; all are bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | Code and document verdicts are noted by the model (`review-state.js note <plane> <pass\|fail>`), the precommit result by its runner; all are bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | Git baseline (branch + uncommitted files) and owed-gate reminders re-injected after SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **Tool permission pre-approval** | Skill frontmatter `allowed-tools` lists what runs without a prompt; it does not block other tools — e.g., `/ask` does not pre-approve Edit/Write | 95 of 103 public skills declare `allowed-tools` |

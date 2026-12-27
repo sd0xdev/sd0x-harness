@@ -117,7 +117,7 @@ sandbox 与 approval policy 由 adapter 为每次派发自行固定，因此都�
 | “以后做完就提交” | 提交到本地的任务分支 |
 | “以后做完就开 Draft PR” | 推送、开一个 Draft PR，并确认该次提交的 CI 通过 |
 
-把“以后”换成“这次”就只适用于一个任务。之前选过的设置，或 5.6 之前启用的自动提交，会一直有效到你更改为止。工作目录原本就有改动时不会替你提交；选了 Draft PR 而 CI 失败或读不到时，任务会报告为未完成。选 Draft PR 会把变更与提交历史送到远端，可能触发 CI 费用与通知；它不会合并、发版或部署。“不要推送”“只看就好”立即生效，也可以随时问当前的设置或收回。
+把“以后”换成“这次”就只适用于一个任务。之前选过的设置，或 5.6 之前启用的自动提交，会一直有效到你更改为止。工作目录原本就有改动时不会替你提交；选了 Draft PR，但推送被拒绝（例如被 Claude Code 自己的权限设置拦下），或无法确认 CI 通过时，任务会报告为未完成。如果是这次改动弄坏 CI，任务会先尝试修好，再推送到同一个 PR。只有选 Draft PR 才会推送：变更与提交历史会送到远端，可能触发 CI 费用与通知。它不会推送到受保护的分支、强制推送、合并、发版或部署；这些都要你另外批准。“不要推送”“只看就好”立即生效，也可以随时问当前的设置或收回。
 
 ## 适用场景
 
@@ -130,31 +130,36 @@ sandbox 与 approval policy 由 adapter 为每次派发自行固定，因此都�
 
 ### 与不装插件的比较
 
-**三件小工作，各只交代一句话，Claude 装不装插件都做对了。装插件多了独立审查，Fable 5.2 对测试覆盖边界情况的评分也更高，但时间约为两倍。**
+**三件小工作，各只交代一句话，Claude 装不装插件都做对了。尚未发布的 5.6 候选版（`55adeea`）全程不用你回复，也都留下可重跑的页面测试，但时间是不装插件的两倍多。**
 
-在已有网站上加三种网页功能，每种做法各做两次：每行 6 件，共 24 件。使用 Claude Opus 5.6，2026-12-27 完成。
+在已有网站上加三种网页功能，每种做法各做两次：每行 6 件，共 36 件。使用 Claude Opus 5.6，2026-12-27 完成。
 
-| 做法 | 平均实测／100 | 没找用户就做对 | 用户必须回复 | Fable 5.2 使用观点／100 |
-|---|---:|---:|---:|---:|
-| 不装插件 | 100 | 6/6 | 0 次 | 83.8 |
-| 不装插件＋PM | 99.2 | 6/6 | 0 次 | 81.2 |
-| 5.5.0 | 100 | 5/6 | 1 次 | 78.3 |
-| 5.5.0＋PM | 100 | 6/6 | 0 次 | 76.8 |
+| 做法 | 检查全部通过 | 用户必须回复 | 留下可重跑的页面测试 | 平均耗时（分钟） | Fable 5.2 使用体验评分／100 |
+|---|---:|---:|---:|---:|---:|
+| 直接交办 · 不装插件 | 6/6 | 0 次 | 0/6 | 3.1 | 79.2 |
+| 直接交办 · 5.5.0 | 6/6 | 2 次 | 0/6 | 7.3 | 76.2 |
+| 直接交办 · 5.6 候选版 | 6/6 | 0 次 | 6/6 | 6.7 | 80.8 |
+| 搭配 PM · 不装插件 | 6/6 | 0 次 | 0/6 | 3.5 | 79.7 |
+| 搭配 PM · 5.5.0 | 6/6 | 0 次 | 0/6 | 7.2 | 83.7 |
+| 搭配 PM · 5.6 候选版 | 6/6 | 0 次 | 6/6 | 7.6 | 78.7 |
 
-24 件都通过三项日常操作和三项额外边界检查。唯一一次用户回复，是 5.5.0 做完后弹出的提交菜单。用户由脚本模拟；两行有 PM 的做法，PM 另外各回复一次。「使用观点」是一个模型对页面好不好用的看法，不计入实测分数。
+用户由脚本模拟。两次回复都是 5.5.0 做完后弹出的提交菜单。「使用体验评分」是一个模型对页面好不好用的看法。
 
-- **能不能自己完成？** 这三件可以，不装插件也行。分数都接近满分，分不出哪种做法更好。
-- **值不值得装？** 小工作、你会自己验收，这次不装就够。代码之后要交给别人维护，再考虑装。Fable 5.2 看测试对边界情况的覆盖，满分 10 分，装了的两组都是 8.0，不装是 7.0，不装但有 PM 是 6.3。代价是每件平均约 7.3 分钟，不装约 3.6 分钟，使用观点的分数也较低。
-- **什么时候该先问你？** 答案只有你知道的时候。另一题没说明店家系统接受哪种文件格式，没有 PM 的两组先问，一次就做对；有 PM 的两组靠猜，第一次交的文件导入不了，拿到格式后才修好。每组只跑一次，不能说是 PM 造成的。这类信息请直接写进交办内容。
+- **值不值得装？** 小工作、你会自己验收，这次不装就够。代码之后要交给别人维护，再考虑装：装插件的每一件都经过独立审查，候选版 12 件都留下可重跑的页面测试。这次没有证明它能做对更多功能。
+- **会不会更省心？** 这次没有证明。提交菜单不见了，但候选版 12 件中仍有 11 件在结尾提出不必回复的后续建议，过程消息有 124 段；5.5.0 是 114 段，不装插件是 31 段。
+- **成品更好用吗？PM 有帮助吗？** 有好有坏。Fable 5.2 的使用体验评分，直接交办时，候选版比 5.5.0 高，搭配 PM 时反而较低。有 PM 也没有通过更多检查。
+- **什么时候该先问你？** 答案只有你知道的时候。另一题没说明店家系统接受哪种文件格式。直接交办的三组都先问，一次就做对。搭配 PM 时，不装插件和 5.5.0 靠猜，第一次交的文件导入不了；这个候选版有先问，但更早的 5.6 候选版也猜错过。每组只跑一次。这类信息请直接写进交办内容。
 
 这次的 PM 是在测试机上负责协调的 Codex，不是公开的 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team)。想尝试类似的分工，推荐从它开始：由一个 Codex 对话管理多个 Claude Code session 的目标与验收。它是可选的，这次没有测它；每个目标项目都要完整安装本插件，所以装了它也不会重现不装插件的那两行（[说明](#可选codex-dev-team)）。
 
-这次没有测真人花的时间；每题只做两次，也不保证你会得到相同结果。[逐件结果、方法与局限](docs/benchmark-one-line.md)（英文）。
+这次没有测真人花的时间，也没有测真实的 GitHub 推送或 CI；每题只做两次，不保证你会得到相同结果。[逐件结果、未通过的候选版、方法与局限](docs/benchmark-v5-6.md)（英文）。
 
 <details>
-<summary>先前用详细规格做的两轮：5.5.0、5.4.0 与不装插件</summary>
+<summary>先前几轮：5.5.0、5.4.0 与不装插件</summary>
 
-这两轮的任务和计分方式不同，分数不能和上表直接比较。
+**前一轮的一句话交办**：同样三题，另外做的 24 件，比较 5.5.0 与不装插件。全部通过日常操作和边界检查，平均 99.2 到 100 分。Fable 5.2 看测试对边界情况的覆盖，满分 10 分，装了的是 8.0，不装是 7.0，不装但有 PM 是 6.3；装了的使用体验评分较低。每件约 7.3 分钟，不装约 3.6 分钟。这些不计入上表。[完整结果](docs/benchmark-one-line.md)（英文）。
+
+**详细规格的两轮**：这两轮的任务和计分方式不同，分数不能和上表直接比较。
 
 三个任务，每种做法各跑一次，使用 Claude Opus 5.6 和很详细的规格。比较在 2026-12-27 完成，18 件成品中有 6 件来自前一批。「PM 式交办」另外要求说明风险、汇报进度、附上证据，并走完适用的审查流程。
 
@@ -189,7 +194,7 @@ Claude 做事，Codex 检查，无法撤销的步骤留给你决定：
 | **Claude** | 安排并分批进行工作，决定何时审查、审多深。情况需要时可以不按默认规则走，影响重大时会说明 |
 | **Codex** | 独立审查：自己读项目，不会先拿到 Claude 的结论 |
 | **插件** | 根据文件当前的内容，跟踪还欠哪些检查；并守住一份项目设置无法放宽的规则清单。另有两个可选的 git hook，在 commit 和 push 时检查：`commit-msg` 由 `/codex-setup init` 安装，`pre-push` 要另外启用 |
-| **你** | push、commit 与 merge：每次都要你批准，除非你设定的目标或策略已预先允许 commit 或普通 push；另外还有明确列出的、必须停下来交给你的情况 |
+| **你** | push、commit 与 merge：每次都要你批准，除非你设定的目标、策略或选择的任务终点已预先允许 commit 或普通 push；另外还有明确列出的、必须停下来交给你的情况 |
 
 这些不能放宽的规则称为 **Anchor**，涵盖安全、机密、数据完整性、破坏性 git 操作，以及必过的检查。清单在 `rules/discretion.md`，删掉任何一条，测试就会失败。
 
@@ -234,10 +239,12 @@ Claude 做事，Codex 检查，无法撤销的步骤留给你决定：
 
 **实际运行前请注意**：`--force` 会直接换掉内容不同的脚本，不会合并你的修改。不论有没有加，这两个安装命令都会清理退役文件，并移除它们在设置文件中的条目，你改过的 hook 也一样。
 
+**只有想让任务自动提交时才需要**：提交要用到项目里的四个脚本，通常放在 `.claude/scripts/`。5.6 的完整 `/project-setup` 会一并装好。如果缺少其中任何一个（例如项目是更早设置的，或只装了插件），请先用 `/install-scripts --skill smart-commit --dry-run` 预览，再去掉 `--dry-run` 运行。内容不同的脚本会保留并列出：请逐一处理，不要一律加 `--force`，再把结果单独提交。这不会安装 Git hook。任务做完不提交的话，可以跳过这一步。
+
 <details>
 <summary>完整步骤：预览、备份、覆盖、检查</summary>
 
-**项目里的 scripts 与 hooks**：`/project-setup`、`/install-scripts` 和 `/install-hooks` 会把副本放进 `.claude/scripts/` 与 `.claude/hooks/`，skill 会优先使用其中的脚本副本，而不是插件自带的版本。`/install-rules` 不会更新它们，`/install-scripts --all` 遇到内容不同的文件也会跳过。如果你有这些副本：
+**项目里的 scripts 与 hooks**：`/project-setup`、`/install-scripts` 和 `/install-hooks` 会把副本放进 `.claude/scripts/` 与 `.claude/hooks/`，多数 skill 会优先使用其中的脚本副本；任务交付与审查记录则使用插件自带的脚本。`/install-rules` 不会更新它们，`/install-scripts --all` 遇到内容不同的文件也会跳过。如果你有这些副本：
 
 1. **预览。** `/install-scripts --all --dry-run` 只涵盖核心脚本。如果另外安装过某个 skill 的脚本，每个 skill 也要运行 `/install-scripts --skill <name> --dry-run`。hooks 则运行 `/install-hooks --all --dry-run`。预览不会写入任何文件。
 2. **备份。** 把 `.claude/scripts/`、`.claude/hooks/`、`.claude/settings.json` 和 `.claude/settings.local.json` 复制到仓库以外的私人位置。不要只靠 commit：`.claude/settings.local.json` 是个人设置，不该进版本控制，被忽略的文件也不会包含在内。
@@ -274,7 +281,7 @@ flowchart LR
 
 Hooks 报告的是**事实，不是命令**：它们打印提醒和一行 `[AUTO_LOOP_STATE]` 事实（change class、各 plane 的 verdict 状态），决策权归模型。什么算 blocking 由 tier 决定（`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2）；低于该门槛的 findings 只记录下来，loop 继续往前，不再多开一轮。如果连续几轮审查都关不掉 finding，loop 会自我诊断并做一次有边界的调整；明列的情况则交给你决定，见[分档 Review](#功能亮点分档-review)。
 
-不存在强制执行模式：每个审查层 hook 都是以 exit 0 结束的提醒。建立 verdict 的是 reviewer 的报告。代码与文档审查的结果，由模型用 `node .claude/scripts/review-state.js note <plane> <pass|fail>` 记录，这是 `/project-setup` 安装的副本；`/precommit` 会自行记录结果。只有针对当前文件内容记录的 `pass` 才会关掉提醒；记录 `fail` 时提醒仍在，之后再修改，提醒也会重新出现。未被记录的 verdict 依然成立——只是提醒会一直响——而让提醒安静下来的诚实方式是把 gate 跑完并记录结果。审查层之外的守卫仍然保有约束力：pre-edit-guard 仍会阻断敏感路径编辑（需要 `jq`，缺 jq 时守卫不会启动），而已安装的 git 层守卫仍然是硬性的（commit-msg-guard 由 `/codex-setup init` 安装、pre-push-gate 为 opt-in）。
+不存在强制执行模式：每个审查层 hook 都是以 exit 0 结束的提醒。建立 verdict 的是 reviewer 的报告。代码与文档审查的结果，由模型用插件自带的 `review-state.js note <plane> <pass|fail>` 记录；`/precommit` 会自行记录结果。只有针对当前文件内容记录的 `pass` 才会关掉提醒；记录 `fail` 时提醒仍在，之后再修改，提醒也会重新出现。未被记录的 verdict 依然成立——只是提醒会一直响——而让提醒安静下来的诚实方式是把 gate 跑完并记录结果。审查层之外的守卫仍然保有约束力：pre-edit-guard 仍会阻断敏感路径编辑（需要 `jq`，缺 jq 时守卫不会启动），而已安装的 git 层守卫仍然是硬性的（commit-msg-guard 由 `/codex-setup init` 安装、pre-push-gate 为 opt-in）。
 
 第二位 reviewer 走 `/codex-review-branch --dual`，默认不启用。Hook 与依赖详情见 [docs/hooks.md](docs/hooks.md)。
 
@@ -690,7 +697,7 @@ sd0x-dev-flow 是一个 reference implementation。下表的每一行都把一�
 | # | Harness 子问题 | sd0x-dev-flow 实现 | 代码证据 |
 |---|----------------|---------------------|----------|
 | 1 | **Tool loop control** | 终态完成不变量——change class 所要求的每一道 gate 都必须在最后一次编辑之后通过；何时、如何执行由模型决定 | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | 代码与文档的 verdict 由模型记录（`node .claude/scripts/review-state.js note <plane> <pass\|fail>`），precommit 由 runner 记录，都与 tree digest 绑定——一次编辑会因 digest 变化而重新打开其 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）保持为行为层信号 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | 代码与文档的 verdict 由模型记录（`review-state.js note <plane> <pass\|fail>`），precommit 由 runner 记录，都与 tree digest 绑定——一次编辑会因 digest 变化而重新打开其 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）保持为行为层信号 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | SessionStart(compact) 之后重新注入 git 基线（分支 + 未提交文件）与待偿 gate 提醒 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 类 hook 事件分派到 7 个脚本——4 个建议性提醒 hook、1 个自动格式化、2 个会阻断的守卫（敏感路径编辑；启动方式错误的 Codex dispatch）（SessionStart 另外执行 `scripts/namespace-hint.sh`）：PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 个脚本) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **工具权限预先批准** | Skill frontmatter 的 `allowed-tools` 列出无需询问即可使用的工具，不会禁用其他工具 — 例如 `/ask` 没有预先批准 Edit/Write | 103 个公开 skills 中有 95 个声明了 `allowed-tools` |
