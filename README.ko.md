@@ -107,6 +107,18 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 </details>
 
+## 작업 맡기기
+
+바꾸고 싶은 것을 그대로 말하세요. `/goal`이나 시작 명령은 필요 없습니다. Claude가 변경하고, 실제로 실행해 확인하고, 독립 리뷰를 받아 지적을 고친 뒤, 사용자가 고른 지점에서 멈춥니다:
+
+| 이렇게 말하면 | 작업이 끝나는 곳 |
+|---------------|------------------|
+| (아무 말 없고 이전 선택도 없음) | 검사를 통과한 상태로 작업 트리에 남김, 커밋하지 않음 |
+| "앞으로 끝나면 커밋해" | 로컬 작업 브랜치에 커밋 |
+| "앞으로 끝나면 Draft PR을 열어" | push하고 Draft PR 하나를 열고 그 커밋의 CI 통과를 확인 |
+
+"앞으로" 대신 "이번에는"이라고 하면 한 작업에만 적용됩니다. 이전에 고른 설정이나 5.6 이전에 켠 자동 커밋은 바꿀 때까지 유지됩니다. 작업 트리에 이미 변경이 있었다면 대신 커밋하지 않습니다. Draft PR을 골랐을 때 CI가 실패하거나 읽을 수 없으면 미완료로 보고합니다. Draft PR은 변경 사항과 커밋 기록을 원격으로 보내며 CI 비용과 알림을 일으킬 수 있습니다. 머지, 릴리스, 배포는 하지 않습니다. "push하지 마", "보기만 해"는 즉시 적용되고, 현재 설정은 언제든 물어보거나 거둘 수 있습니다.
+
 ## 사용 시나리오
 
 | 적합 | 부적합 |
@@ -185,7 +197,7 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 ## 업그레이드
 
-**이전 5.x에서 업그레이드**: 플러그인을 업데이트하고 `/install-rules --all`을 실행하세요. 수정하지 않은 규칙은 업데이트되고, 사용자만 수정한 규칙은 유지되며, 양쪽에서 바뀐 규칙은 먼저 묻습니다. `*-project.md`는 절대 덮어쓰지 않습니다. 자세한 내용은 [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)(영어)에 있습니다.
+**이전 5.x에서 업그레이드**: 플러그인을 업데이트하고 `/install-rules --all`을 실행하세요. 수정하지 않은 규칙은 업데이트되고, 사용자만 수정한 규칙은 유지되며, 양쪽에서 바뀐 규칙은 먼저 묻습니다. `*-project.md`는 절대 덮어쓰지 않습니다. 자세한 내용은 [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves)(영어)에 있습니다.
 
 **프로젝트의 `.claude/scripts/`나 `.claude/hooks/`에 스크립트나 hook 사본이 있다면**, `/install-rules`로는 업데이트되지 않습니다. 먼저 미리 보고(아무것도 쓰지 않습니다) 백업한 다음, 바꾸기로 정한 것만 덮어쓰세요:
 
@@ -204,13 +216,13 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 1. **미리 보기.** `/install-scripts --all --dry-run`은 핵심 스크립트만 대상으로 합니다. skill 스크립트를 따로 설치했다면 skill마다 `/install-scripts --skill <name> --dry-run`도 실행하세요. hook은 `/install-hooks --all --dry-run`으로 확인합니다. 미리 보기는 아무것도 쓰지 않습니다.
 2. **백업.** `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json`, `.claude/settings.local.json`을 저장소 밖의 비공개 위치에 복사하세요. commit에만 의존하지 마세요. `.claude/settings.local.json`은 개인 설정이라 버전 관리에 넣으면 안 되고, 무시된 파일도 commit에 포함되지 않습니다.
 3. **바꾸기로 정한 것만 덮어쓰기.** `--force`는 내용이 다른 스크립트를 그대로 교체하며, 수정한 내용을 병합하지 않습니다. 하나만 바꾸려면 `/install-scripts <script> --force`, 핵심 스크립트 전체는 `/install-scripts --all --force`, skill 스크립트는 `/install-scripts --skill <name> --force`를 쓰세요. `/install-hooks --all`은 내용이 다른 hook을 하나씩 물어봅니다.
-4. **확인.** 미리 보기를 다시 실행하세요. 여전히 다르다고 나오는 것은 남겨 두기로 한 파일뿐이어야 합니다. `node .claude/scripts/review-state.js task show`는 간단한 추가 확인일 뿐, 이 스크립트 하나가 `task` 명령을 안다는 것만 보여 줍니다.
+4. **확인.** 미리 보기를 다시 실행하세요. 여전히 다르다고 나오는 것은 남겨 두기로 한 파일뿐이어야 합니다. `node .claude/scripts/review-state.js delivery --format=json`은 간단한 추가 확인일 뿐, 이 스크립트 하나가 5.6의 `delivery` 명령을 안다는 것만 보여 줍니다.
 
 두 설치 명령은 실제로 실행하면 `--force` 여부와 관계없이 먼저 정해진 목록에 있는 폐기된 파일을 정리합니다. 설정 파일에서 해당 항목을 제거하며, 직접 수정한 hook도 마찬가지입니다. 이전 `STOP_GUARD_MODE` 설정도 제거합니다. 폐기된 스크립트나 hook은 설치 기록에서 수정되지 않은 것으로 확인될 때만 삭제하고, 그렇지 않으면 파일을 그대로 둡니다. 설치 기록이 있으면 이전 hook이 만든 상태 파일도 삭제합니다. 목록에 없는 오래된 파일은 찾지 않습니다.
 
 </details>
 
-**여러분의 `.claude/CLAUDE.md`**: 설치 프로그램은 규칙 참조만 업데이트합니다. 나머지는 플러그인의 `CLAUDE.template.md`와 비교하되 § Contract Triggers부터 확인하세요. 이후 5.x 버전에서 이 표에 항목이 추가되었습니다.
+**여러분의 `.claude/CLAUDE.md`**: 설치 프로그램은 규칙 참조만 업데이트합니다. 나머지는 플러그인의 `CLAUDE.template.md`와 비교하되 § Contract Triggers와 Development Rules의 규칙 4부터 확인하세요. 이후 5.x 버전에서 둘 다 바뀌었으며, 예전 규칙 4를 그대로 두면 Draft PR 선택이 프로젝트 자체 지침과 충돌합니다.
 
 <a id="왜-v4인가"></a><a id="44의-새로운-변화"></a>
 
@@ -368,7 +380,7 @@ flowchart TD
 
 **80점이면 합격입니다.** tier의 blocking 기준 아래 findings는 리뷰 리포트에 남고 루프는 곧바로 `/precommit`으로 진행합니다. 수정 패스도 추가 리뷰 라운드도 필수가 아닙니다. 처리할 가치가 있는 작은 제안을 고칠지는 모델이 판단하며, 수정하면 평소처럼 다시 리뷰합니다. 이 항목들은 다음에 `/codex-review-branch`로 깊이 리뷰할 때 다시 다뤄집니다.
 
-위의 라운드 상한은 의도적으로 느슨합니다. **상한은 수렴 중인 루프와 헛도는 루프를 구별하지 못하기** 때문입니다 — 둘 다 같은 숫자에서 멈춥니다. 구별해 주는 것은 증거입니다: 아무 finding도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 리뷰 리포트로부터 직접 세며, 보통 상한 도달보다 훨씬 이릅니다 — 아래의 진단이 촉발됩니다. 상한은 폭주 방지용 백스톱으로 남습니다.
+위의 라운드 상한은 의도적으로 느슨합니다. **상한은 수렴 중인 루프와 헛도는 루프를 구별하지 못하기** 때문입니다 — 둘 다 같은 숫자에서 멈춥니다. 구별해 주는 것은 증거입니다: 아무 finding도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 아직 열린 항목을 적고 `review-state.js loop`가 세며, 보통 상한 도달보다 훨씬 이릅니다 — 아래의 진단이 촉발됩니다. 상한은 폭주 방지용 백스톱으로 남습니다.
 
 라운드 상한은 기본값이며 프로젝트의 `## Max Rounds`(3–50)로 바꿀 수 있습니다. 정체될 때마다, 10라운드의 일회성 체크포인트에서, 그리고 처음 상한에 도달했을 때 모델은 원인을 진단하고 제한된 조정을 한 번 합니다. **다음 경우에는 사용자에게 결정을 넘깁니다**: 같은 변경에서 네 번째로 정체되거나 두 번째로 상한에 도달했을 때, 보안이나 데이터 무결성 변경이 위 시점 중 하나에 이르렀을 때, 원인이 아키텍처나 모호한 요구사항일 때. 아키텍처 수준 변경, 기능 제거, 사용자의 중단 요청은 언제든 사용자에게 넘깁니다. 자세한 내용은 [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md)에 있습니다.
 
@@ -555,7 +567,7 @@ Gate: `✅ Ready` 또는 `⛔ Blocked` — 모델이 따라 행동하는 동작 
 
 16개 규칙 + 7개 Hook. 규칙은 tier화된 계약입니다: 플러그인이 관리하는 규칙 파일 13개 중 `discretion.md`가 나머지 12개의 모든 지시를 Anchor / Default / Guidance 중 정확히 하나로 해석하고, 사용자 소유의 오버라이드 파일 3개는 상위 규칙 아래에서 Anchor 우선으로 해석됩니다. 플러그인 규칙 중 9개는 시작 시, 4개는 일치하는 파일을 읽을 때 로드되며, 세부 절차는 필요할 때 읽는 contract에 있습니다([왜 v5인가](#왜-v5인가), [docs/rules.md](docs/rules.md)). Hook 구성은 4개의 권고형 reminder hook에 자동 포매터 1개와 차단형 가드 2개를 더한 것입니다. reminder 역할은 hook마다 다릅니다: Stop과 post-compact hook은 digest 기반 상태(`review-state.js`)로부터 미완료 gate reminder를 렌더링하고, prompt hook은 `[AUTO_LOOP_STATE]` 사실 라인을, post-skill hook은 고정된 gate 순서 라인을 출력하며, post-compact hook은 추가로 git baseline을 재주입합니다. 리뷰 레이어는 아무것도 차단하지 않습니다 — pre-edit-guard는 민감 경로 편집을 여전히 차단하고(보안 가드, `jq` 필요 — 없으면 작동하지 않음), pre-bash-codex-launch-guard는 진행 상황을 작업 패널 밖으로 돌리는 Codex dispatch 실행을 차단하며, 강제 gate는 git 레벨에 있습니다 (commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
 
-**플러그인이 실행하고 연결하는 대상.** 리뷰 스킬은 [Codex CLI](https://github.com/openai/codex)를 호출하며, 사용자 자신의 Codex 설정에 따라 각 리뷰 프롬프트와 Codex가 읽기 전용 sandbox에서 읽은 저장소 파일을 OpenAI로 전송합니다. Git·CI 스킬은 `gh`를 호출해 pull request, CI run, `gh stack` 확장을 위해 GitHub에 연결합니다. push는 매번 사용자가 승인한 뒤, 또는 사용자가 설정한 goal에 Goal publish가 적용될 때만 실행됩니다. `/deep-research` 등 리서치 스킬은 웹 페이지를 가져옵니다. Hooks는 플러그인에 포함된 shell·Node 스크립트를 로컬에서 실행할 뿐이며, post-edit 포매터는 프로젝트의 `node_modules/.bin`에 `prettier`가 있거나, 프로젝트에 Prettier 설정 파일이 있고 `PATH`에 `prettier`가 있을 때만 그것을 실행합니다. 무언가를 다운로드하는 hook은 없습니다.
+**플러그인이 실행하고 연결하는 대상.** 리뷰 스킬은 [Codex CLI](https://github.com/openai/codex)를 호출하며, 사용자 자신의 Codex 설정에 따라 각 리뷰 프롬프트와 Codex가 읽기 전용 sandbox에서 읽은 저장소 파일을 OpenAI로 전송합니다. Git·CI 스킬은 `gh`를 호출해 pull request, CI run, `gh stack` 확장을 위해 GitHub에 연결합니다. push는 매번 사용자가 승인한 뒤, 사용자가 설정한 goal에 Goal publish가 적용될 때, 또는 작업의 종착점으로 Draft PR을 선택했을 때(Task publish)만 실행됩니다. `/deep-research` 등 리서치 스킬은 웹 페이지를 가져옵니다. Hooks는 플러그인에 포함된 shell·Node 스크립트를 로컬에서 실행할 뿐이며, post-edit 포매터는 프로젝트의 `node_modules/.bin`에 `prettier`가 있거나, 프로젝트에 Prettier 설정 파일이 있고 `PATH`에 `prettier`가 있을 때만 그것을 실행합니다. 무언가를 다운로드하는 hook은 없습니다.
 
 **사용량 한도의 wrap-up.** Claude 구독이 작업 도중 사용량 한도에 도달하면, 최근 Claude Code 버전은 작업을 멈출 지점까지 마무리할 수 있도록 Claude에게 작은 허용량을 줄 수 있습니다. 변경을 깨끗한 상태로 끝내는 데 도움이 되지만 게이트를 닫지는 않습니다. 남아 있는 리뷰나 `/precommit`은 여전히 남아 있으며, 이 허용량 동안에는 Stop hook의 알림이 나타나지 않을 수 있으므로, 작업을 완료로 보기 전에 `review-state.js check` 또는 다음 `[AUTO_LOOP_STATE]` 줄을 확인하세요. 이는 호스트의 동작으로, 여기서는 문서로만 설명하며 이 저장소에서 테스트하지 않습니다.
 
@@ -658,8 +670,8 @@ sd0x-dev-flow는 그 reference implementation입니다. 아래 각 행은 harnes
 | 5 | **도구 권한 사전 승인** | Skill frontmatter의 `allowed-tools`는 확인 없이 쓸 수 있는 도구를 나열할 뿐 다른 도구를 막지 않음 — 예: `/ask`는 Edit/Write를 사전 승인하지 않음 | 공개된 103개 skill 중 95개가 `allowed-tools`를 선언 |
 | 6 | **Defense-in-depth 안전장치** | 설치된 git 레벨 가드는 그대로 강제됩니다 — commit-msg-guard는 `/codex-setup init`으로 설치한 곳에서 작동하고(Claude 플러그인과 `/project-setup`으로는 설치되지 않음), `/dev/tty`를 통한 pre-push-gate는 opt-in한 경우에 작동합니다; 편집 시점의 pre-edit-guard는 민감 경로 편집을 여전히 차단하고(보안 가드이며 워크플로 강제가 아님 — `jq`가 필요하며, jq가 없으면 가드가 작동하지 않음), Stop hook은 reminder를 출력합니다 — 되돌릴 수 없는 동작을 막는 레이어는 강제력을 유지하고, 리뷰 레이어는 의도적으로 권고형이 되었습니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator 분리** | Codex가 Claude의 결과물을 리뷰하며 저장소를 직접 조사 — 결론을 건네받아 승인만 하는 일은 없음 | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **점진적 진행 추적** | 증거 기반 정체 규율: finding을 하나도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 리뷰 리포트로부터 직접 셉니다 — 구조화된 정체(stall) 분류와 한 번의 제한된 조정을 트리거합니다. Tier별 라운드 예산 (기본 6 / 15 / 30, 3–50으로 오버라이드 가능) 은 폭주 방지용 백스톱으로 물러나며, 첫 상한 도달 시에도 같은 진단을 수행하고, human exit는 열거되어 있음 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 자세한 내용은 `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop 안전 게이트** | 모든 `/push-ci` push 전 `AskUserQuestion` 승인 — Goal publish(사용자가 설정한 goal을 위해, 채택된 `goal_publish: draft` 정책과 검사 통과 아래 보호되지 않은 브랜치로 하는 일반 push)가 적용되는 경우를 제외하면 항상 필요하며, opt-in인 `pre-push` hook이 없거나 hook이 묻지 않는 경우에는 그것이 인가의 전부입니다. hook이 설치되어 있으면 두 경우에 `/dev/tty`로 묻습니다: 보호 브랜치로의 push, 그리고 다른 사람이 가지고 있을 수 있는 ref를 다시 쓰는 push(unshared 확인). lease 없는 non-fast-forward push는 그 둘보다 먼저 거부됩니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 8 | **점진적 진행 추적** | 증거 기반 정체 규율: finding을 하나도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 아직 열린 항목을 적고 `review-state.js loop`가 셉니다 — 구조화된 정체(stall) 분류와 한 번의 제한된 조정을 트리거합니다. Tier별 라운드 예산 (기본 6 / 15 / 30, 3–50으로 오버라이드 가능) 은 폭주 방지용 백스톱으로 물러나며, 첫 상한 도달 시에도 같은 진단을 수행하고, human exit는 열거되어 있음 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 자세한 내용은 `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop 안전 게이트** | 모든 `/push-ci` push 전 `AskUserQuestion` 승인 — Goal publish 또는 Task publish(둘 다 검사 통과 아래 보호되지 않은 브랜치로 하는 일반 push로, 전자는 채택된 `goal_publish: draft` 정책 아래 사용자가 설정한 goal, 후자는 종착점으로 Draft PR을 선택한 작업)가 적용되는 경우를 제외하면 항상 필요하며, opt-in인 `pre-push` hook이 없거나 hook이 묻지 않는 경우에는 그것이 인가의 전부입니다. hook이 설치되어 있으면 두 경우에 `/dev/tty`로 묻습니다: 보호 브랜치로의 push, 그리고 다른 사람이 가지고 있을 수 있는 ref를 다시 쓰는 push(unshared 확인). lease 없는 non-fast-forward push는 그 둘보다 먼저 거부됩니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **자기 개선 루프** | 지적 → lesson 기록 → 3회 이상 재발 시 rule로 승격 | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | 측정된 시작 시 핵심(Anchor Register, 게이트, tier, contract 색인)과, 해당 상황에서 읽는 contract에 둔 세부 절차. 읽기에 실패하면 관할하는 작업이 멈춥니다([왜 v5인가](#왜-v5인가)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
 

@@ -69,3 +69,22 @@ first Non-goal and `INV-001`, `INV-006` and `INV-008` read with that exception. 
 branches, force forms, merges, releases, deploys and every guard; nothing widens without the user's
 adoption, and a repository with no evidence of it keeps the 2026-09-24 behaviour.
 
+## Re-decision 2026-12-27 (R9)
+
+The user decided that an ordinary request delivers itself, and separated *how far a task goes* from
+*whether a goal is tracked*. Each task has an endpoint — local verification, local commit, or Draft PR
+with CI — chosen by the user's own words for the task or for the repository's later tasks. `draft-pr`
+adds one credential, Task publish: Goal publish's plain push and Draft PR on the same checks, authorized by
+that choice instead of an active goal, and bound to the destination and base it was made for.
+
+- `INV-001`, `INV-007`: the menu becomes one line in the final report. The user's reply asking for
+  the commit is Register #4's existing user-authorized execution, so the commit is not asked for twice;
+  `/push-ci` keeps its own approval, and an AskUserQuestion selection still routes only.
+- `INV-003`: its second sentence goes with the menu; no unsolicited push offer on a protected branch and none
+  on a detached HEAD both stay.
+- `INV-006`, `INV-008`: read with Task publish as a further exception.
+- With nothing chosen a task ends verified in the work tree. Old adoptions keep exactly what they
+  allowed; repository text, a goal and an upgrade never set or widen an endpoint.
+- The Jira question at task start (R8) is withdrawn: a key is used when given, an issue is created when asked.
+
+Unchanged: protected branches, force forms, ready-for-review, merges, releases, deploys and every gate.

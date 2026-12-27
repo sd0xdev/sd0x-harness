@@ -3,7 +3,7 @@
 > **Doc class**: Lifecycle — Phase 2 technical spec (current authority for this feature's design).
 > **Created**: 2026-09-24
 > **Requirements**: [1-requirements.md](./1-requirements.md) · **Intent**: [intent-git-autonomy.md](./intent-git-autonomy.md)
-> **Length**: over the 400-line write budget by cohesion — eight requests share one credential model, and splitting would separate each credential's conditions from the risks and tests that answer them.
+> **Length**: over the 400-line write budget by cohesion — nine requests share one credential model, and splitting would separate each credential's conditions from the risks and tests that answer them.
 
 ## 1. Requirement Summary
 
@@ -373,6 +373,27 @@ policy | task … | goal-publish` (`scripts/lib/task-autonomy.js`), `scripts/jir
 | Base | `main`, or `## Base Branch`; fetched first, `--no-track`; a failed fetch creates nothing |
 | Jira | Asked only with the runtime capability (matched by operation name) and a successful access read; one question per task; the selection approves the shown plan; an unclear create is read back, never repeated |
 
+### 3.7 Delivery endpoint (R9, user decision 2026-12-27)
+
+Superseded, and kept above as the record of earlier decisions: the offer menu and the "option, never text" menu
+(§§ 3.1, 3.3, 3.4, and the menu rows of §§ 4 and 6), the menu half of Goal mode and its deferred menu (§ 3.5), and in § 3.6 the "who adopts" and Jira
+rows. In their place an offer is one non-blocking line in the report, deferred or not, and Jira is touched
+only when the user asks. The rule text is
+`skills/push-ci/references/authorization-contract.md` § Task autonomy ("Delivery endpoint") and
+`skills/smart-commit/references/task-contract.md`; the mechanical half is `review-state.js delivery |
+task status | task publish-check | loop`.
+
+| Decision | Choice |
+|---|---|
+| Endpoint | `verify` < `commit` < `draft-pr`. Effective = the task's own choice, else the repository choice, else `verify`; then capped by the override file, and by a repository choice narrowed after the task's |
+| Storage | A task's choice and limit live on the task record and end with it. The repository choice is the per-user `policy.json`, as `{ policy: "task-autonomy-v2", endpoint, time }`, with `dest`, `base` and `shown` for `draft-pr`, and `limits: { commit: time, verify: time }` for "never push here" / "never commit here", each with its own time; `limits` can stand alone, with no choice recorded. A 5.5 plugin does not recognise the id: it reads no answer, so its ordinary automation falls back to off, but its Goal mode does not know an endpoint or a limit and can commit under a `/goal` again. `Goal Commit: off` in the override file is what still holds after a rollback |
+| Old records | v1 `adopted` → `commit`, with Goal publish as before; `declined` or none → `verify` |
+| Override | Caps only, and an invalid or unreadable value counts as `off`: `Auto Commit` → `verify`; `Goal Publish` → at most `commit` |
+| Task publish | `publishCheck` with `credential: "task"`: the same mechanical checks as Goal publish; the user's `draft-pr` choice replaces the active goal and the `goal_publish` policy, bound to the destination digest and base name it was made for (`destination-changed`, `base-changed`). A recorded `draft-pr` choice binds Goal publish the same way, and `delivery` shows it as `grant` with `matches` for the PR step |
+| Narrowing | `delivery limit` is a ceiling for the task ("do not push"), or with `--scope repo` for the recorded repository choice and every earlier task choice, in any linked worktree: it never grants, and only a later choice replaces it (for one task, or for the repository). The user's own shorter endpoint or limit, for the task or the repository, refuses the goal credentials as well (`held`, from `goal-commit` and `goal-publish`); the override file's cap keeps its old reach |
+| End | For `commit` and `draft-pr`, HEAD past the last verified commit adds `committed` (a commit interrupted before its check) or `head-moved` to `missing`, so the task is not done. `task resume` reopens a task that ended `completed` or `partial` (never a cancelled or superseded one) when the user answers the report; every check runs again. `task status` derives `missing` and `next` from git and the recorded evidence; `task end completed` refuses while anything is missing; otherwise `partial`. The PR readback and CI evidence are bound to the pushed OID: after the next push the same PR is reconciled again and CI read again |
+| Loop history | `loop.json` per change: every noted round with its open finding keys. Totals and stalls outlive a pass, a compaction and a thread rotation; the current stall streak outlives the last two and returns to zero on a pass; the slot's `rounds` stays "failures since the last pass" |
+
 ## 4. Risks and Dependencies
 
 | Risk | Mitigation |
@@ -402,8 +423,9 @@ Dependencies: `jq`/`node` already required by the hooks; `git check-ref-format`.
 | R6 | Detect a custom flow and ask once to scaffold the override | FR-9 | standard |
 | R7 | Goal-mode commit: § 3.5 rule text, `/smart-commit` Step 5 branch, `## Goal Commit` setting, Register #4 / grant block / § Efficacy Boundary / rule 4 and their pins | FR-17, NFR-1 | thorough (Anchor) |
 | R8 | Task autonomy (§ 3.6): policy and adoption, task record, auto commit, Jira entry, task branch, goal publish (push → Draft PR → CI readback), Register #4 / grant block / § Efficacy Boundary / rule 4 and their pins | user decision 2026-11-16 | thorough (Anchor) |
+| R9 | Delivery endpoint (§ 3.7): endpoint choice, Task publish, evidence-based status and end, non-blocking offer, questions and Jira on request only, loop history, page-behaviour evidence; Register #4 / grant block / § Efficacy Boundary / rule 4 and their pins | user decision 2026-12-27 | thorough (Anchor) |
 
-Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; R7 after R2 and R5 (it shares their setting and their pins); R8 after R7.
+Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; R7 after R2 and R5 (it shares their setting and their pins); R8 after R7; R9 after R8.
 
 ## 6. Testing Strategy
 
@@ -417,6 +439,9 @@ Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; 
 | Goal-mode commit | Contract tests on the rule text for each § 3.5 condition in both directions (user goal on a feature branch → no question; a protected branch the user allowed for the goal → no question after the first-commit pair; a protected branch not yet allowed or declined, model-set goal, `/goal clear`, open gate, `## Goal Commit` set to `off` (the heading, then a bare `off` line under it) → the ordinary approval); the goal path still reaches `smart-commit-execute.sh commit` (AI trailer → exit 4) and never passes `--ai-co-author` |
 | Carriers | Override count/list agrees with `rules/*-project.md` on disk in every carrier (NFR-5) |
 | Task autonomy (R8) | Synthetic repos with a bare remote: policy precedence and adoption, task record, commit check reasons, the post-commit whole-tree check (a rewrite injected during the check, an add, delete or mode change after it), goal publish incl. foreign commits, branch from the fetched base; Jira capability/plan/readback and CI classification as pure functions; contract clauses with negative controls (`test/scripts/task-autonomy.test.js`, `jira-entry.test.js`, `ci-readback.test.js`, `test/rules/task-autonomy-contract.test.js`) |
+
+**R9** — `test/scripts/task-delivery.test.js` drives the scripts in real temporary repositories with a local
+bare remote; the PR and CI facts are simulated and say so.
 
 ## 7. Open Questions
 

@@ -1,0 +1,49 @@
+# R9 — Ordinary tasks deliver themselves: delivery endpoint and Task publish
+
+> **Doc class**: Request ticket (date-prefixed non-lifecycle — per `@rules/docs-numbering.md`). Per-task work breakdown unit for progress tracking. **Not** a feature-level requirements doc — for that see `../1-requirements.md`.
+> **Created**: 2026-12-27
+> **Status**: Completed
+> **Priority**: P1
+> **Tech Spec**: [2-tech-spec.md](../2-tech-spec.md) — § 3.7
+> **Intent**: [intent-git-autonomy.md](../intent-git-autonomy.md) — § Re-decision 2026-12-27
+> **Depends On**: [R8](./2026-11-16-git-autonomy-r8.md)
+
+## Background
+
+The user wants to hand over a task and get on with their own work: a plain request should deliver without a
+`/goal`, a start command or a commit menu. In the measurements that prompted this, one ordinary task stopped
+at the commit menu, two hand-overs guessed a store's import format before asking for it, and no UI task left a
+re-runnable page test. One Register #4 credential is added, so the change is `thorough`.
+
+## Acceptance Criteria
+
+- [x] No choice recorded → the task ends at `verify`, with nothing asked (`task-delivery.test.js`)
+- [x] `commit` and `draft-pr` are chosen per task or per repository, shown, narrowed and withdrawn
+- [x] The full path — branch, commit, plain push to a local bare remote, one Draft PR, CI readback — reaches
+      `completed` with no further reply (PR and CI facts simulated)
+- [x] An old adoption, a goal grant and an override's `on`/`draft` never give an ordinary task a push
+- [x] A changed destination or base, a dirty baseline and a foreign file or commit stop the publish or commit
+- [x] "Do not push" only narrows: it never gives a commit to a task that would have ended at `verify`
+- [x] A restart resumes at the step `task status` names; a step already done is not repeated
+- [x] A CI verdict is dropped by the next push; failed, pending or unread CI never ends `completed`
+- [x] Total rounds and stalls survive a pass and a new session, while the current streak resets on a pass; an adjustment that failed is not reopened
+- [x] The contracts tell the model to ask once, together, for what only the user knows and the result depends on (an import
+      format), and to keep a re-runnable page test for changed page behaviour (rule text; a live model following it is not shown here)
+- [x] Register #4, the grant block, § Efficacy Boundary, rule 4, the contracts and every pin agree
+- [x] Pass /codex-review-fast
+- [x] Pass /precommit
+- [x] Pass /codex-review-doc
+
+## Progress
+
+| Phase | Status | Note |
+| ----- | ------ | ---- |
+| Development | Done | Scripts, rules, contracts, skills, docs |
+| Review | Done | Codex code review: seven rounds, the last two ✅ Ready. Rounds 1–5 were blocked and each defect fixed with a regression test: a restart between commit and check read as completed; "do not push" could add a commit; "never push here" missed a choice hidden by the override, then a task in another linked worktree, then renewed an older "do not commit"; Goal publish could skip the destination check; a restart after a second push skipped the PR update; a failed adjustment could be reopened by another outcome. Doc review: all eight batches ✅ Mergeable. AC trace: ✅ Adequate, 11 of 11, no exception |
+| Testing | Done | `/precommit` `## Overall: ✅ PASS`: 5660 tests, 5650 pass, 0 fail, 10 skipped. GitHub is simulated in every test. Not covered here: a real GitHub push, PR or CI run, and how a live model follows the rule text — both belong to the controlled runs on the frozen candidate |
+
+## References
+
+- Contract: `skills/push-ci/references/authorization-contract.md` § Task autonomy
+- Procedure: `skills/smart-commit/references/task-contract.md`
+- Migration: `CHANGELOG.md` § 5.6.0

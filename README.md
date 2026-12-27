@@ -114,6 +114,23 @@ setup decision — see `skills/codex-code-review/references/codex-transport.md` 
 
 </details>
 
+## Hand over a task
+
+Say what you want changed; no `/goal` or start command is needed. Claude makes the change, tests it, has it
+reviewed and fixes what the review finds, then stops where you chose:
+
+| Say | Where tasks end |
+|-----|-----------------|
+| *(nothing, and nothing chosen before)* | Checked in your work tree, uncommitted |
+| "From now on, commit when it is done" | Committed on a local task branch |
+| "From now on, open a Draft PR when it is done" | Pushed, in one Draft PR, with CI passing for that commit |
+
+"This time" instead of "from now on" covers one task. An earlier choice, or automatic commits you adopted before 5.6, keeps
+applying until you change it. If the work tree already had changes, nothing is committed for you; if you chose a
+Draft PR and CI fails or cannot be read, the task is reported as unfinished. A Draft PR sends the changes and their history to your
+remote and can trigger CI cost and notifications; it never merges, releases or deploys. "Do not push" and
+"just look" apply at once, and you can ask what is set or withdraw it at any time.
+
 ## When to Use
 
 | Good Fit | Not Ideal |
@@ -192,7 +209,7 @@ This counts text to read. It says nothing about speed or quality.
 
 ## Upgrading
 
-**Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work).
+**Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves).
 
 **If your project has copies of the scripts or hooks** in `.claude/scripts/` or `.claude/hooks/`, `/install-rules` does not update them. Preview first (this writes nothing), back up, then overwrite only what you have decided to replace:
 
@@ -211,13 +228,13 @@ This counts text to read. It says nothing about speed or quality.
 1. **Preview.** `/install-scripts --all --dry-run` covers the core scripts only. For each skill whose scripts you installed separately, also run `/install-scripts --skill <name> --dry-run`. For hooks, run `/install-hooks --all --dry-run`. These write nothing.
 2. **Back up.** Copy `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json` and `.claude/settings.local.json` to a private place outside the repository. Do not rely on a commit: `.claude/settings.local.json` holds personal settings and does not belong in version control, and ignored files would be left out.
 3. **Overwrite only what you have decided to replace.** `--force` replaces a differing script without merging your edits. Use `/install-scripts <script> --force` for single scripts, `/install-scripts --all --force` for every core script, and `/install-scripts --skill <name> --force` for a skill's scripts. `/install-hooks --all` asks about each hook that differs.
-4. **Check.** Run the previews again: only the files you chose to keep should still differ. `node .claude/scripts/review-state.js task show` is a quick extra test, but it only shows that this one script knows the `task` command.
+4. **Check.** Run the previews again: only the files you chose to keep should still differ. `node .claude/scripts/review-state.js delivery --format=json` is a quick extra test, but it only shows that this one script knows the 5.6 `delivery` command.
 
 Every real run of either installer, with or without `--force`, first cleans up a fixed list of retired files. It removes their entries, and the old `STOP_GUARD_MODE` setting, from your settings files, even for a hook you edited. It deletes a retired script or hook only when the install record shows it unmodified, and otherwise leaves the file in place. With an install record it also deletes the old hooks' own state files. It does not look for any other outdated file.
 
 </details>
 
-**Your `.claude/CLAUDE.md`**: the installer updates only its rule references. Compare the rest with the plugin's `CLAUDE.template.md`, § Contract Triggers first: later 5.x versions added to that table.
+**Your `.claude/CLAUDE.md`**: the installer updates only its rule references. Compare the rest with the plugin's `CLAUDE.template.md`, § Contract Triggers and Development Rule 4 first: later 5.x versions changed both, and with the old Rule 4 the Draft PR choice contradicts your project's own instructions.
 
 <a id="why-v4"></a><a id="whats-new-in-44"></a>
 
@@ -375,7 +392,7 @@ The configured tier is a baseline, not a ceiling — the model escalates when th
 
 **80 is a passing grade.** Findings below the tier's blocking severity stay in the review report and the loop proceeds to `/precommit` — no fix pass or extra review round is owed. Taking a small one that is worth it is the model's call, and the edit is re-reviewed like any other. `/codex-review-branch` picks them up when the change is next reviewed at depth.
 
-The round caps above are deliberately loose, because **a cap cannot tell a converging loop from a churning one** — it stops both at the same number. What tells them apart is the evidence: three consecutive review rounds that close no findings — counted by the model from the review reports, normally many rounds before the cap — trigger the diagnosis below. The cap is left as the runaway backstop.
+The round caps above are deliberately loose, because **a cap cannot tell a converging loop from a churning one** — it stops both at the same number. What tells them apart is the evidence: three consecutive review rounds that close no findings — the model names what is still open, `review-state.js loop` counts, normally many rounds before the cap — trigger the diagnosis below. The cap is left as the runaway backstop.
 
 The caps are defaults; a project `## Max Rounds` (3–50) overrides them. The model diagnoses the cause and makes one bounded adjustment at each stall, at a one-time checkpoint in round 10, and at the first cap hit. **It hands over to you** at the fourth stall or the second cap hit on the same change, at any of these points for a security or data-integrity change, and when the cause is the architecture or an ambiguous requirement. Architecture-level changes, feature removal and your request to stop hand over at any time. Details: [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md).
 
@@ -562,7 +579,7 @@ To measure your own project — your `CLAUDE.md`, your overrides and the plugin'
 
 16 rules + 7 hooks. The rules are tiered contracts: of the 13 plugin-managed rule files, `discretion.md` resolves every instruction in the other 12 to exactly one of Anchor / Default / Guidance, and the 3 user-owned override files resolve Anchor-first under their parent rules. Nine plugin rules load at launch and four when a matching file is read; the detailed procedures live in contracts read on demand ([Why v5](#why-v5), [docs/rules.md](docs/rules.md)). The hook set is 4 advisory reminder hooks plus an auto-formatter and two blocking guards. The reminder roles differ per hook: the Stop and post-compact hooks render owed-gate reminders from the digest-bound state (`review-state.js`), the prompt hook prints the `[AUTO_LOOP_STATE]` fact line, the post-skill hook prints a static gate-order line, and the post-compact hook also re-injects the git baseline; the review layer never blocks — pre-edit-guard still blocks sensitive-path edits (a security guard; it needs `jq` and does not fire without it), pre-bash-codex-launch-guard blocks a Codex dispatch launched with its progress redirected away from the task panel, and the hard gates live at the git level (commit-msg-guard, installed by `/codex-setup init`; pre-push-gate, opt-in).
 
-**What the plugin runs and reaches.** Review skills shell out to the [Codex CLI](https://github.com/openai/codex), which sends each review prompt, and the repository files Codex reads in its read-only sandbox, to OpenAI under your own Codex configuration. Git and CI skills call `gh`, which reaches GitHub for pull requests, CI runs and the `gh stack` extension; a push runs only after your per-use approval, or under Goal publish for a goal you set. `/deep-research` and other research skills fetch web pages. Hooks run the plugin's own shell and Node scripts locally, and the post-edit formatter runs `prettier` only when the project has it in `node_modules/.bin`, or has a Prettier config file and a `prettier` on `PATH` — no hook downloads anything.
+**What the plugin runs and reaches.** Review skills shell out to the [Codex CLI](https://github.com/openai/codex), which sends each review prompt, and the repository files Codex reads in its read-only sandbox, to OpenAI under your own Codex configuration. Git and CI skills call `gh`, which reaches GitHub for pull requests, CI runs and the `gh stack` extension; a push runs only after your per-use approval, under Goal publish for a goal you set, or under Task publish once you chose Draft PR as where tasks end. `/deep-research` and other research skills fetch web pages. Hooks run the plugin's own shell and Node scripts locally, and the post-edit formatter runs `prettier` only when the project has it in `node_modules/.bin`, or has a Prettier config file and a `prettier` on `PATH` — no hook downloads anything.
 
 **Usage-limit wrap-up.** When a Claude subscription reaches its usage limit mid-task, recent Claude Code versions can give Claude a small allowance to reach a stopping point. That helps a change end in a clean state; it does not close a gate. A review or `/precommit` still owed stays owed, and the Stop hook's reminder may not appear during the allowance, so read `review-state.js check` or the next `[AUTO_LOOP_STATE]` line before treating the work as done. This is host behaviour, documented here and not tested by this repository.
 
@@ -671,8 +688,8 @@ sd0x-dev-flow is a reference implementation. Each row below maps a canonical har
 | 5 | **Tool permission pre-approval** | Skill frontmatter `allowed-tools` lists what runs without a prompt; it does not block other tools — e.g., `/ask` does not pre-approve Edit/Write | 95 of 103 public skills declare `allowed-tools` |
 | 6 | **Defense-in-depth safety** | Git-level guards stay hard where they are installed — commit-msg-guard wherever `/codex-setup init` installed it (the Claude plugin plus `/project-setup` does not), pre-push-gate over `/dev/tty` when opted in; edit-time pre-edit-guard still blocks sensitive-path edits (a security guard, not workflow enforcement — it needs `jq`, and without it the guard does not fire); the Stop hook reminds — the layers that gate irreversible actions and secrets kept their teeth, the review layer became advisory by design | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator split** | Codex reviews what Claude wrote, researching the repo independently — never handed a conclusion to confirm | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **Incremental progress tracking** | Evidence-based stall discipline: three review rounds that close no findings — counted by the model from the review reports — trigger a structured classification plus one bounded adjustment. The per-tier round budget (default 6 / 15 / 30, overridable 3–50) is the runaway backstop and runs the same diagnosis on its first hit, with enumerated human exits | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; details in `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop safety gates** | `AskUserQuestion` approval before every `/push-ci` push — required unless Goal publish applies (a plain, non-protected push for a goal you set, under an adopted `goal_publish: draft` policy with its checks passing), and the whole credential where the opt-in `pre-push` hook is absent or does not prompt. Installed, the hook asks over `/dev/tty` in two cases: a protected branch, and a push that rewrites a ref other people may hold (the unshared attestation); a non-fast-forward push without a lease is refused before either | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 8 | **Incremental progress tracking** | Evidence-based stall discipline: three review rounds that close no findings — the model names what is still open, `review-state.js loop` counts — trigger a structured classification plus one bounded adjustment. The per-tier round budget (default 6 / 15 / 30, overridable 3–50) is the runaway backstop and runs the same diagnosis on its first hit, with enumerated human exits | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; details in `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop safety gates** | `AskUserQuestion` approval before every `/push-ci` push — required unless Goal publish or Task publish applies (a plain, non-protected push with its checks passing, for a goal you set under an adopted `goal_publish: draft` policy, or for a task whose endpoint you chose as Draft PR), and the whole credential where the opt-in `pre-push` hook is absent or does not prompt. Installed, the hook asks over `/dev/tty` in two cases: a protected branch, and a push that rewrites a ref other people may hold (the unshared attestation); a non-fast-forward push without a lease is refused before either | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **Self-improvement loop** | Correction → record lesson → promote to rule after 3+ recurrences | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | A measured launch core — the Anchor Register, gates, tiers and a contract index — with the detailed procedures in contracts read when their situation arises; a failed Read stops the governed action ([Why v5](#why-v5)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
 

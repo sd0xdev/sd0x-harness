@@ -2,7 +2,7 @@
 
 > **Doc class**: Lifecycle — Phase 1 requirements (per `@rules/docs-numbering.md`). Feature-level problem-space analysis. **Not** a task tracking ticket; for per-task progress tracking see `requests/*.md` (created via `/create-request`).
 > **Created**: 2026-09-23
-> **Updated**: 2026-09-24 (maintainer decisions on § 9 Q1, Q2, Q6, run steps, FR-16; goal-mode commit, FR-17)
+> **Updated**: 2026-12-27 (R9 re-decision, § 9); 2026-09-24 (maintainer decisions on § 9 Q1, Q2, Q6, run steps, FR-16; goal-mode commit, FR-17)
 > **Tier**: standard
 > **Intent**: [intent-git-autonomy.md](./intent-git-autonomy.md)
 > **Tech Spec**: [2-tech-spec.md](./2-tech-spec.md)
@@ -164,10 +164,18 @@ Priority: Must / Should / Could / Won't (MoSCoW)
 - [x] **Goal-mode commit** — decided 2026-09-24: the model may commit on its own while the user's goal is active; attribution guard and this feature's rules stay (FR-17).
 - [x] **Goal-mode commit on protected branches** — decided 2026-09-24: allowed, but the first commit asks — recommend a feature branch first, and only if the user declines ask whether protected-branch commits may proceed for that goal (FR-17).
 
+### Re-decision 2026-12-27 (R9)
+
+FR-1, FR-2, FR-14 and FR-16 (the menu), FR-17's fallback to it, and the credential set in NFR-1 and § 7, read with
+[the intent's R9 re-decision](./intent-git-autonomy.md): a plain request runs to the endpoint the user chose,
+what is left over is one line in the report rather than a menu, and the user's `draft-pr` choice is a further
+credential for a plain push and Draft PR. Signals 1–3b, the menu in NFR-4 and the "ordinary menu" fallback in Signal 10 describe the earlier
+form; R9's acceptance criteria are in [its request](./requests/2026-12-27-git-autonomy-r9.md).
+
 ## 10. References
 
 - Tech Spec: [2-tech-spec.md](./2-tech-spec.md) — downstream design
-- Request tickets: [`./requests/`](./requests/) — R1–R7, per-task execution tracking
+- Request tickets: [`./requests/`](./requests/) — R1–R9, per-task execution tracking
 - `rules/discretion.md` § Anchor Register #4, § Efficacy Boundary — the closed exception list and the credential rule
 - `rules/git-workflow.md` L8–15 (grant block), L20–21 (protected), L25 (push safety) — byte-pinned by `test/rules/discretion-tiers.test.js`
 - `rules/auto-loop.md` § Override Contract; `rules/testing.md` § Project Customization — the override mechanism to replicate
