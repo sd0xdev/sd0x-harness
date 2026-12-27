@@ -101,7 +101,7 @@ test('stop: state-driven — owed planes print, a noted-pass unchanged tree is s
   // No gate reminder is owed. The one line left is the git-autonomy R4 offer: gates passed with
   // uncommitted work on a real branch — here `master`, protected, so a commit-only menu.
   assert.doesNotMatch(r.stdout, /📋/, 'noted-pass on the current digest earns silence from the gate reminders');
-  assert.match(r.stdout, /^🟢 master：gate 皆已通過 → 用 AskUserQuestion 提供 commit 選單/);
+  assert.match(r.stdout, /^🟢 master：gate 皆已通過 → 若任務不會自行交付，在結果回報最後一行提一次 commit，不要停下來等回答/);
   assert.equal(r.stdout.trim().split('\n').length, 1, 'exactly one offer line');
   // Once the menu has been shown at this digest, the hook is silent again.
   const CHECKER = join(ROOT, 'scripts', 'review-state.js');

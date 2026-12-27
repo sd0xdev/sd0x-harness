@@ -770,7 +770,7 @@ test('offer on a detached HEAD → detached; offer-shown refuses a malformed dig
   assert.match(bad.stderr, /invalid digest/);
 });
 
-test('offer --format=md when offer is false → prints nothing; when true → one line naming the menu', () => {
+test('offer --format=md when offer is false → prints nothing; when true → one line that offers without stopping the work', () => {
   const repo = makeRemoteRepo();
   const home = tmp('rs-home-');
   assert.equal(run(repo, home, ['offer', '--format=md']).stdout, '');
@@ -778,7 +778,8 @@ test('offer --format=md when offer is false → prints nothing; when true → on
   passAll(repo, home);
   const md = run(repo, home, ['offer', '--format=md']).stdout;
   assert.equal(md.trim().split('\n').length, 1);
-  assert.match(md, /commit \/ commit and push/);
+  assert.match(md, /commit \/ Draft PR/);
+  assert.match(md, /不要停下來等回答/);
 });
 
 test('offer after a switch to a protected branch at the same digest → kind narrows, so a prior selection is void', () => {
