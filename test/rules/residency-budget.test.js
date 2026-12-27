@@ -233,8 +233,9 @@ function triggerPairs(doc) {
     .map(([situation, target]) => [situation, ((/^`([^`]+)`$/.exec(target) || [])[1] || '').replace(/^\.claude\/rules\//, 'rules/')]);
 }
 
-/** What is wrong with one file's trigger table against the specified rows. */
-function triggerProblems(doc) {
+/** What is wrong with one file's trigger table against the specified rows. The placement rule tells whoever
+ *  maintains the plugin where new policy goes, so only this checkout's CLAUDE.md carries it. */
+function triggerProblems(doc, { placement = true } = {}) {
   const problems = [];
   const pairs = triggerPairs(doc);
   if (pairs.length !== TRIGGER_CONTRACTS.length) problems.push(`${pairs.length} rows, expected ${TRIGGER_CONTRACTS.length}`);
@@ -243,14 +244,14 @@ function triggerProblems(doc) {
     else if (!existsSync(join(ROOT, p))) problems.push(`row ${i + 1} "${s}" names a missing file`);
   });
   if (!FAILED_READ.test(triggerSection(doc))) problems.push('no failed-Read stop');
-  if (!PLACEMENT.test(triggerSection(doc))) problems.push('no placement rule');
+  if (PLACEMENT.test(triggerSection(doc)) !== placement) problems.push(placement ? 'no placement rule' : 'placement rule in an installed file');
   return problems;
 }
 
-test('§ Contract Triggers when read → the specified situations, each loading its contract, with the stop and the placement rule, identical in both CLAUDE files', () => {
+test('§ Contract Triggers when read → the specified situations, each loading its contract, with the stop, identical in both CLAUDE files; the placement rule stays in this checkout', () => {
   const tpl = read('CLAUDE.template.md');
   const repo = read('CLAUDE.md');
-  assert.deepEqual(triggerProblems(tpl), []);
+  assert.deepEqual(triggerProblems(tpl, { placement: false }), []);
   assert.deepEqual(triggerProblems(repo), []);
   assert.deepEqual(triggerPairs(repo), triggerPairs(tpl), 'the checkout and the template map the same situations to the same contracts');
   assert.deepEqual(MANIFEST.blocks.find((b) => b.file === 'CLAUDE.template.md').detail, TRIGGER_CONTRACTS,

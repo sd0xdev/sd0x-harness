@@ -1,27 +1,12 @@
 # Context Management Rule
 
-**Measure → decide → act. Never guess.**
+The harness owns compaction. Never guess at capacity, and never let it decide what gets done.
 
 ## Prohibited Behaviors
 
 ❌ Claiming "context too long" or "running low on context" without first running `/context` — if `/context` is unavailable or errors, proceed with work; unavailability is not evidence of exhaustion
-❌ Stopping or deferring work at ≤ 70% used
+❌ Using context state to stop or defer work, or to propose a new session, before `/compact` was tried
 ❌ Using context state to skip an auto-loop obligation (review / precommit)
-❌ Proposing a new session before trying `/compact` and retrying
-
-## Auto-Compact Mode
-
-With auto-compact on (`[auto-compact]` markers, or a conversation already auto-compacted) the harness owns compaction: skip the monitoring below, never mention context capacity, never propose a new session or `/compact`.
-
-## Three-Tier Policy (manual compact mode only)
-
-| Zone | Condition | Action |
-|------|-----------|--------|
-| Normal | used < 80% | Continue. Run `/context` at major milestones |
-| Compact | 80% ≤ used < 92% | `/compact` at the next major boundary, then continue |
-| Critical | used ≥ 92% | Finish pending auto-loop obligations → `/compact` → if still ≥ 92%, propose a new session with handoff |
-
-Milestone readings are **diagnostic** — do not change behaviour on a reading alone; skip the check if `/context` ran within the last 2 tool calls.
 
 ## Compact Preservation
 
@@ -31,4 +16,4 @@ Never put secrets, tokens, or passwords in a compact summary (per @rules/securit
 
 ## Auto-Loop Precedence
 
-Context state never overrides auto-loop. Even in the Critical zone, attempt the review/precommit obligations before stopping. See @rules/auto-loop.md.
+Context state never overrides auto-loop. However full the context, attempt the review/precommit obligations before stopping. See @rules/auto-loop.md.

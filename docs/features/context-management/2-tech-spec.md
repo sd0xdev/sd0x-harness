@@ -1,5 +1,13 @@
 # Context Management Rule — Technical Spec
 
+> **Outcome note (2026-12-27)** — everything below is the original design, kept as a record; it is not the current rule.
+> The harness compacts by itself, so the zones, percentages, milestone checks and cooldown are gone. The rule in force is
+> `rules/context-management.md`: `/context` before any claim of exhaustion, `/compact` before stopping, deferring or
+> proposing a new session, what a compact summary carries forward (an active `/orchestrate` run's run-id and
+> `baseline_sha256` included), and context never skips a review or precommit. Hooks only remind; the terminal completion
+> invariant in `rules/auto-loop.md` is what binds. Its test is `test/skills/context-management-rule.test.js`, and
+> `skills/install-rules/SKILL.md` installs it.
+
 ## 1. Requirement Summary
 
 - **Problem**: 模型在 Claude Code session 中經常未經測量就聲稱「context 太長」而停止工作，實際上 context window 可能只用了 30-40%。目前 `auto-loop.md:12` 只禁止用 context 當藉口跳過 review，但沒有正面指導模型何時該 compact、何時該繼續。

@@ -13,18 +13,15 @@ test('rules/context-management.md exists', () => {
 test('context-management.md has required sections', () => {
   const content = readFileSync(resolve(root, 'rules/context-management.md'), 'utf8');
   assert.match(content, /## Prohibited Behaviors/, 'should have Prohibited Behaviors section');
-  assert.match(content, /## Three-Tier Policy/, 'should have Three-Tier Policy section');
   assert.match(content, /## Compact Preservation/, 'should have Compact Preservation section');
   assert.match(content, /## Auto-Loop Precedence/, 'should have Auto-Loop Precedence section');
 });
 
-test('context-management.md defines three zones', () => {
+test('context-management.md leaves compaction to the harness and never lets it end the work', () => {
   const content = readFileSync(resolve(root, 'rules/context-management.md'), 'utf8');
-  assert.match(content, /Normal/, 'should define Normal zone');
-  assert.match(content, /Compact/, 'should define Compact zone');
-  assert.match(content, /Critical/, 'should define Critical zone');
-  assert.match(content, /used < 80%/, 'Normal threshold should be <80%');
-  assert.match(content, /used < 92%/, 'Compact upper threshold should be <92%');
+  assert.match(content, /The harness owns compaction\./);
+  assert.match(content, /❌ Using context state to stop or defer work, or to propose a new session, before `\/compact` was tried/);
+  assert.match(content, /❌ Using context state to skip an auto-loop obligation/);
 });
 
 test('context-management.md prohibits stopping without /context', () => {
