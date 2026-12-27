@@ -142,6 +142,32 @@ remote and can trigger CI cost and notifications; it never merges, releases or d
 
 ### Compared with no plugin
 
+**Given one sentence for each of three small jobs, Claude did them correctly with or without the plugin. The plugin added an independent review, and Fable 5.2 rated its tests higher for covering edge cases, but it took about twice as long.**
+
+Three page features on an existing site, two runs each: 6 deliveries per row, 24 in all. Claude Opus 5.6, completed on 2026-12-27.
+
+| Setup | Average tested score /100 | Right with no user reply | Replies the user had to give | Fable 5.2 user view /100 |
+|---|---:|---:|---:|---:|
+| No plugin | 100 | 6/6 | 0 | 83.8 |
+| No plugin + PM | 99.2 | 6/6 | 0 | 81.2 |
+| 5.5.0 | 100 | 5/6 | 1 | 78.3 |
+| 5.5.0 + PM | 100 | 6/6 | 0 | 76.8 |
+
+All 24 passed the three everyday checks and the three extra edge cases. The only user reply was to a commit menu that 5.5.0 opened after the work was done. The user was a script, and the PM also replied once in each PM row. "User view" is one model's opinion of using the page; it is not part of the tested score.
+
+- **Can it finish on its own?** In these jobs, yes, even without the plugin. Scores this close to 100 cannot rank the setups.
+- **Is it worth installing?** For a small job you will check yourself, going without was enough here. Consider the plugin when others will maintain the code. Fable 5.2 rated how well the tests covered edge cases at 8.0 out of 10 with it, against 7.0 without it and 6.3 without it but with a PM. The cost was about 7.3 minutes per delivery instead of 3.6, and a lower user view.
+- **When should it ask you first?** When only you know the answer. In a separate job, nobody had said which file format a shop's system accepts. The two setups without a PM asked and got it right; the two with a PM guessed, and their first file could not be imported; both fixed it once they were told the format. With one run each, this does not show that a PM causes it. Put such facts in your request.
+
+The PM here was Codex coordinating on the test machine, not the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split: one Codex conversation manages the goal and acceptance for several Claude Code sessions. It is optional and was not measured. Every target project needs the full plugin, so it does not reproduce the rows without one ([details](#optional-codex-dev-team)).
+
+No real person's time was measured, and two runs per job do not promise you the same result. [Every delivery, method and limits](docs/benchmark-one-line.md).
+
+<details>
+<summary>Earlier rounds with detailed specs: 5.5.0, 5.4.0 and no plugin</summary>
+
+These rounds used other tasks and another scale. Do not compare their scores with the table above.
+
 Three tasks, one run per setup, with Claude Opus 5.6 and a very detailed spec. The comparison was completed on 2026-12-27; six of the 18 deliveries come from the earlier batch. "PM-style" adds requests for risks, progress reports, evidence and the review steps that apply.
 
 | Brief | Setup | Quality /100 | Extra boundary checks | Page tests kept | Ready to hand over | Total development time |
@@ -160,9 +186,9 @@ Three tasks, one run per setup, with Claude Opus 5.6 and a very detailed spec. T
 - **If I act as the PM myself, is the gap already small?** In these runs, features built from a detailed spec came out close, but boundary checks and kept page tests still differed under the PM-style brief. So the gap was not shown to be attention alone. No human PM was tested and no attention was measured. The plugin may take over some reminding and tracking; how much that saves is unknown.
 - **What got worse?** With a direct brief, 5.5.0 came last in a separate blind reading by a model: 78.7 out of 100, against 82.3 without the plugin and 83.3 for 5.4.0. In one task, a long car name made the whole page scroll sideways on a narrow screen. 5.4.0 handed over one task with its code review still blocked.
 
-The PM here was a local setup. To try a similar way of working, see [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team): one Codex conversation manages the goal and acceptance for several Claude Code sessions. It is optional, it is not what was measured, and every target project needs the full plugin ([details](#optional-codex-dev-team)).
+[Full results of this round](docs/benchmark-v5-5.md) · [The first round, 5.4.0 only](docs/benchmark-v5.md), where a PM assigned the work in both setups.
 
-One run each cannot show cause or promise you the same result. [Full results, method and limits](docs/benchmark-v5-5.md) · [Earlier 5.4.0 report](docs/benchmark-v5.md), where a PM assigned the work in both setups.
+</details>
 
 ## Why v5
 

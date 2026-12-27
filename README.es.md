@@ -130,6 +130,32 @@ Di qué quieres cambiar; no hace falta `/goal` ni un comando de inicio. Claude h
 
 ### Comparación sin el plugin
 
+**Con una sola frase para cada uno de tres trabajos pequeños, Claude los hizo bien con y sin el plugin. Con el plugin hubo además una revisión independiente y Fable 5.2 valoró mejor cómo cubrían las pruebas los casos límite, pero se tardó aproximadamente el doble.**
+
+Tres funciones de página en un sitio ya existente, dos ejecuciones de cada una por configuración: 6 entregas por fila, 24 en total. Claude Opus 5.6; se completó el 2026-12-27.
+
+| Configuración | Puntuación media comprobada /100 | Correctas sin respuesta del usuario | Respuestas que tuvo que dar el usuario | Valoración de usabilidad de Fable 5.2 /100 |
+|---|---:|---:|---:|---:|
+| Sin plugin | 100 | 6/6 | 0 | 83.8 |
+| Sin plugin + PM | 99.2 | 6/6 | 0 | 81.2 |
+| 5.5.0 | 100 | 5/6 | 1 | 78.3 |
+| 5.5.0 + PM | 100 | 6/6 | 0 | 76.8 |
+
+Las 24 superaron las tres comprobaciones de uso diario y los tres casos límite adicionales. La única respuesta del usuario fue a un menú de commit que 5.5.0 abrió con el trabajo ya terminado. El usuario era un script; aparte, el PM respondió una vez en cada fila con PM. La «valoración de usabilidad» es la opinión de un solo modelo sobre lo cómoda que resulta la página y no entra en la puntuación comprobada.
+
+- **¿Puede terminar por su cuenta?** En estos trabajos, sí, incluso sin el plugin. Con notas tan cercanas a 100 no se puede decir qué configuración es mejor.
+- **¿Vale la pena instalarlo?** Para un trabajo pequeño que vas a comprobar tú mismo, aquí bastó sin él. Considéralo si otras personas mantendrán el código. Fable 5.2 puntuó sobre 10 cuánto cubrían las pruebas los casos límite: 8.0 en las dos configuraciones con plugin, 7.0 sin él y 6.3 sin él pero con PM. A cambio, cada entrega tardó de media unos 7.3 minutos en lugar de 3.6, y la valoración de usabilidad fue más baja.
+- **¿Cuándo debería preguntarte antes?** Cuando solo tú sabes la respuesta. En un trabajo aparte, nadie había indicado qué formato de archivo acepta el sistema de una tienda. Las dos configuraciones sin PM preguntaron y acertaron; las dos con PM lo supusieron y su primer archivo no se pudo importar; ambas lo corrigieron al conocer el formato. Con una sola ejecución de cada una, no se puede decir que la causa sea el PM. Incluye ese tipo de datos en tu encargo.
+
+El PM de esta prueba era Codex, que coordinaba en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar: una conversación de Codex gestiona el objetivo y la aceptación de varias sesiones de Claude Code. Es opcional y no se midió. Cada proyecto de destino necesita el plugin completo, así que no reproduce las filas sin plugin ([detalles](#opcional-codex-dev-team)).
+
+No se midió el tiempo de ninguna persona real, y dos ejecuciones por trabajo no garantizan que obtengas lo mismo. [Todas las entregas, método y límites](docs/benchmark-one-line.md) (en inglés).
+
+<details>
+<summary>Rondas anteriores con especificaciones detalladas: 5.5.0, 5.4.0 y sin plugin</summary>
+
+Estas rondas usaron otras tareas y otra escala. No compares sus puntuaciones con la tabla de arriba.
+
 Tres tareas, una ejecución por configuración, con Claude Opus 5.6 y una especificación muy detallada. La comparación se completó el 2026-12-27; seis de las 18 entregas proceden de la tanda anterior. El encargo «estilo PM» pide además riesgos, informes de avance, pruebas de lo comprobado y los pasos de revisión que correspondan.
 
 | Encargo | Configuración | Calidad /100 | Casos límite adicionales | Conserva pruebas de página | Lista para entregar | Tiempo total de desarrollo |
@@ -148,9 +174,9 @@ Tres tareas, una ejecución por configuración, con Claude Opus 5.6 y una especi
 - **Si yo hago de PM, ¿la diferencia ya es pequeña?** En estas ejecuciones, las funciones creadas a partir de una especificación detallada quedaron parecidas, pero con el mismo encargo estilo PM aún variaron los casos límite y las pruebas de página conservadas. Por tanto, no se puede decir que la diferencia sea solo de atención. No se probó con un PM humano ni se midió la atención. El plugin quizá se encargue de parte de los recordatorios y el seguimiento; no se sabe cuánto ahorra.
 - **¿Qué empeoró?** Con el encargo directo, 5.5.0 quedó última en una lectura a ciegas aparte, hecha por un modelo: 78.7 sobre 100, frente a 82.3 sin plugin y 83.3 con 5.4.0. En una tarea, un nombre de coche largo hacía que toda la página se desplazara en horizontal en una pantalla estrecha. 5.4.0 entregó una tarea con la revisión de código aún bloqueada.
 
-El PM de esta prueba era un montaje local. Para probar una forma de trabajo similar, consulta [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team): una conversación de Codex gestiona el objetivo y la aceptación de varias sesiones de Claude Code. Es opcional, no es lo que se midió, y cada proyecto de destino necesita el plugin completo ([detalles](#opcional-codex-dev-team)).
+[Resultados completos de esta ronda](docs/benchmark-v5-5.md) (en inglés) · [La primera ronda, solo 5.4.0](docs/benchmark-v5.md) (en inglés; un PM asignó el trabajo en ambas configuraciones).
 
-Una sola ejecución no demuestra la causa ni garantiza que obtengas lo mismo. [Resultados completos, método y límites](docs/benchmark-v5-5.md) (en inglés) · [Informe anterior de 5.4.0](docs/benchmark-v5.md) (en inglés; un PM asignó el trabajo en ambas configuraciones).
+</details>
 
 ## Por qué v5
 
