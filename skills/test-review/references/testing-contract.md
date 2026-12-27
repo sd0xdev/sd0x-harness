@@ -22,8 +22,8 @@ Every non-quality-gate AC must map to evidence.
 ### Behaviour people see on a page
 
 When a change alters what a user does or sees on a page, its evidence includes a test **kept in the
-repository** that drives the page as the user does — open, type, click, upload — and checks what the page
-then shows, including one failure and the way back from it (a bad file, a refused request, then a correct
+repository** that drives the page as the user does — open, type, click, upload — until they have what they
+came for, and checks that the page shows it, including one failure and the way back from it (a bad file, a refused request, then a correct
 one; nothing stale left on screen as if it were the new result). Trying it once by hand, a screenshot
 or a unit test of the logic behind it does not replace that: none of them checks the next change.
 

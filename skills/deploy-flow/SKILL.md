@@ -125,9 +125,8 @@ which step and its exit status, and run nothing after it.
 
 ### Phase 2: After the flow
 
-This skill issues no push and offers none itself. What follows is `rules/git-workflow.md`
-§ Proactive Offer: the offer is made only when `review-state.js offer` returns true. A protected
-target gets no push offer; `/push-ci`, on request, still meets its protected pre-approval.
+This skill issues no push and offers none itself (`rules/git-workflow.md` § Proactive Offer).
+`/push-ci`, on request, still meets its protected pre-approval.
 
 ## Prohibited
 
@@ -136,7 +135,7 @@ target gets no push offer; `/push-ci`, on request, still meets its protected pre
 - Authoring or editing the merge message, amending a merge commit, or passing `--ai-co-author`
 - Running `git push`, or offering to
 - Running a `run` step under `Run Steps: print`, or passing a step's arguments through a shell string
-- Printing a deploy command for the user to copy when they asked to run the flow — ask, then run
+- Printing a deploy command for the user to copy when they asked to run the flow — ask, then run (a `run` step under `Run Steps: print` is printed by design)
 
 ## Verification
 

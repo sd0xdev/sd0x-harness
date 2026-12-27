@@ -23,7 +23,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, Skill, AskUserQuestion
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-**Before the first edit**, Read `@skills/smart-commit/references/task-contract.md` and follow § Start sequence and § Questions. This skill implements features but does **not** commit; once its gates pass, the task goes on to its endpoint by itself (§ Delivery there): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
+**Before the first edit**, Read `@skills/smart-commit/references/task-contract.md` and follow § Start sequence and § Questions. This skill implements features but does **not** commit; once its gates pass, the task goes on to its endpoint by itself (§ Delivery there): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
 
 <budget:token_budget>200000</budget:token_budget>
 
@@ -167,7 +167,7 @@ Use project convention from `@rules/testing-project.md`. If no override is defin
 - [ ] All tests pass (`/verify`)
 - [ ] Test adequacy reviewed (`/codex-test-review`)
 - [ ] Code review passed (`/codex-review-fast` ✅ Ready)
-- [ ] Precommit passed (`/precommit` ✅ All Pass)
+- [ ] Precommit passed (`/precommit` ✅ All Pass), then the Adequacy Gate where a request doc maps
 - [ ] No `git add/commit/push` run by this skill itself; the task continued to its delivery endpoint
 
 ## Doc Sync (after precommit Pass)
@@ -178,6 +178,7 @@ Only when change maps to a feature under `docs/features/`. Target detection uses
 
 ```
 precommit Pass
+  → /codex-test-review --ac-trace <request-path>   (Adequacy Gate; only when a request doc with acceptance criteria maps to the change)
   → Locate feature docs (see /update-docs 3-level fallback)
   → /update-docs docs/features/<feature>/2-tech-spec.md      (current-authority doc)
   → /create-request --update docs/features/<feature>/requests/<date>-<title>.md   (record: status + outcome only)
