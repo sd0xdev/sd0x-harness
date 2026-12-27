@@ -1,12 +1,12 @@
 ---
 name: smart-commit
-description: "Smart batch commit. Analyzes uncommitted changes, groups by cohesion, generates commit messages matching project style. Default: output git commands for manual execution. With --execute: directly run git add + git commit (requires user approval, except under a user-set goal — see Goal mode — or the adopted task-autonomy policy — see Auto commit). Use when: user says 'commit', 'batch commit', 'prepare commit', 'write commit message', or /smart-commit"
+description: "Smart batch commit. Analyzes uncommitted changes, groups by cohesion, generates commit messages matching project style. Default: output git commands for manual execution. With --execute: directly run git add + git commit (requires user approval, except under a user-set goal — see Goal mode — or a task whose delivery endpoint includes the commit — see Auto commit). Use when: user says 'commit', 'batch commit', 'prepare commit', 'write commit message', or /smart-commit"
 allowed-tools: Bash(git:*), Bash(bash:*), Bash(env:*), Bash(node:*), Read, Write, Grep, Glob, AskUserQuestion
 ---
 
 # Smart Commit
 
-**Read first**: `@skills/push-ci/references/authorization-contract.md` before `--execute` commits anything — § Proactive Offer for the menu and the four Goal mode conditions, § Task autonomy for the Auto commit conditions, § Efficacy Boundary for what the per-use approval authorizes. If that Read fails, stop and report it; commit nothing (manual mode, which only prints commands, is unaffected).
+**Read first**: `@skills/push-ci/references/authorization-contract.md` before `--execute` commits anything — § Proactive Offer for the offer and the four Goal mode conditions, § Task autonomy for the Auto commit conditions, § Efficacy Boundary for what the per-use approval authorizes. If that Read fails, stop and report it; commit nothing (manual mode, which only prints commands, is unaffected).
 
 
 Analyze uncommitted changes → group by cohesion → generate commit messages → output git commands (or execute directly with `--execute`).
@@ -26,7 +26,7 @@ sequenceDiagram
     C->>C: Step 3: Collect changes + exclude sensitive files
     C->>C: Step 4: Group (high cohesion)
     C->>U: Show commit plan (with Author/Signing/Guard)
-    U->>C: Confirm/adjust (Goal mode: printed with a [GOAL_COMMIT] record, not asked)
+    U->>C: Confirm/adjust (not asked when the approval is already there — Step 1a)
     loop Each commit group
         C->>C: Read diff → generate message
         C->>C: AI trailer sanitization
@@ -70,11 +70,13 @@ Read CLAUDE.md and `.claude/rules/git-workflow.md` to determine mode:
 | Mode | Condition | Behavior |
 |------|-----------|----------|
 | manual | No `--execute` flag (default) | Output commands only |
-| execute | `--execute` flag passed | Execute directly (with user approval via AskUserQuestion — or, under § Goal mode, without it) |
+| execute | `--execute` flag passed | Execute directly (with the approval below) |
 
 Default to **manual mode**. Direct execution requires explicit `--execute` flag regardless of project git restrictions.
 
-**`--execute` mode**: When `--execute` is passed, use `AskUserQuestion` to show the full commit plan and get explicit user approval before executing. This is a skill-level exception to git-workflow rules (same pattern as `/push-ci`). The one exception to asking is § Goal mode below. § Auto commit below replaces the question the same way, under its own conditions.
+**`--execute` mode**: When `--execute` is passed, use `AskUserQuestion` to show the full commit plan and get explicit user approval before executing. This is a skill-level exception to git-workflow rules (same pattern as `/push-ci`). Three things replace that question, here and in every later step, and then the plan is printed, not asked: the user's own message asking for this commit (user-authorized execution, this one commit run), § Goal mode, and § Auto commit, each under its own conditions. None of them replaces a validation, a HALT or a judgement question.
+
+**What the user's own message covers.** "Commit this" is one commit: when the changes belong together, plan one group. When they need more than one, the message covers them only if it asked for that ("commit these separately", "commit everything in groups"); otherwise show the plan and ask once for the batch. Anything found afterwards — Step 6's remaining changes, a new edit — is a new commit and needs its own approval. Goal mode and Auto commit are separate credentials with their own conditions, re-checked before every commit.
 
 ### Goal mode (git-autonomy FR-17)
 
@@ -97,7 +99,7 @@ asks first (recommend a feature branch; if declined, ask to allow the branch for
 
 ### Auto commit (git-autonomy R8)
 
-Where the task-autonomy policy the user adopted says `Auto Commit: on`, `--execute` commits a task
+Where the task's delivery endpoint is `commit` or `draft-pr`, `--execute` commits a task
 without the plan approval when `@skills/push-ci/references/authorization-contract.md` § Task autonomy
 "Auto commit" says all four of its conditions hold — re-checked before every commit. The procedure
 around it (task start, ownership, branch) is `references/task-contract.md`.
@@ -110,7 +112,8 @@ around it (task start, ownership, branch) is `references/task-contract.md`.
    `ok: true`. Its `candidate` list is the selection — the whole dirty set, every path declared by the
    task with `task own` — and replaces the live-status selection of Step 3. Any `reasons` entry
    (`baseline-dirty`, `unowned`, `staged`, `sensitive`, `gates-open`, `protected`, …) means **this path
-   does not run**: the ordinary per-use approval does, with the reason stated. Never commit a subset,
+   does not run**: the change stays in the work tree with the reason reported, and the ordinary
+   per-use approval runs when the user asks for the commit. Never commit a subset,
    and never stash, reset or `git add -p` to make the check pass. In a plan with more than one group
    the check runs again before each later group: inside the batch it answers with the remaining
    candidates, and `batch-broken` stops the batch there: a commit since the task's tip that is not one
@@ -511,6 +514,12 @@ what turns `a -> b.txt` into two pathspecs that match nothing.
 credentials.json | .npmrc | token.txt | node_modules/ | dist/ | .cache/ | .gitignore'd
 ```
 
+**The index is checked against the plan.** A commit takes everything staged, planned or not. So before the
+commands are printed, and again before each group commits, run `smart-commit-inspect.sh status`: every
+path already staged must belong to the group being committed. A staged path that the exclusion rules
+or `--scope` left out, or that belongs to no group, stops here — name it, commit nothing, and leave the
+index as the user has it.
+
 **Partial-staged detection**: If a file has both staged and unstaged changes (`MM` in `git status`), warn user and ask them to resolve first.
 
 **`--scope` filtering**: When `--scope <path>` is specified, only include changes under that path. Apply after collecting all changes:
@@ -557,7 +566,8 @@ session-scoped filter: the hook-maintained `session_commit_scope` store retired 
 machine that wrote it (hook-lightweighting § 3.4), and nothing now records which files this
 session touched. What replaces it is not a narrower selection but a visible one: the Commit Plan
 in Step 4 lists every file it is about to group, and the user confirming that plan is the
-selection decision — under § Goal mode the printed plan is. A file the user does not want committed is removed at the plan, or fenced out
+selection decision — where the approval is already there (Step 1a) the printed plan is, and under § Auto commit it is still
+the whole dirty set: `task commit-check` returns it as `candidate` and refuses when any path in it was not declared by the task. A file the user does not want committed is removed at the plan, or fenced out
 up front with `--scope`.
 
 ### Step 4: Group (High Cohesion)
@@ -588,7 +598,7 @@ INSPECT="$REPO_ROOT/.claude/scripts/smart-commit-inspect.sh"
 /bin/bash -p -- "$INSPECT" branch
 ```
 
-Show grouping plan and ask user to confirm. Under § Goal mode, show it and do not ask. Under § Auto commit, likewise, with its own record. Include identity, signing, and AI guard metadata from
+Show grouping plan and ask user to confirm. When the approval is already there (Step 1a) — the user's own message asked for this commit, § Goal mode, or § Auto commit — show it and do not ask, the last two with their own record. Include identity, signing, and AI guard metadata from
 Step 1c/1d/1e, and the pre-flight verdict from Step 2 — in `--execute` mode this is the same block
 `AskUserQuestion` shows, so the approval screen carries pre-flight state rather than only the
 grouping. **Pre-flight** is one of `passed` / `stale` / `not run`; when it is not `passed`, append
@@ -619,7 +629,7 @@ the same actionable gate+command list Step 2 warns with, and whether `--strict-p
 
 > To narrow the commit to one area: rerun with `--scope <path>`
 
-Adjust grouping?   ← ordinary mode only; under § Goal mode this line is omitted
+Adjust grouping?   ← only when the plan is asked
 ```
 
 ### Step 5: Generate Commits (Loop)
@@ -708,8 +718,8 @@ SD0X_MSG_EOF
 
 **Execute mode** (`--execute`) — run commands directly:
 
-1. Use `AskUserQuestion` to show the full commit plan (all groups) and get approval once — under § Goal mode, print the plan with its `[GOAL_COMMIT]` record instead
-2. For each commit group in the approved plan (or, under § Goal mode, the printed plan), execute `<PREFIX> git -C "$REPO_ROOT" add -- ':(literal)<path>' …` (if needed), where `<PREFIX>` is the literal `env -u` list from § 1 — same prefix **and same `-C`** as every other command, so staging cannot target a different repository, index or path base than the commit
+1. Use `AskUserQuestion` to show the full commit plan (all groups) and get approval once — or print the plan instead when the approval is already there (Step 1a; Goal mode and Auto commit with their record)
+2. For each commit group in the approved or printed plan, execute `<PREFIX> git -C "$REPO_ROOT" add -- ':(literal)<path>' …` (if needed), where `<PREFIX>` is the literal `env -u` list from § 1 — same prefix **and same `-C`** as every other command, so staging cannot target a different repository, index or path base than the commit
 3. **Runtime validation and commit** — do not assemble this from bash. Allocate the message file, write the sanitized message into it **with the Write tool** (not a heredoc — see below), then hand it to the checked-in script, which validates against the canonical guard and commits in one process:
 
    Each call below is **one tool call, so one shell**. A variable set while allocating is gone by the time the commit runs — the Write tool sits between them — so every fence carries its own locator. Substituting the absolute path the locator resolved to is equally acceptable, and is the same thing written out; what is not acceptable is `"$EXECUTE"` in a shell that never assigned it, which invokes `bash` with an empty script path or with a value the caller chose.
@@ -803,9 +813,9 @@ At most **one** commit-ish: a second operand is a usage error (exit 2), not a si
 
 This is a **secondary** convergence check. The primary one already ran: `commit` verifies the commits it created before it returns, in the same process, against their exact OIDs — deferring detection to a later call would read whatever is at the tip by then, and a post-commit hook controls that. Reproduced: a commit-msg hook injecting a trailer plus a post-commit hook stacking a clean commit made the deferred check report 0 while the trailer sat in history.
 
-Exit 0 is clean; **exit 4 means a commit this invocation provably made carries AI attribution** → immediately stop all remaining groups. Exit 3 or 7 means UNVERIFIED, which is also a stop. On the `commit` subcommand there is one more: **exit 8 means the guard could not evaluate the policy at all** (its own exit contract distinguishes a content verdict, exit 1, from an environment failure, exit 3 — a pattern grep that could not run, say, or under `--ai-co-author` a failed `mktemp`) — nothing was committed, and reporting it as "AI content detected" would send the developer hunting a leak that never happened; `verify-last` folds the same condition into its existing UNVERIFIED status 7. The full status table lives in [execute-mode.md § Subcommands, exit statuses, and who owns the message file](references/execute-mode.md); leak handling in [§ On a leak](references/execute-mode.md). **Do NOT auto-amend** — amending is a destructive git operation reserved for the developer.
+Exit 0 is clean; **exit 4 means AI attribution was found** → immediately stop all remaining groups. From `commit` it has two forms, told apart by its message: refused before committing, when nothing was committed and the message is what needs fixing; or found afterwards in a commit this invocation provably made, when it names the OID. From `verify-last` it is always the second. Only the second has a commit to recover. Exit 3 or 7 means UNVERIFIED, which is also a stop. On the `commit` subcommand there is one more: **exit 8 means the guard could not evaluate the policy at all** (its own exit contract distinguishes a content verdict, exit 1, from an environment failure, exit 3 — a pattern grep that could not run, say, or under `--ai-co-author` a failed `mktemp`) — nothing was committed, and reporting it as "AI content detected" would send the developer hunting a leak that never happened; `verify-last` folds the same condition into its existing UNVERIFIED status 7. The full status table lives in [execute-mode.md § Subcommands, exit statuses, and who owns the message file](references/execute-mode.md); leak handling in [§ On a leak](references/execute-mode.md). **Do NOT auto-amend** — amending is a destructive git operation reserved for the developer.
 
-**Read the OID before offering amend guidance.** Exit 4 names the offending commit, and it is *not* always the one at HEAD: a `post-commit` hook can park the attribution-bearing commit on a side ref and rebuild the branch on top of a clean one, and the hook's work is attributed to this operation because it inherits the run's reflog marker. Amend guidance is correct only when the named OID **is** HEAD; when it is not, the commit is still reachable and still pushable, and the developer needs to be shown *where* it is rather than told to amend something else. Exit 7 never carries amend guidance at all. It is the script's single **UNVERIFIED** status and covers more than ownership: the message could not be read back (or read back empty), the ref space could not be listed, a **graft or shallow** file was present, or a trailer-bearing commit appeared in the window that no reflog entry ties to this invocation. Replace refs are *not* a status-7 cause — they are neutralized by `--no-replace-objects` on every verification read rather than refused, so a masked leak surfaces as exit 4. What they share is that the script cannot state what was recorded — so the instruction is to inspect, and the diagnostic says which of these it was.
+**Read the OID before offering amend guidance.** After a commit, exit 4 names the offending one, and it is *not* always the one at HEAD: a `post-commit` hook can park the attribution-bearing commit on a side ref and rebuild the branch on top of a clean one, and the hook's work is attributed to this operation because it inherits the run's reflog marker. Amend guidance is correct only when the named OID **is** HEAD; when it is not, the commit is still reachable and still pushable, and the developer needs to be shown *where* it is rather than told to amend something else. Exit 7 never carries amend guidance at all. It is the script's single **UNVERIFIED** status and covers more than ownership: the message could not be read back (or read back empty), the ref space could not be listed, a **graft or shallow** file was present, or a trailer-bearing commit appeared in the window that no reflog entry ties to this invocation. Replace refs are *not* a status-7 cause — they are neutralized by `--no-replace-objects` on every verification read rather than refused, so a masked leak surfaces as exit 4. What they share is that the script cannot state what was recorded — so the instruction is to inspect, and the diagnostic says which of these it was.
 
 **Manual mode**:
 
@@ -834,8 +844,8 @@ trailer is added; with it, exactly one is: `Co-Authored-By: Claude <noreply@anth
 - **No omissions**: Must `git status` verify after completion
 - **No secrets**: Sensitive files must be warned about, never included
 - **No unauthorized execution**: Without `--execute` flag, **never** directly execute git add/commit
-- **No silent execution**: In `--execute` mode, must use `AskUserQuestion` for approval before executing commits — except under § Goal mode, where the plan is printed with its `[GOAL_COMMIT]` record, never silently, and under § Auto commit, with its `[AUTO_COMMIT]` record
-- **No file the plan never showed**: Selection is the whole live git status, so the Commit Plan is the only filter — every file a commit will touch appears in the confirmed plan (under § Goal mode, the printed plan), and a file added after confirmation (or after printing) re-opens the plan
+- **No silent execution**: In `--execute` mode, must use `AskUserQuestion` for approval before executing commits — except when the user's own message asked for this commit, where the plan is printed, under § Goal mode, where the plan is printed with its `[GOAL_COMMIT]` record, never silently, and under § Auto commit, with its `[AUTO_COMMIT]` record
+- **No file the plan never showed**: Selection is the whole live git status, so the Commit Plan is the only filter — every file a commit will touch appears in the confirmed plan (or the printed plan), and a file added after confirmation (or after printing) re-opens the plan
 
 ## Bundled References
 
@@ -862,8 +872,8 @@ Each basename carries the skill name because `/install-scripts` flattens every s
 |-------|--------|
 | "Help me commit these changes" | Manual mode → pre-flight → analyze 20 changes → group into 4 → output 4 sets of commands |
 | `/smart-commit` | Manual mode → pre-flight → 5 changes, all one feature → 1 commit |
-| `/smart-commit --execute` | Execute mode → pre-flight → group → AskUserQuestion approval → `git add` + `git commit` per group → `git status` verify |
+| `/smart-commit --execute`, invoked without the user asking for the commit | Execute mode → pre-flight → group → AskUserQuestion approval → `git add` + `git commit` per group → `git status` verify |
 | `/smart-commit --execute --ai-co-author` | As above, plus the one permitted `Co-Authored-By` trailer |
 | `/smart-commit --execute` while a goal the user set is active (no `--ai-co-author`) | § Goal mode → `goal-commit` check → plan printed with a `[GOAL_COMMIT]` record → `git add` + `git commit` per group, no approval question → verify |
-| `/smart-commit --execute` for a task, policy `Auto Commit: on`, every gate passed | § Auto commit → `task commit-check` ok → plan printed with an `[AUTO_COMMIT]` record → the candidates staged and committed → `task committed` ok |
+| `/smart-commit --execute` for a task whose endpoint the user chose as `commit` or `draft-pr`, every gate passed | § Auto commit → `task commit-check` ok → plan printed with an `[AUTO_COMMIT]` record → the candidates staged and committed → `task committed` ok |
 | The same, but the check reports `unowned` or `baseline-dirty` | No automatic commit: the ordinary plan and its one approval, naming the reason |

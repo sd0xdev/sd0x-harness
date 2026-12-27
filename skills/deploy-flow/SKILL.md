@@ -101,8 +101,9 @@ which step and its exit status, and run nothing after it.
      to be exactly `<tgt-oid> <src-oid>`. `--no-edit` and `GIT_MERGE_AUTOEDIT=no` keep an editor out.
    - `--ff-only`: creates no commit, so there is no message to check. It verifies the new `HEAD` is
      `<src-oid>` and `<tgt-oid>` is its ancestor.
-5. **Report** the outcome by exit status. Exit 4 names the OID and stops the flow: nothing is
-   amended — that is the developer's call. Exit 5: the merge was aborted, nothing merged.
+5. **Report** the outcome by exit status. Exit 4 is the attribution guard and stops the flow. Before
+   the merge it refused the message and says nothing merged; after it, it names the merge commit it
+   rejects, and nothing is amended — that is the developer's call. Exit 5: the merge was aborted, nothing merged.
 
 #### A `run` step
 
@@ -125,8 +126,8 @@ which step and its exit status, and run nothing after it.
 ### Phase 2: After the flow
 
 This skill issues no push and offers none itself. What follows is `rules/git-workflow.md`
-§ Proactive Offer: the menu appears only when `review-state.js offer` returns true. A protected
-target gets no push menu; `/push-ci`, on request, still meets its protected pre-approval.
+§ Proactive Offer: the offer is made only when `review-state.js offer` returns true. A protected
+target gets no push offer; `/push-ci`, on request, still meets its protected pre-approval.
 
 ## Prohibited
 

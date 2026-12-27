@@ -42,7 +42,7 @@ function readSkill() {
 // Re-pinned 2026-11-16: git-autonomy R8 § Goal publish and --defer-watch (user decision).
 // Re-pinned 2026-11-25: one optional, read-only plan line (review-coverage-visibility); nothing
 // executable, no question and no approval moved.
-const SKILL_DIGEST = "9f7aae59f97121c8d91837c51d44f504242c8b36c1f6077f7f59281f02fb39bf";
+const SKILL_DIGEST = "2c79beb8a1a091efa92d4df271dcfef4c6787a0ba0c5faa50b406b3f5db56773";
 
 function digestOf(text) {
   return createHash('sha256').update(text).digest('hex');
@@ -1777,9 +1777,7 @@ const CANONICAL_PHASE2_SECTION = [
   "# it as a no-op there, and measured 2026-09-23 on git 2.55.0 the valued lease is refused",
   "# `(stale info)` with and without it (an earlier note claimed the pair succeeded; it did not",
   "# reproduce) — and a silently-inert safety flag reads as protection nobody has.",
-  "# Requires git >= 2.30 for the valued form as well; on an older git the push fails with an",
-  "# unknown-option error, which is the correct direction — falling back to the bare form would",
-  "# restore the hazard silently.",
+  "# Never fall back to the bare form if a git refuses this one: that would restore the hazard silently.",
   "# `SD0X_PUSH_DEST_DIGEST` is the other half of the destination check above, and the half that is",
   "# not a race. The comparison a few lines up re-reads the destination in THIS shell; the push is a",
   "# different process, so a `.git/config` edit or a `url.<x>.pushInsteadOf` landing in between still",

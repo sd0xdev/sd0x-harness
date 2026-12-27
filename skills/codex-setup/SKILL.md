@@ -184,7 +184,7 @@ gate was about to make. The replacement removes the decisions rather than harden
 | `case` for both decisions | A reserved word: the grammar resolves it, never command lookup |
 | `: "${x:?…}"` for both refusals | Expansion fails *before* command lookup and kills a non-interactive shell (rc 127, measured with `:` **and** `exit` both shadowed). `exit "$rc"` could be answered; this cannot |
 | `exec "$BASH" -p -- "$g"` rather than `exec "$g"` | Does not depend on the gate carrying its executable bit, and does not resolve the gate's `#!/usr/bin/env -S bash -p` shebang through PATH. Supplying `-p` here is what keeps that bypassed shebang from mattering — the two must stay in step, and a `-p` dropped from either line reopens `$BASH_ENV` for this path |
-| `-u SD0X_PRIV_REEXEC` | The gate establishes privileged mode through that marker. Leaving an inherited one in place would make the gate skip its own re-exec — a bypass handed over by the caller |
+| `-u SD0X_PRIV_REEXEC` | Defence in depth. The gate's credential is its argument count, never this marker: git's ordinary two-argument call re-execs whatever the marker says (`scripts/pre-push-gate.sh`). Clearing it keeps a caller's value out of the run altogether |
 
 A third residual sits above all of them and is not this stanza's to close: these lines run in the
 project's own `.husky/pre-push` shell, whose shebang the project owns. If that shell is bash and the
@@ -472,11 +472,12 @@ Write `.sd0x/install-state.json` to repo root:
 ```
 
 **Task-autonomy mode on a fresh install.** An `init` that found no manifest at all states the mode's
-two defaults and their risk in its summary — Auto commit on, Goal publish as a Draft PR (the push
-authorization contract of the `push-ci` skill, § Task autonomy) — and records the installing user's
+two defaults and their risk in its summary — ordinary tasks are committed locally and never pushed; a
+`/goal` the user sets may publish as a Draft PR (the push authorization contract of the `push-ci` skill,
+§ Task autonomy; that a Draft PR for ordinary tasks is a separate choice is said too) — and records the installing user's
 adoption with `node <plugin>/scripts/review-state.js policy-decide --if-pending adopted`, which keeps
 any decision the user already recorded (a `declined` included) and says so (`[POLICY_KEPT]`). The decision is kept per
-user outside the repository, never in this manifest: a teammate's clone is asked once for their own.
+user outside the repository, never in this manifest: a teammate's clone starts with no choice of its own.
 An `init` or `sync` over an existing manifest records nothing, so upgrading an install never widens
 what it allowed.
 
