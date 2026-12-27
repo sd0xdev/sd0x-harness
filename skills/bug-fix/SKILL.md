@@ -22,7 +22,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, AskUserQuestion, Skill
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-This skill fixes bugs but does **not** commit. `/precommit` is a quality gate only. Once its gates pass, the task goes on to its delivery endpoint by itself (`@skills/smart-commit/references/task-contract.md` § Delivery): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
+**Before the first edit**, Read `@skills/smart-commit/references/task-contract.md` and follow § Start sequence and § Questions. This skill fixes bugs but does **not** commit; once its gates pass, the task goes on to its endpoint by itself (§ Delivery there): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
 
 ## Workflow
 
@@ -84,7 +84,7 @@ Follow `@rules/testing-project.md` for project-specific overrides.
 | Service issue | Unit | Integration |
 | API issue | Integration | E2E |
 | Cross-service/data flow | Integration | E2E |
-| User flow | E2E | - |
+| User flow, or what a page does | E2E: a kept test that drives the page, with the tools the project has (`@skills/test-review/references/testing-contract.md` § Behaviour people see on a page) | - |
 
 ## Phase 4: Verify + Review
 

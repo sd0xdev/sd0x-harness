@@ -274,7 +274,8 @@ source independently proves it) and the prompt field contract live in
   `deferred` candidate remaining is **not** an E2 trigger: the change never owed it, so it is no
   evidence the footprint outgrew the task.
 
-These two, together with the exits `rules/auto-loop.md` enumerates, form the closed list of human
+These two, the exits `rules/auto-loop.md` enumerates and the one question for a fact only the user has
+(`skills/smart-commit/references/task-contract.md` § Questions) form the closed list of human
 exits (root `CLAUDE.md` states the union).
 
 ## Anchor Compatibility (inherited Register hits — resolution step 0)

@@ -60,10 +60,10 @@ test('the first-instruction checker when the Read is moved or its stop removed �
 // The digest of § Proactive Offer as r3 moved it (identical to the pre-move section of
 // rules/git-workflow.md; re-pinned 2026-11-16 for git-autonomy R8's two credentials, and 2026-11-25 for the custom-flow line:
 // its delivery is not promised and asking is a "may", as FR-9 says; and 2026-12-27 for R9: one
-// non-blocking line in the report instead of a menu). A later
+// non-blocking line in the report instead of a menu, said once per running task). A later
 // Default-tier edit updates this value through review; an edit that
 // changes a step — a menu option, the revalidation, the offer-shown ordering — cannot pass unseen.
-const PROACTIVE_OFFER_SHA256 = 'a077832405e633668923d45b9d535ad0d93589cfbdd7f1231e064da2d7e58724';
+const PROACTIVE_OFFER_SHA256 = '5fbc4241826f9fdf9826f262f40eef9b8fff99205e6c3f4832c3942f2fc974aa';
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 // It ends where § Task autonomy (git-autonomy R8, 2026-11-16) begins: that section has its own pins.
 const proactiveOffer = (text) => text.slice(text.indexOf('## Proactive Offer\n'), text.indexOf('\n## Task autonomy\n')).replace(/\n+$/, '');

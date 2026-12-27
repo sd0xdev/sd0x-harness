@@ -8,6 +8,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd)}"
 echo "Plugin root: $PLUGIN_ROOT"
 echo "Contract paths (skills/…) named in CLAUDE.md and .claude/rules/ resolve under it"
+# Printed here because a project that only loads the plugin has no CLAUDE.md trigger table to say it.
+echo "Before each request's first edit, Read skills/smart-commit/references/task-contract.md:"
+echo "it starts the task and settles what done means, what to ask the user, and which test to keep"
 
 # The runner is printed as a runnable, single-quoted path: a project that installed the plugin has no
 # scripts/run-skill.sh of its own, and an install path may hold a space or a quote.

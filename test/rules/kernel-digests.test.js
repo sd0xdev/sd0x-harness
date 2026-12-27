@@ -18,10 +18,10 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 const PINS = {
   "CLAUDE.template.md": {
-    "(preamble)": "08a37955f789bd9005672eb97c753e9c3a9723efcfd2b0cb37e3126a2728b64b",
+    "(preamble)": "d0133d1f8b9346c8ecf464657f00590750776d132a57ac07e92cb203aa70b161",
     "Required Checks (Stop Hook reminded)": "b77327b7224d99b2e588aadf8bdda25c910fa6a28ef4a1a430816178bd97ed5f",
     "Workflow": "7c1f6e77d048ceffac53291dd76c6f9f7d29b547ecd7b34ac6e9e1ec85f65a7e",
-    "Contract Triggers": "217ac70c8a2c6634f2b7ab271570bdbfb333bf4f1455374901c9007448438c30",
+    "Contract Triggers": "da320068a99db227459e3670edf3dda999360afd58200e5e829925913ae02b86",
     "Test Requirements": "9dbb4bdc92f1cf2aeaed1e2418127928a20fe66effe052a2254f701088c7920e",
     "Skill Discovery": "bc4e2331fe3a1bdb076f77b9ce8065722e07c9d5e47c237face5e68822020bcc",
     "Development Rules": "12e4f5295418ff78fcce6578de54999c87ce4d3f710ba80285e9a81d4cb7b9f9",
@@ -32,7 +32,7 @@ const PINS = {
     "Rules": "0a8278a08910d0cad2f30f8c7164c1ce2511d9ecbadb33a55edf51ea7aa6e2f4",
   },
   "CLAUDE.md": {
-    "Contract Triggers": "d66172f5c7d651e5aa118062aba379a68bab2e66bfbe8716c5edf8e1859ff115",
+    "Contract Triggers": "c7546beb0edd1d7b1a2cae214316cef0ec27f5a73917d4ce735872e2f8348b73",
   },
   "rules/auto-loop.md": {
     "(preamble)": "d0eb8a44fcce26a86302154e6dfc625b1aacac6a67fef27d6de19118ff7e66ce",

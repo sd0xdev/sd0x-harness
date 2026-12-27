@@ -38,11 +38,11 @@ next step in one line (git-autonomy FR-1, FR-4, FR-14, FR-16; R9). This section 
 and *how* to offer, and grants nothing — what runs next is authorized by the user's own reply, or by the
 workflow's own approval where the reply does not name the operation.
 
-- **When**: `node <scripts>/review-state.js offer --format=json` returns `offer: true` — while a user goal
+- **When**: the plugin's own `scripts/review-state.js offer --format=json` (an older project copy repeats itself) returns `offer: true` — while a user goal
   is active (Goal mode conditions 1–2) the commit follows § Task autonomy's Auto commit where it applies, else Goal mode (else a commit-only line), and no push is offered
   until the goal ends, then once as the deferred line. It already
   applies every condition — required gates passed at the current digest, a real branch, no push
-  kind on a protected branch, the project's `## Offer Mode`, and once per passing digest. Do not
+  kind on a protected branch, the project's `## Offer Mode`, once per passing digest and, the deferred line aside, once per running task. Do not
   re-derive them; do not offer when it returns `false`, nor what the user has just ruled out. Where § Task autonomy applies it replaces
   the line: a task that delivers itself is reported, not offered.
 - **How**: the last line of the result report, never a blocking question: what is uncommitted or
@@ -50,8 +50,8 @@ workflow's own approval where the reply does not name the operation.
   `commit`: commit; `push`: push — and that "from now on" keeps the answer for this repository
   (§ Task autonomy, "Choosing"). The task is finished without an answer; never wait for one.
   Options in an AskUserQuestion are for a user who asks what the choices are.
-- **When it is shown**, run `review-state.js offer-shown <digest>`, so it is said once per passing
-  digest; the deferred line adds `--deferred` to each `offer`/`offer-shown` call.
+- **When it is shown**, run `review-state.js offer-shown <digest>`, so it is not said
+  again; the deferred line adds `--deferred` to each `offer`/`offer-shown` call.
 - **On the answer**: a reply that asks for the commit authorizes that one commit (user-authorized
   execution) — print the plan and run it, without a second question. `/push-ci` keeps its own approval,
   and a protected branch, a force form and every judgement question still ask. First re-read the gates (`review-state.js check --format=json`)

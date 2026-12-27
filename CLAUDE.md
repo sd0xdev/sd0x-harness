@@ -2,7 +2,7 @@
 
 **How binding is a line in this file?** Three tiers: **Anchor** (never deviate), **Default** (the normal call; judge otherwise when the context warrants it and *keep working* — say so when the deviation is material, @rules/discretion.md), **Guidance** (advisory). This file's own baseline is **Default** and lines above that baseline are marked inline — @rules/discretion.md classifies the plugin-managed `rules/*.md`, not this file, but its **Anchor Register is the authority everywhere**: a line here that hits the Register is Anchor no matter how it is worded or where it is restated.
 
-Judgment inside the Default range is the expected behaviour, not a tolerated exception: decide from the change in front of you and continue. Uncertainty alone is not a reason to stop and ask — the human exits are the union of the ones enumerated in @rules/auto-loop.md and, for scope, in the contract @rules/scope-discipline.md points to (`skills/codex-code-review/references/scope-contract.md` § Human Exits); those two enumerations are the closed list, not this sentence.
+Judgment inside the Default range is the expected behaviour, not a tolerated exception: decide from the change in front of you and continue. Uncertainty alone is not a reason to stop and ask — the closed list of human exits is those in @rules/auto-loop.md, § Human Exits of the scope contract @rules/scope-discipline.md points to, and `skills/smart-commit/references/task-contract.md` § Questions (a fact only the user has).
 
 ## Required Checks (Stop Hook reminded)
 
@@ -41,8 +41,8 @@ Detailed contracts load on demand. When the situation arises, Read the contract 
 | A finding or edit outside the frozen baseline; uncertain scope; deferring or excepting a blocking finding | `skills/codex-code-review/references/scope-contract.md` |
 | Repeated failed rounds; no progress | `skills/codex-code-review/references/loop-diagnostics.md` |
 | Intent to commit, push or otherwise mutate git | `skills/push-ci/references/authorization-contract.md` |
-| A task starts; how far it goes; an automatic commit | `skills/smart-commit/references/task-contract.md` |
-| Test or AC-evidence work | `skills/test-review/references/testing-contract.md` |
+| Before a request's first edit; how far it goes; an automatic commit | `skills/smart-commit/references/task-contract.md` |
+| Test or AC-evidence work; a page behaves differently | `skills/test-review/references/testing-contract.md` |
 | Splitting a feature doc; a line-budget or comment-block exemption; changing the comment-block checker | `skills/doc-review/references/documentation-contract.md` |
 | Interpreting, auditing or editing a `*-project.md` override | `rules/override-contract.md` |
 

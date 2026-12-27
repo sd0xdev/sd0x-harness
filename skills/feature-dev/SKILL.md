@@ -23,7 +23,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, Skill, AskUserQuestion
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-This skill implements features but does **not** commit. `/precommit` is a quality gate only. Once its gates pass, the task goes on to its delivery endpoint by itself (`@skills/smart-commit/references/task-contract.md` § Delivery): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
+**Before the first edit**, Read `@skills/smart-commit/references/task-contract.md` and follow § Start sequence and § Questions. This skill implements features but does **not** commit; once its gates pass, the task goes on to its endpoint by itself (§ Delivery there): the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here. When `review-state.js offer --format=json` returns `offer: true`, work that ends uncommitted is offered in the report's last line (`rules/git-workflow.md` § Proactive Offer), not in a question that waits; never print a command for the user to copy.
 
 <budget:token_budget>200000</budget:token_budget>
 
@@ -50,6 +50,9 @@ is non-obvious. Principles (clear names, small cohesive functions, dependency di
 composition where it reduces coupling) are questions, not quotas: never add an abstraction to
 demonstrate design. `/codex-architect` is for genuinely hard trade-offs (cross-module boundaries,
 new public APIs, durable abstractions), not every feature.
+
+**A fact is not a decision.** What the receiving side already fixed — a format another system reads, a rule
+the business follows — is found or asked for (task contract § Questions), never designed or defaulted below.
 
 **Hard decisions: when to decide.** Only for a decision that is genuinely hard — a trivial feature
 skips this paragraph and records nothing. Weigh two things: the **cost of changing course** later
@@ -140,6 +143,7 @@ Follow `@rules/testing-project.md` for project-specific overrides (directories, 
 | Bug fix | Must add regression test |
 | New API endpoint | Integration test required |
 | Cross-service change | E2E test required |
+| A page behaves differently (not appearance alone) | A kept test that drives the page: main path, one failure and the recovery, with the tools the project has (`@skills/test-review/references/testing-contract.md` § Behaviour people see on a page) |
 
 ## Test File Mapping
 
