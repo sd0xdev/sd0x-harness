@@ -52,16 +52,20 @@ disagreement between them is a defect in the summary.
 
 A cap answers "how long has this gone on"; what matters is "is anything moving". You name the open findings; `review-state.js loop` does the counting.
 
-Note every round with one key per finding that still blocks, the same key while it is the same finding:
-`review-state.js note code_review fail --open "<file>|<canonical issue>"` (repeat `--open`; `doc_review`
-likewise; no secrets in a key). `loop --format=json` then gives, per plane and for this change only, all rounds so far, failures
+Each finished review files its own round (`codex-transport.md` § Gate rounds). Add one key per finding that still blocks, the
+same key while it is the same finding:
+`review-state.js note code_review fail --report <report file> --open '<file>|<canonical issue>'` (repeat `--open`;
+`doc_review` likewise; only a fallback reviewer's verdict goes without `--report`). A blocked round without keys
+counts as a round but can show no stall; the next dispatch says so and names the report to note. Word the key yourself, short (200 characters count) and in single quotes without a quote mark inside: never paste
+review text into the command, no secrets. The same goes for `--tried`. `loop --format=json` then gives, per plane and for this change only, all rounds so far, failures
 since the last pass, the current stall streak and how many stalls there have been. It outlives a pass,
 a compaction, a new session and a rotated reviewer thread. It belongs to the running task or, without one, to the
-current HEAD, so another task or HEAD starts a separate one, as does `loop new` for a new request without a task;
-`task start --same-request` carries it over, once this request has a verdict of its own. When `loop new` answers `active-task` and names an earlier editing
-request, end that task first (`task end completed`, or `partial` when it is unfinished), then run it again; a review
-with no edits of its own leaves the task alone. So after any of those read it instead of the
-summary. The slot's `rounds` is only the failures since the last pass: never quote it as the total.
+current HEAD, so another task or HEAD starts a separate one, as does `:new` on a request's first review without a task.
+`task start --same-request` carries the history over, once this request has a verdict of its own. A running task that
+is an earlier editing request is ended before this request's first review (`task end completed`, or `partial` when it is
+unfinished): `:new` keeps a running task's history. A review with no edits of its own leaves the task alone. After a compaction, a new session or a
+new thread, read it instead of the summary. The slot's `rounds` is only the noted failures since the last pass: never
+quote it as the total.
 
 A **stall round** is one where the gate is still blocked, findings are outstanding and the round closed none of them. Count findings, not severities. **3** consecutive stall rounds is the signal to stop fixing and diagnose. Closing a finding — or leaving none outstanding — resets the streak; a round you cannot compare per-finding holds it where it was (**absence is not a signal**) — that is what a `fail` noted without `--open` is.
 
@@ -69,7 +73,7 @@ On the signal, run § Cap Diagnostic Protocol — the same three steps, at the p
 
 ### Stall Memory
 
-Trying the same adjustment twice is the failure this prevents. Once a bounded adjustment has resolved — or failed to — **record it**: `review-state.js loop adjust --diagnosis <CLASS> --tried "<what>" --outcome <pending|worked|failed>` — `pending` before you try it, then `worked` or `failed` with the same diagnosis and wording — and state it in the conversation (e.g. "stall adjustment: ATTENTION_DIFFUSION — split the 6-file batch into 2 — closed 3 of 5, streak reset"). The record is kept with the round history and refuses to reopen an adjustment that already failed.
+Trying the same adjustment twice is the failure this prevents. Once a bounded adjustment has resolved — or failed to — **record it**: `review-state.js loop adjust --diagnosis <CLASS> --tried '<what>' --outcome <pending|worked|failed>` — `pending` before you try it, then `worked` or `failed` with the same diagnosis and wording — and state it in the conversation (e.g. "stall adjustment: ATTENTION_DIFFUSION — split the 6-file batch into 2 — closed 3 of 5, streak reset"). The record is kept with the round history and refuses to reopen an adjustment that already failed.
 
 **Never re-try an adjustment recorded as failed.** A class appearing twice with two failed adjustments is itself the signal — the class is probably wrong, or it is `ARCHITECTURE` under another name. The record is scoped to the change: a new change starts clean.
 

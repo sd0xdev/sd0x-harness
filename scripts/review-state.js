@@ -5,7 +5,7 @@
 // hooks. Slot shape, `noted`/`passed`/`owed` formulas, and the advisory failure
 // budget: docs/features/hook-lightweighting/2-tech-spec.md §3.1–§3.2.
 
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -70,11 +70,197 @@ function readLoop(root) {
     ? l : { change: id, rounds: [], adjustments: [] };
 }
 function saveLoop(root, l) {
+  const file = path.join(stateDir(root), 'loop.json');
   fs.mkdirSync(stateDir(root), { recursive: true });
-  fs.writeFileSync(path.join(stateDir(root), 'loop.json'), `${JSON.stringify(l)}\n`);
+  fs.writeFileSync(`${file}.${process.pid}`, `${JSON.stringify(l)}\n`);
+  fs.renameSync(`${file}.${process.pid}`, file);
+}
+// Every read-change-write of the history holds one lock: document batches finish side by side. A lock carries its
+// owner and appears complete (link). One whose owner is gone is reclaimed by whoever creates that lock's own claim
+// file, so two waiters never both do it. Without the lock nothing is written.
+function withLoopLock(root, fn) {
+  const lock = path.join(stateDir(root), 'loop.lock');
+  const id = `${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  const holder = () => { try { return fs.readFileSync(lock, 'utf8'); } catch { return ''; } };
+  const create = (from, to) => { try { fs.linkSync(from, to); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
+  fs.mkdirSync(stateDir(root), { recursive: true });
+  const mine = `${lock}.${id}`;
+  fs.writeFileSync(mine, id);
+  try {
+    for (let i = 0; !create(mine, lock); i++) {
+      if (i === 500) throw new Error('the review history is busy');
+      const other = holder();
+      if (/^\d+-[0-9a-f]+$/.test(other) && pidGone(Number(other.split('-')[0]))) {
+        const claim = `${lock}.${other}.claim`;
+        if (create(mine, claim)) {
+          try { if (holder() === other) fs.unlinkSync(lock); } finally { fs.unlinkSync(claim); }
+        }
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+    try { return fn(); } finally { fs.unlinkSync(lock); }
+  } finally { fs.unlinkSync(mine); }
+}
+function editLoop(root, change) {
+  return withLoopLock(root, () => {
+    const l = readLoop(root);
+    if (change(l) !== false) saveLoop(root, l);
+  });
+}
+// One request's history. `request` tells its reviews from those of a request that has been replaced.
+const newRequest = () => crypto.randomBytes(6).toString('hex');
+const freshLoop = (l) => Object.assign(l, { request: newRequest(), rounds: [], adjustments: [], sent: [], plan: null });
+
+// `round <plane>[:new[=<plan>]] <codex-exec.js> <its arguments>`: runs that dispatch unchanged and, once it has
+// finished, files the round it was, so nobody has to remember to count it. History only: a verdict reaches the slot a
+// gate reads by `note` alone. A new dispatch withdraws the pass an earlier review left there.
+// A dispatch is registered when it starts, by its report file and the content it was sent; `sent` keeps them in that
+// order, whichever finishes first. Its state is what a later pass may rest on: running and unclear give none, done
+// gives one for that content, and failed (codex_fail) hands the plane to a fallback reviewer.
+const FAMILY = { code_review: ['code', '✅ Ready'], doc_review: ['doc', '✅ Mergeable'] };
+const pidGone = (pid) => { try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } };
+const isRunning = (d) => d.state === 'running' && !pidGone(d.pid);
+// What a verdict on this plane rests on: the latest code review, or every review of the document plan.
+const dispatches = (l, plane) => (l.sent || []).filter((d) => d.plane === plane).slice(plane === 'code_review' ? -1 : 0);
+const sha = (file) => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; } };
+function beginRound(plane, fresh, plan, report, prompt, thread) {
+  const root = repoRoot();
+  const t = loadTask(root);
+  const running = t && t.status === 'active';
+  if (fresh && running) roundLine(plane, `history kept: task ${JSON.stringify(t.intent)} is still running`);
+  const { digest } = computeTreeState(root).planes[PLANES[plane]];
+  // Unregistered, it can still be counted for the request it was sent for, never for a later one.
+  const begun = { root, request: fresh && !running ? undefined : readLoop(root).request, replaced: [], seq: readLoop(root).seq || 0, digest: null, report };
+  try {
+    editLoop(root, (l) => {
+      // The batches of the document plan that opens a request share its first dispatch directory, a name used once.
+      if (fresh && !running && !(plan && l.plan === plan && l.rounds.every((r) => r.noted === false))) {
+        if (l.rounds.length) roundLine(plane, `new request: the ${l.rounds.length} earlier rounds are not its own`);
+        freshLoop(l);
+        l.plan = plan || null;
+      } else if (!l.request) l.request = newRequest();
+      const blocked = l.rounds.filter((r) => r.plane === plane).pop();
+      if (blocked && blocked.verdict === 'fail' && !blocked.open && blocked.reports) roundLine(plane, `the last blocked round has no open findings on record, so a stall cannot be seen: note ${plane} fail --report ${blocked.reports[0]} --open …`);
+      // A document review that ended without a verdict stays, whatever is edited, until its own prompt or thread is sent again.
+      const again = (d) => d.prompt === prompt || (thread && d.thread === thread);
+      const kept = (d) => d.plane !== plane || isRunning(d) || (plane === 'doc_review' && !again(d) && (d.digest === digest || !['done', 'failed'].includes(d.state)));
+      l.seq = (l.seq || 0) + 1;
+      const sent = l.sent || [];
+      begun.replaced = sent.filter((d) => !kept(d));
+      l.sent = [...sent.filter(kept), { plane, report, prompt, thread, digest, state: 'running', pid: process.pid }];
+      Object.assign(begun, { request: l.request, seq: l.seq, digest });
+    });
+  } catch (e) { roundLine(plane, `not bound to its content: ${e.message}`); }
+  const slot = readSlot(stateDir(root), plane);
+  if (slot && slot.verdict === 'pass') fs.rmSync(path.join(stateDir(root), `${plane}.json`), { force: true });
+  return begun;
+}
+function verdictOf(plane, report) {
+  const { validate } = require(path.join(__dirname, 'validate-family-sentinel.js'));
+  const [family, passMark] = FAMILY[plane];
+  const read = validate(family, report);
+  if (!read.ok) return { unclear: read.reason };
+  // Exactly one terminal is there; without the passing one the report either still has it (blocked) or has none.
+  return { verdict: validate(family, report.split(passMark).join('')).ok ? 'fail' : 'pass' };
+}
+function endRound(plane, begun, state, thread, verdict) {
+  let kept = false;
+  editLoop(begun.root, (l) => {
+    if (!begun.request || l.request !== begun.request) return false;
+    kept = true;
+    l.sent = l.sent || [];
+    const mine = l.sent.find((d) => d.report === begun.report);
+    // Exit 2: a wrong argument, no reviewer was sent. What it stood in for is back.
+    if (state === 'unsent') { l.sent = l.sent.flatMap((d) => (d === mine ? begun.replaced : [d])); return true; }
+    if (mine) Object.assign(mine, { state, thread: thread || mine.thread });
+    else l.sent.push({ plane, report: begun.report, digest: null, state, thread });
+    if (state !== 'done') return true;
+    // Batches of one document plan are one round: same content, another thread, no plan verdict noted yet.
+    const prev = l.rounds.filter((r) => r.plane === plane).pop();
+    const batch = plane === 'doc_review' && prev && prev.noted === false && prev.digest === begun.digest && !prev.threads.includes(thread);
+    if (batch) {
+      prev.threads.push(thread);
+      prev.reports.push(begun.report);
+      if (verdict === 'fail') prev.verdict = 'fail';
+    } else {
+      // In the order the reviews were sent: one that ends late does not come after a newer one's verdict.
+      const later = l.rounds.findIndex((r) => r.plane === plane && r.seq > begun.seq);
+      l.rounds.splice(later < 0 ? l.rounds.length : later, 0, { plane, verdict, digest: begun.digest, open: null, time: new Date().toISOString(), seq: begun.seq, threads: [thread], reports: [begun.report], noted: false });
+    }
+    return true;
+  });
+  return kept;
+}
+const roundLine = (plane, text) => process.stderr.write(`[REVIEW_ROUND] plane=${plane} ${text.replace(/\s+/g, ' ')}\n`);
+function roundCmd([target = '', adapter = '', ...rest]) {
+  const [, plane, fresh, plan] = /^(\w+)(:new(?:=(.+))?)?$/.exec(target) || [];
+  const isDispatchDir = (p) => /^codex-exec-\w{6}$/.test(path.basename(p));   // by name: the first batch may be done and cleaned up
+  if (!LOOP_PLANES.includes(plane) || path.basename(adapter) !== 'codex-exec.js' || (plan && !isDispatchDir(plan))) {
+    process.stderr.write(`review-state: usage: round <${LOOP_PLANES.join('|')}>[:new[=<dispatch directory of the plan's first batch>]] <path to codex-exec.js> <its arguments>\n`);
+    process.exit(2);   // no reviewer was dispatched — the transport's own reading of 2
+  }
+  // Bookkeeping never costs a review: whatever goes wrong in it is one line on stderr.
+  const attempt = (fn) => { try { return fn(); } catch (e) { roundLine(plane, `not recorded: ${String((e && e.message) || e)}`); return null; } };
+  const report = path.resolve(rest[rest.indexOf('--report-file') + 1] || '');
+  const begun = attempt(() => beginRound(plane, Boolean(fresh) && rest.includes('start'), plan, report, sha(rest[rest.indexOf('--prompt-file') + 1] || ''), rest.includes('--thread-id') ? rest[rest.indexOf('--thread-id') + 1] : ''));
+  const child = spawn(process.execPath, [adapter, ...rest], { stdio: ['inherit', 'pipe', 'inherit'] });
+  let record = '';
+  child.stdout.setEncoding('utf8').on('data', (d) => { record += d; process.stdout.write(d); });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
+  child.on('error', (e) => die(e.message));
+  child.on('close', (code) => {
+    if (begun) {
+      attempt(() => {
+        if (code !== 0) return endRound(plane, begun, { 1: 'failed', 2: 'unsent' }[code] || 'unclear');   // 1 is codex_fail alone
+        const read = verdictOf(plane, fs.readFileSync(report, 'utf8'));
+        const kept = endRound(plane, begun, read.unclear ? 'unclear' : 'done', JSON.parse(record).threadId, read.verdict);
+        return roundLine(plane, !kept ? 'not recorded: another change or request is current'
+          : read.unclear ? `not recorded: unclear verdict (${read.unclear})` : `recorded verdict=${read.verdict}`);
+      });
+    }
+    process.exitCode = code === null ? 143 : code;   // ended by a signal: completion unknown, never codex_fail
+  });
+}
+const CHANGED = 'is for content that has changed since, or could not be read';
+// Why a pass noted now would rest on no review of the content the tree holds; '' when it does not. Without a report
+// and without a dispatch, or after codex_fail handed the plane to a fallback reviewer, the note is all there is.
+function noPass(l, plane, digest, report) {
+  const sent = dispatches(l, plane);
+  const fell = sent.some((d) => d.state === 'failed');
+  if (report) {
+    // A later dispatch, or a fallback reviewer's round or finding after this report, is the later word.
+    const last = l.rounds.filter((r) => r.plane === plane).pop();
+    const own = plane === 'code_review' ? last.reports && sent.some((d) => d.report === report)
+      : last.reports && last.reports.includes(report) && !(fell && last.noted && last.verdict === 'fail');
+    if (!own) return 'is not the latest review of this request';
+    if (!last.digest || last.digest !== digest) return CHANGED;
+  }
+  const alone = !report && (fell || !sent.length);
+  if (sent.some((d) => isRunning(d) || (!['done', 'failed'].includes(d.state) && !(alone && d.digest !== digest)))) {
+    return 'rests on a review that is unfinished or gave no clear verdict';
+  }
+  if (alone) return '';
+  return sent.some((d) => d.state === 'done' && (!d.digest || d.digest !== digest)) ? CHANGED : '';
+}
+// The filed round a note speaks for; its verdict replaces the declared one. `--report` names it. Without that: after
+// codex_fail the fallback reviewer speaks for itself, or for the document plan whose other batches Codex finished; a
+// pass speaks for the latest review; a fail for the first blocked one since the last note, else for the last.
+function notedRound(l, plane, verdict, digest, report) {
+  const own = l.rounds.filter((r) => r.plane === plane);
+  const byReport = (file) => own.find((r) => r.reports && r.reports.includes(file));
+  if (report) return byReport(report);
+  const last = own[own.length - 1];
+  const waiting = last && last.noted === false ? last : undefined;
+  const sent = dispatches(l, plane);
+  if (sent.some((d) => d.state === 'failed')) return plane === 'doc_review' && waiting && waiting.digest === digest ? waiting : undefined;
+  if (verdict === 'pass') {
+    const r = sent.length ? byReport(sent[sent.length - 1].report) : undefined;
+    return r && (r.noted === false || r.verdict === 'pass') ? r : undefined;   // noted before: the same pass again
+  }
+  return own.slice(own.findLastIndex((r) => r.noted !== false) + 1).find((r) => r.verdict === 'fail') || waiting;
 }
 
-function note(plane, verdict, open = []) {
+function note(plane, verdict, open = [], report = undefined) {
   if (!(plane in PLANES)) die(`unknown plane "${plane}" — valid: ${Object.keys(PLANES).join(', ')}`);
   if (verdict !== 'pass' && verdict !== 'fail') die(`invalid verdict "${verdict}" — valid: pass, fail`);
   if (open.length && (verdict !== 'fail' || !LOOP_PLANES.includes(plane))) die(`--open names the findings still open after a failed ${LOOP_PLANES.join(' / ')} round`);
@@ -82,17 +268,48 @@ function note(plane, verdict, open = []) {
   const digest = computeTreeState(root).planes[PLANES[plane]].digest;
   const dir = stateDir(root);
   fs.mkdirSync(dir, { recursive: true });
-  const prev = readSlot(dir, plane);
-  const rounds = verdict === 'fail' ? (prev ? prev.rounds : 0) + 1 : 0;
-  const slot = { digest, verdict, rounds, time: new Date().toISOString() };
-  // Plain overwrite, no lock, no temp-and-rename: a torn concurrent write
-  // decodes as noted:false and degrades to a reminder, never to a false pass.
-  fs.writeFileSync(path.join(dir, `${plane}.json`), `${JSON.stringify(slot)}\n`);
-  if (LOOP_PLANES.includes(plane)) {
-    const l = readLoop(root);
+  let slot;
+  const write = () => {
+    const prev = readSlot(dir, plane);
+    slot = { digest, verdict, rounds: verdict === 'fail' ? (prev ? prev.rounds : 0) + 1 : 0, time: new Date().toISOString() };
+    // Plain overwrite, no temp-and-rename: a torn concurrent write
+    // decodes as noted:false and degrades to a reminder, never to a false pass.
+    fs.writeFileSync(path.join(dir, `${plane}.json`), `${JSON.stringify(slot)}\n`);
+  };
+  if (!LOOP_PLANES.includes(plane)) write();
+  else {
     const keys = [...new Set(open.map((k) => k.replace(/\s+/g, ' ').trim().slice(0, MAX_KEY)).filter(Boolean))];
-    l.rounds.push({ plane, verdict, digest, open: keys.length ? keys : null, time: slot.time });
-    saveLoop(root, l);
+    let refused = '';
+    try {
+      // Checked and written under one lock, so a request that starts meanwhile is never given this verdict.
+      editLoop(root, (l) => {
+        if (report && !l.rounds.some((r) => r.plane === plane && r.reports && r.reports.includes(report))) {
+          refused = 'that report is no finished review of the current request, so nothing was noted';
+          return false;
+        }
+        // A pass belongs to the content its review was sent, not to what the tree has become since.
+        const why = verdict === 'pass' ? noPass(l, plane, digest, report) : '';
+        if (why) {
+          refused = `this pass ${why}, so nothing was noted: review the current content through \`round\`, an unfinished review with its same prompt`;
+          return false;
+        }
+        const own = notedRound(l, plane, verdict, digest, report);
+        // A late note on an older review adds to its round; a newer review's confirmed pass stays the gate's verdict.
+        const newer = report ? l.rounds.slice(l.rounds.indexOf(own) + 1).filter((r) => r.plane === plane && r.noted !== false).pop() : undefined;
+        if (newer && newer.verdict === 'pass') slot = readSlot(dir, plane);
+        if (!slot) write();
+        if (verdict === 'pass' && digest === null) return false;   // nothing was established
+        if (own) Object.assign(own, { verdict, open: keys.length ? keys : null, noted: true });
+        else l.rounds.push({ plane, verdict, digest, open: keys.length ? keys : null, time: slot.time, seq: l.seq || 0 });
+        return true;
+      });
+    } catch (e) {
+      const why = String((e && e.message) || e);
+      if (!slot && (verdict === 'pass' || report)) die(`nothing was noted: ${why}`);
+      if (!slot) write();   // a failure is said even when it cannot be counted
+      roundLine(plane, `noted, but not in the history: ${why}`);
+    }
+    if (refused) die(refused);
   }
   process.stdout.write(`[REVIEW_STATE] ${plane} ${JSON.stringify(slot)}\n`);
 }
@@ -110,20 +327,25 @@ function loopCmd(sub, opts, format) {
       process.stdout.write(`${JSON.stringify({ ok: false, reason: 'active-task', task: { id: t.id, intent: t.intent } })}\n`);
       return;
     }
-    saveLoop(root, { change: changeId(root), rounds: [], adjustments: [] });
+    editLoop(root, freshLoop);
   }
-  const l = readLoop(root);
   if (sub === 'adjust') {
     if (!LOOP_CLASSES.includes(opts.diagnosis)) die(`invalid --diagnosis — valid: ${LOOP_CLASSES.join(', ')}`);
     if (!opts.tried) die('--tried <what the bounded adjustment was> is required');
     if (!['pending', 'worked', 'failed'].includes(opts.outcome)) die('invalid --outcome — valid: pending, worked, failed');
     const tried = opts.tried.replace(/\s+/g, ' ').trim().slice(0, 300);
-    const same = l.adjustments.find((a) => a.class === opts.diagnosis && a.tried === tried);
-    if (same && same.outcome === 'failed' && opts.outcome !== 'failed') die('this adjustment already failed on this change — choose another, or take ⚠️ Need Human');
-    if (same) same.outcome = opts.outcome;
-    else l.adjustments.push({ class: opts.diagnosis, tried, outcome: opts.outcome, time: new Date().toISOString() });
-    saveLoop(root, l);
+    let refused = false;
+    editLoop(root, (l) => {
+      const same = l.adjustments.find((a) => a.class === opts.diagnosis && a.tried === tried);
+      refused = Boolean(same && same.outcome === 'failed' && opts.outcome !== 'failed');
+      if (refused) return false;
+      if (same) same.outcome = opts.outcome;
+      else l.adjustments.push({ class: opts.diagnosis, tried, outcome: opts.outcome, time: new Date().toISOString() });
+      return true;
+    });
+    if (refused) die('this adjustment already failed on this change — choose another, or take ⚠️ Need Human');
   } else if (sub !== undefined && sub !== 'new') die('usage: loop [--format=json|fact] | loop new | loop adjust --diagnosis <C> --tried <text> --outcome <pending|worked|failed>');
+  const l = readLoop(root);
   const planes = Object.fromEntries(LOOP_PLANES.map((p) => [p, TA.loopStats(l.rounds.filter((r) => r.plane === p))]));
   emit({ change: l.change, planes, adjustments: l.adjustments }, format, (o) => `[LOOP] ${LOOP_PLANES.map((p) => `${p}:${loopToken(o.planes[p])}`).join(' ')} adjustments=${o.adjustments.length}`);
 }
@@ -210,9 +432,9 @@ const LOOP_CONTRACTS = [
 const OVERRIDE_CONTRACT = 'rules/override-contract.md';
 const DOCUMENTATION_CONTRACT = 'skills/doc-review/references/documentation-contract.md';
 
-function procedureHints(root, planes, dirtyPaths) {
+function procedureHints(root, planes, dirtyPaths, history) {
   const hints = new Set();
-  if (Object.values(planes).some(p => p.rounds >= STALL_ROUNDS)) LOOP_CONTRACTS.forEach(c => hints.add(c));
+  if (Object.entries(planes).some(([name, p]) => Math.max(p.rounds, history[name] ? history[name].since_pass : 0) >= STALL_ROUNDS)) LOOP_CONTRACTS.forEach(c => hints.add(c));
   for (const p of dirtyPaths) {
     // The two places an override lives: this checkout's rules/ and an install's .claude/rules/.
     if (/^(\.claude\/)?rules\/[^/]+-project\.md$/.test(p)) hints.add(OVERRIDE_CONTRACT);
@@ -267,7 +489,7 @@ function check(format) {
       .join(',');
     const hints = intentHints(root, dirtyPaths);
     const hintField = hints.length ? ` intent_hint=${hints.join(',')}` : '';
-    const procedures = procedureHints(root, planes, dirtyPaths);
+    const procedures = procedureHints(root, planes, dirtyPaths, history);
     const procField = procedures.length ? ` procedure_hint=${procedures.join(',')}` : '';
     process.stdout.write(`[AUTO_LOOP_STATE] change=${change}${unverified.length ? ` unverified=${unverified.join(',')}` : ''} reviews=${reviews}${hintField}${procField}${loopField} source=state\n`);
     return;
@@ -756,9 +978,13 @@ function taskStart(intent, supersede, sameRequest) {
     publish: {},
   };
   // The request was already under review without a record: its rounds and failed adjustments come along.
-  const loop = sameRequest && !(prev && prev.status === 'active') ? readLoop(root) : null;
-  saveTask(root, t);
-  if (loop) saveLoop(root, { ...loop, change: t.id });
+  if (sameRequest && !(prev && prev.status === 'active')) {
+    withLoopLock(root, () => {
+      const loop = readLoop(root);
+      saveTask(root, t);
+      saveLoop(root, { ...loop, change: t.id });
+    });
+  } else saveTask(root, t);
   process.stdout.write(`${JSON.stringify({ ok: true, task: t })}\n`);
 }
 
@@ -1312,12 +1538,16 @@ try {
   if (cmd === 'note') {
     const open = [];
     const pos = [];
+    let report;
     for (let i = 0; i < args.length; i++) {
-      if (args[i] !== '--open') pos.push(args[i]);
+      if (args[i] === '--report' && i + 1 < args.length) report = path.resolve(args[++i]);
+      else if (args[i] !== '--open') pos.push(args[i]);
       else if (i + 1 < args.length) open.push(args[++i]);
       else die('--open needs a finding key');
     }
-    note(pos[0], pos[1], open);
+    note(pos[0], pos[1], open, report);
+  } else if (cmd === 'round') {
+    roundCmd(args);
   } else if (cmd === 'loop') {
     const fmt = (args.find(a => a.startsWith('--format=')) || '--format=json').slice('--format='.length);
     if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);
@@ -1387,7 +1617,7 @@ try {
   } else if (cmd === 'flow-answer') {
     flowAnswer(args[0]);
   } else {
-    die(`usage: review-state.js note <plane> <pass|fail> [--open <finding key>]... | loop [adjust] | delivery [set <endpoint> --scope <task|repo>] | check [--format=md|fact|json] | offer [--format=md|fact|json] | offer-shown <digest> | goal-commit [--format=fact|json] | policy [--format=fact|json] | policy-decide [--if-pending] <adopted|declined> | task <sub> | goal-publish [--format=fact|json] | flow-detect [--format=fact|json|md] [--session <id>] | flow-answer never`);
+    die(`usage: review-state.js note <plane> <pass|fail> [--report <report file>] [--open <finding key>]... | round <plane>[:new[=<plan>]] <codex-exec.js> ... | loop [new|adjust] | delivery [set <endpoint> --scope <task|repo>] | check [--format=md|fact|json] | offer [--format=md|fact|json] | offer-shown <digest> | goal-commit [--format=fact|json] | policy [--format=fact|json] | policy-decide [--if-pending] <adopted|declined> | task <sub> | goal-publish [--format=fact|json] | flow-detect [--format=fact|json|md] [--session <id>] | flow-answer never`);
   }
 } catch (e) {
   die(String((e && e.message) || e));

@@ -315,6 +315,7 @@ function loopStats(rounds) {
   const s = { rounds: 0, failed: 0, since_pass: 0, stall_streak: 0, stalls: 0, open: null };
   for (const r of rounds) {
     s.rounds += 1;
+    if (r.verdict === 'pass' && r.noted === false) continue;   // a review said so; nobody has established it
     if (r.verdict === 'pass') { s.since_pass = 0; s.stall_streak = 0; s.open = null; continue; }
     s.failed += 1;
     s.since_pass += 1;

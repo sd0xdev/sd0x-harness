@@ -89,7 +89,7 @@ fallback dispatch below names `scripts/lib/review-dispatch.js` and `scripts/vali
 as steps of this workflow, and a named step should not stall on a permission prompt mid-review. The
 earlier deliberate omission protected against *unnamed* `node` invocations riding a review's grant;
 the boundary is now behavioural — this workflow invokes `node` only for the scripts its steps name
-(the link check, the profile resolver, the dispatch decision, the sentinel validator, the state note).
+(the link check, the profile resolver, the reviewer dispatch, the dispatch decision, the sentinel validator, the state script).
 **Advisory input, not a gate**: it always exits 0, and its output is fed to the reviewer as
 *findings already established* so the LLM does not spend a pass rediscovering them. `markdownlint`
 does not resolve links, so nothing else answers this.
@@ -128,12 +128,12 @@ Three things this step decides, and none of them is negotiable afterwards:
 
 ### Step 4: Codex Review, One Dispatch Per Batch
 
-**First review**: dispatch per `@skills/codex-code-review/references/codex-transport.md` § Start with the doc review prompt. See `references/codex-prompt-doc.md`.
+**First review**: dispatch per `@skills/codex-code-review/references/codex-transport.md` § Start and § Gate rounds (`doc_review`, `:new` only on the request's first gate review) with the doc review prompt. See `references/codex-prompt-doc.md`.
 
 
 **Save the returned `threadId`** — one per batch.
 
-**Loop review**: dispatch per § Resume with the re-review template. See `references/review-loop-doc.md` — its Loop Rules carry the thread-rotation clause (central contract).
+**Loop review**: dispatch per § Resume and § Gate rounds with the re-review template. See `references/review-loop-doc.md` — its Loop Rules carry the thread-rotation clause (central contract).
 
 **`codex_fail` → fallback carries the gate** (adapter **exit 1** only — `@skills/codex-code-review/references/codex-transport.md` § Completion state machine: a pending or unknown completion keeps the gate **open** with no fallback, exit 2 is a configuration error, and an `alloc`/`cleanup` failure is a lifecycle error) (`@rules/auto-loop.md` § Review Dispatch): decide via `scripts/lib/review-dispatch.js` (`contract:'doc'`), record `[REVIEWER_FALLBACK] plane=doc_review from=codex to=contract-neutral-reviewer reason=<…> | <ISO8601>` (sticky for this change), dispatch `contract-neutral-reviewer` via Task with `references/codex-prompt-doc.md` as the governing template — batch manifest, profiles and frozen file list included (P3 = one retry on a fresh instance) — and validate the raw report with `node scripts/validate-family-sentinel.js doc` before adopting the verdict (exactly one of `✅ Mergeable` / `⛔ Needs revision`, no foreign terminal). Fallback agents are stateless, so each loop round is a fresh dispatch. Carriers exhausted → no gate sentinel, behaviour-layer `⚠️ Need Human`, nothing noted.
 
@@ -156,14 +156,12 @@ happened to. Then self-note the plan's verdict once, not per batch — run the *
 CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
 [ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
-node "$CHECKER" loop new   # once, before the first note of a new request: its review history starts at zero. A running task keeps its own
-node "$CHECKER" note doc_review pass   # every batch's latest dispatch passed
-node "$CHECKER" note doc_review fail --open "<file>|<canonical issue>"   # any batch still blocked — one --open per finding that still blocks
+node "$CHECKER" note doc_review pass --report <report file>   # every batch's latest dispatch passed
+node "$CHECKER" note doc_review fail --report <report file> --open '<file>|<canonical issue>'   # any batch still blocked — one --open per finding that still blocks
 ```
 
-`loop new` never runs again within the same request, and when it answers `active-task`,
-`@skills/codex-code-review/references/loop-diagnostics.md` § Stall Detection says what to do.
-
+`--report` is any report of the plan's latest round (`@skills/codex-code-review/references/codex-transport.md` § Gate rounds);
+leave it out when every batch ran on a fallback reviewer.
 The note is the declared-provenance record the reminder hooks read; it is advisory and binds to the
 current tree digest (a later doc edit re-opens the plane by construction). Record a verdict only after the gate has run and its result has been established for
 the current change. If recording fails, the report still stands; reminders, Git offers, and automatic

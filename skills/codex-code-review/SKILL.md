@@ -219,7 +219,7 @@ skipped Case A would otherwise never have read its binding rule.
 
 Dispatch Codex. Launch the secondary reviewer **only** when `--dual` was passed:
 
-1. **Codex (primary)**: dispatch per `references/codex-transport.md` § Start with the variant-specific prompt:
+1. **Codex (primary)**: dispatch per `references/codex-transport.md` § Start and § Gate rounds (`code_review`, `:new` only on the request's first gate review) with the variant-specific prompt:
 
    | Variant | Prompt Template |
    |---------|-----------------|
@@ -290,7 +290,7 @@ Dispatch Codex. Launch the secondary reviewer **only** when `--dual` was passed:
 **Case B: Loop review (has `--continue`)**
 
 - **Rotation check first**: before each reply, apply `references/review-common.md` § Review Loop — Thread Rotation (central contract): at the R-a threshold (3 replies on this thread; `@rules/auto-loop-project.md ## Review Thread Rotation` overrides, 2–6) or on R-b judged context overrun, do **not** reply — dispatch Case A's first-review template on a **new** thread (frozen baseline only; old findings and dispositions reconciled orchestration-side after the fresh report) and record `[THREAD_ROTATED]`.
-- **Codex**: otherwise dispatch per `references/codex-transport.md` § Resume with the re-review template from `references/review-common.md`
+- **Codex**: otherwise dispatch per `references/codex-transport.md` § Resume and § Gate rounds with the re-review template from `references/review-common.md`
 - **Under fallback** (sticky carrier for this change): agents are stateless — every re-review is a fresh Step 3.5-style dispatch to the same carrier, so rotation is automatically satisfied; validate each report the same way before noting. **Reconcile it like a rotated report** (`references/review-common.md` § Thread Rotation step 3): an old unclosed finding the fresh report omits is closed if its fix is in the diff, and otherwise re-enters this round with its identity and severity and `change_relation=uncertain` — a fresh carrier's silence never retires an unfixed owed finding.
 - **Secondary** (`--dual` only): re-dispatch in parallel, fresh context. Cycle resets on any code edit.
 
@@ -379,7 +379,8 @@ the same content.
 | `⛔ Blocked` × `OUT_OF_SCOPE_CRITICAL` | `note code_review fail`; **do not fix** — human exit E1 (closed-set options) |
 | `⛔ Blocked` × `BOTH` × not triggered | E1 first (the user's decision may change scope); afterwards the remaining in-scope blocking findings are fixed — the two classes never cancel |
 | `⛔ Blocked` × `BOTH` × triggered | E1 and E2 merge into a **single** Need Human decision point: one notification carrying both the closed-set options and the re-scope decision |
-| Contradictory declaration (`Ready` × a blocking value, `Blocked` × `NONE`), missing or unknown values | Same as every row: re-index this matrix by the derived pair; findings insufficient to derive → treat as `⛔ Blocked` × `BOTH` |
+| No single `✅ Ready` / `⛔ Blocked` in the report | Not a completed review: note nothing, send it again |
+| Contradictory declaration (`Ready` × a blocking value, `Blocked` × `NONE`), missing or unknown `gate_reason` | Same as every row: re-index this matrix by the derived pair; findings insufficient to derive → treat as `⛔ Blocked` × `BOTH` |
 
 Out-of-scope findings that are not critical never block Ready: they are listed in the report's "Out-of-Scope Findings" section and recorded as `[OUT_OF_SCOPE_DEFERRED]` lines (`skills/codex-code-review/references/scope-contract.md` § Records). An in-scope finding whose obligation derived to `deferred` likewise never blocks Ready — at or above the blocking severity it is recorded as `[OPPORTUNISTIC_DEFERRED]` (same section); below it, the report line is the record — and, when it is the only blocking-severity finding, the derived pair is `✅ Ready × NONE`.
 
@@ -393,18 +394,18 @@ plugin's own checker first — an older project copy drops the `--open` keys wit
 CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
 [ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
-node "$CHECKER" loop new   # once, before the first note of a new request: its review history starts at zero. A running task keeps its own
-node "$CHECKER" note code_review pass   # on ✅ Ready
-node "$CHECKER" note code_review fail --open "<file>|<canonical issue>"   # on ⛔ Blocked — one --open per finding that still blocks
+node "$CHECKER" note code_review pass --report <report file>   # on ✅ Ready
+node "$CHECKER" note code_review fail --report <report file> --open '<file>|<canonical issue>'   # on ⛔ Blocked — one --open per finding that still blocks
 ```
 
-Note after **every** round's verdict, not only the terminal one: a `fail` note is what keeps the
-`rounds` fact honest across the fix → re-review loop, and a `pass` note resets it. `loop new` never runs again
-within the same request, a compaction or a new thread included. When it answers `active-task`:
-`references/loop-diagnostics.md` § Stall Detection. The `--open` keys are what `review-state.js loop` tells progress from a
-stall by, across compactions and threads (`references/loop-diagnostics.md` § Stall Detection). The note binds
-to the current tree digest, so any later edit re-opens the plane by construction — there is no
-verdict to clear. Record a verdict only after the gate has run and its result has been established for
+A finished Codex dispatch already filed its round (`references/codex-transport.md` § Gate rounds) and the note joins it,
+your derived verdict replacing the declared one. A blocked round is counted without a note, but only its `--open` keys let
+`review-state.js loop` tell progress from a stall, across compactions and threads
+(`references/loop-diagnostics.md` § Stall Detection). A later edit re-opens the plane by construction, and a pass
+for content that changed during a Codex review is refused. A fallback reviewer has no report file: leave `--report` out, and
+check yourself that nothing changed since that review began.
+When a note is refused (the review is unclear, superseded or of other content), review the current content again.
+Record a verdict only after the gate has run and its result has been established for
 the current change. If recording fails, the report still stands; reminders, Git offers, and automatic
 commit or publish checks may continue to show the gate as open.
 

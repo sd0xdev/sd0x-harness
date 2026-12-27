@@ -2,7 +2,7 @@
 
 ## Re-review Prompt Template
 
-Dispatched per `@skills/codex-code-review/references/codex-transport.md` § Resume when the documents are revised. **One thread per batch** — the
+Dispatched per `@skills/codex-code-review/references/codex-transport.md` § Resume and § Gate rounds when the documents are revised. **One thread per batch** — the
 `threadId` belongs to the batch that produced the findings, so re-review goes back to that thread
 with that batch's files, never to a merged one.
 
@@ -64,7 +64,7 @@ list item or sentence. `## Gate: ✅`-style headed forms are not legal doc verdi
 (`scripts/validate-family-sentinel.js doc` rejects them), and a fallback carrier's raw report is
 validated against exactly this shape before its verdict may be adopted.
 
-Nothing parses these anymore (hook-lightweighting) — they are the fixed shapes the model and
-reviewers read in reports, and the shape staying fixed is what keeps a verdict unambiguous. Read
-them **BLOCKED-first**: output carrying both records a failure. `✅ All Pass` is NOT a doc
+The gate verdict is read by the model, and the fixed shape is what keeps it unambiguous. A report carrying both, or
+neither, is no verdict: it files no round (`codex-transport.md` § Gate rounds), is never noted as a pass, and a
+fallback carrier's is retried as `@skills/codex-code-review/references/review-common.md` § Degradation Matrix says. `✅ All Pass` is NOT a doc
 sentinel — it is behaviour-layer prose for "every gate passed" (`rules/auto-loop.md`).

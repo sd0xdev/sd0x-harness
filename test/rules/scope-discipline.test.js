@@ -238,7 +238,7 @@ test('gate derivation when read → derived values outrank declarations, underiv
   assert.match(gate, /`origin=in-diff ∧ scope=out-of-scope`/, 'the canonical contradiction example is pinned');
 });
 
-test('human exits when enumerated → exactly E1 and E2, and the closed list names its three sources', () => {
+test('human exits when enumerated → exactly E1 and E2, and the closed list names its sources', () => {
   const exits = section(contract, 'Human Exits (enumerated here — closed list)');
   const bullets = exits.split('\n').filter((l) => /^- \*\*E\d/.test(l));
   assert.equal(bullets.length, 2, 'exactly two enumerated exits');
@@ -252,7 +252,7 @@ test('human exits when enumerated → exactly E1 and E2, and the closed list nam
     assert.ok(sentence, `${f} must still carry the human-exit closed-list sentence`);
     assert.ok(sentence.includes('@rules/auto-loop.md'), `${f} closed-list sentence must name auto-loop.md`);
     assert.ok(sentence.includes('@rules/scope-discipline.md'), `${f} closed-list sentence must name scope-discipline.md`);
-    assert.ok(sentence.includes('task-contract.md` § Questions'), `${f} closed-list sentence must let a fact only the user has be asked for`);
+    assert.match(text, /what it must satisfy is not\.[^\n]*something only the user can say, ask early, once/, `${f} must let what only the user can say be asked for`);
   }
 });
 

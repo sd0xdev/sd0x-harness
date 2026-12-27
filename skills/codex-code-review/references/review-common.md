@@ -85,7 +85,7 @@ condition holds, checked before each re-review:
 
 | # | Condition | Measurement | Tier |
 |---|-----------|-------------|------|
-| R-a | The same thread has already carried **3** reply re-reviews (the next dispatch opens a new thread) | **Behaviour-layer per-thread count**: the orchestrator counts replies per thread in conversation and resets to zero on a new thread; the `[THREAD_ROTATED]` line is the counting anchor. `review-state.js`'s `rounds` does **not** participate — it carries no threadId and accumulates across threads, so it can neither anchor nor bound a per-thread count | Default — threshold set by `@rules/auto-loop-project.md ## Review Thread Rotation` (2–6; unset = 3) |
+| R-a | The same thread has already carried **3** reply re-reviews (the next dispatch opens a new thread) | **Behaviour-layer per-thread count**: the orchestrator counts replies per thread in conversation and resets to zero on a new thread; the `[THREAD_ROTATED]` line is the counting anchor. `review-state.js`'s `rounds` does **not** participate — it accumulates across threads, so it can neither anchor nor bound a per-thread count | Default — threshold set by `@rules/auto-loop-project.md ## Review Thread Rotation` (2–6; unset = 3) |
 | R-b | The context is judged too long to review well (early rotation) | Model judgment: batch bytes exceed the `resolve-review-profile.js` budget, or the report shows degradation signs (uncomparable findings, shrinking specificity). State the judgment when rotating on R-b | Default — the statement is the record |
 
 **Rotation procedure**:
@@ -127,7 +127,7 @@ one, and the obligation of each is whatever the current report derives.
 
 ### Re-review Prompt Template
 
-Dispatched per `codex-transport.md` § Resume:
+Dispatched per `codex-transport.md` § Resume and § Gate rounds:
 
 The task state has changed since your last review (fixes applied, or a disposition recorded). Please re-review:
 
@@ -220,10 +220,10 @@ When `SPEC_CHECKLIST` is injected (feature has request doc with ACs), review out
 - `⛔ Blocked` — Failed (code review)
 
 These sentinels are **behaviour-layer prose contracts** — they ride in the reviewer's own output,
-and on the Codex path nothing mechanical parses them (hook-lightweighting § 3.3). The one
-mechanical reader is the fallback path: a fallback carrier's **raw report** must pass
-`scripts/validate-family-sentinel.js <contract>` before its verdict may be adopted (§ Degradation
-Matrix) — validation gates adoption, it still records nothing. What records the verdict is the
+and no gate is derived from them mechanically (hook-lightweighting § 3.3). Two readers use
+`scripts/validate-family-sentinel.js`: a fallback carrier's **raw report** must pass it before its verdict may
+be adopted (§ Degradation Matrix), and a finished Codex round is counted by it in the loop history
+(`codex-transport.md` § Gate rounds). Neither writes a gate slot. What records the verdict is the
 model's self-note (`SKILL.md` § Step 4.5): `note code_review pass` on Ready, `note code_review
 fail` on Blocked. The note is an attestation the conversation can audit, never a gate.
 

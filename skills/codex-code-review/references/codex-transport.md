@@ -207,13 +207,42 @@ reply asks for; every other caller resumes with `--class review`. Naming one cla
 silently downgraded write-capable continuations to `read-only`.
 
 `resume` continues the thread the previous dispatch returned. Keep the term `threadId` in skills and
-reports; it is what `--continue <threadId>` has always meant. Nothing persists it — the orchestrator
-remembers it in conversation, and `review-state.js` deliberately carries no thread id.
+reports; it is what `--continue <threadId>` has always meant. The orchestrator
+remembers it in conversation; the round history (§ Gate rounds) keeps it only to tell document batches apart.
 
 Rotation is unchanged and stays behaviour-layer: at the R-a threshold or on judged context overrun
 (`review-common.md` § Review Loop — Thread Rotation), the next dispatch is a **`start`** on a new
 thread with the family's first-dispatch template, and `[THREAD_ROTATED]` is recorded. The adapter
 knows nothing about rounds or rotation.
+
+## Gate rounds
+
+A code or document **gate** review is started and resumed through the plugin's own state script, which runs the
+dispatch above unchanged and files the finished round in the review-loop history:
+
+```bash
+node <plugin root>/scripts/review-state.js round code_review:new <locator> --protocol 1 start …   # the request's first gate review; `start` without `:new` for a rotated thread
+node <plugin root>/scripts/review-state.js round code_review <locator> --protocol 1 resume …      # later ones on the same thread
+```
+
+`doc_review` likewise. `:new` belongs on the `start` of a request's very first gate review, code or document. It
+starts both planes at zero, and a review still out for the request before is not counted. Where that first review is
+a document plan of several batches, each batch's `start` writes `doc_review:new=<alloc dir of the first batch>`, the
+same one for all. The other plane's first review, a rotated thread and every `resume` leave `:new` out; a later `start` with it
+drops this request's rounds. A running task keeps its history either way. Where a fallback reviewer gives the request's very
+first review and no dispatch went through this prefix, run `review-state.js loop new` once before its note instead. Everything else, background launch and
+exit codes included, is as stated here.
+
+`[REVIEW_ROUND]` lines on stderr say what was filed, or why nothing was. Only a finished review with exactly one verdict
+of its own family counts, for the request it was started for; anything else files nothing and never costs the review. One
+whose content could not be read or registered still counts and gives no pass. A round is history, not a gate: § Completion state machine still reads the verdict from the report, and a
+filed pass ends no run of failures until `review-state.js note` confirms it. `note … --report <report file>` names the
+Codex review it speaks for; a fallback reviewer has no such file, so leave it out there. A note refuses a pass while the
+latest code dispatch, or any batch of the document plan, is unfinished, unclear, or was sent other content than the tree
+now holds. A batch that ended without a verdict is sent again with the same prompt text or on its own thread, which is how it is
+recognised. A new dispatch withdraws the plane's earlier pass, on unchanged content too. A fallback reviewer's verdict, and a dispatch without this prefix on a plane that has
+none with it, are counted by the note alone and bound to the content at that moment: check that nothing changed since
+that review began.
 
 ## Cleanup
 
@@ -267,7 +296,7 @@ exactly one control record on success:
 | Channel | Where | What it says |
 |---------|-------|--------------|
 | `events.jsonl` | `<alloc dir>`, `0600`, named in the § Alloc record | Every **non-empty** raw JSONL line, appended as it arrives (best-effort — below; a blank or whitespace-only line is dropped, exactly as the § 3.2 JSONL contract already reads the stream) — the diagnostic record; the adapter no longer holds the stream, only the one incomplete line until its newline arrives |
-| `progress.json` | `<alloc dir>`, `0600`, atomically rewritten on every event and every tick | `status` (`running` / `done` / `failed`), `threadId`, `elapsed_s`, `events`, `tool` (the open command or `null`), `tools_completed`, `last_event_s_ago`, `usage` (the last `turn.completed` payload verbatim, else `null` — never zero, never a percentage), `errors` (`item.type=error` items, counted and never acted on: exit decides), `updated` |
+| `progress.json` | `<alloc dir>`, `0600`, atomically rewritten on every event and every tick | `status` (`starting` / `running` / `done` / `failed`), `threadId`, `elapsed_s`, `events`, `tool` (the open command or `null`), `tools_completed`, `last_event_s_ago`, `usage` (the last `turn.completed` payload verbatim, else `null` — never zero, never a percentage), `errors` (`item.type=error` items, counted and never acted on: exit decides), `updated` |
 | stderr | the adapter's own, tagged `[CODEX_EXEC_PROGRESS]` | `started thread=… class=… profile=…` the moment `thread.started` arrives; every 60 s `t=MM:SS events=N tools_completed=N tool=<cmd\|none> last_event=<Ns ago\|none> tokens=<in:X/out:Y\|unreported>`, with ` — no event for Ns, check` appended after two silent ticks; `done elapsed=MM:SS report=<path>` on success |
 
 **Heartbeat is not progress**: a line every 60 s proves the adapter is alive, and only the

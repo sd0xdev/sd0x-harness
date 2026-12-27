@@ -10,6 +10,7 @@
 //                            writes — the gate is a busy-wait, and an async pipe write would sit
 //                            unflushed behind it. 1 = thread.started only; 7 = the whole stream, so a
 //                            progress tick can fire AFTER the usage payload has arrived
+//   FAKE_CODEX_REPORT        the exact report text, in place of the default passing document review
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (process.env.FAKE_CODEX_LOG) fs.appendFileSync(process.env.FAKE_CODEX_LOG, JSON.stringify(args) + '\n');
@@ -81,6 +82,7 @@ if (process.env.FAKE_CODEX_SIDE_FILE) fs.writeFileSync(process.env.FAKE_CODEX_SI
 writeAll(pending.join('\n') + '\n');   // sync too: process.exit below would drop an async write still queued behind a full pipe
 if (report && mode === 'replace_report') { fs.rmSync(report, { force: true }); fs.writeFileSync(report, 'replacement written by the child\n'); }
 else if (report && mode === 'widen_report') { fs.writeFileSync(report, '## Document Review\n\n✅ Mergeable\n'); fs.chmodSync(report, 0o644); }
+else if (report && process.env.FAKE_CODEX_REPORT) fs.writeFileSync(report, process.env.FAKE_CODEX_REPORT);
 else if (report && mode !== 'empty_report') fs.writeFileSync(report, '## Document Review\n\nreport for: ' + stdin.slice(0, 40) + '\n\n✅ Mergeable\n');
 if (report && mode === 'empty_report') fs.writeFileSync(report, '');
 // verbose_stderr: emit more lines than STDERR_TAIL (20) keeps, so a test can prove the tail is

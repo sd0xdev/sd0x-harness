@@ -69,6 +69,7 @@ function runHook(command, { binDir = setupStubBin(), env = {}, hookPath = HOOK, 
 }
 
 const START = 'node scripts/codex-exec.js --protocol 1 start --dir /tmp/codex-exec-abc';
+const ROUND = 'node "/plug in/scripts/review-state.js" round code_review:new scripts/codex-exec.js --protocol 1 start --dir /tmp/codex-exec-abc';
 const RESUME = 'node .claude/scripts/codex-exec.js --protocol 1 resume --dir /tmp/codex-exec-abc';
 
 // === blocked launch shapes =====================================================================
@@ -76,6 +77,8 @@ const RESUME = 'node .claude/scripts/codex-exec.js --protocol 1 resume --dir /tm
 for (const [label, command] of [
   ['nohup + redirect + trailing &', `nohup ${START} > /tmp/codex-exec-abc/log 2>&1 &`],
   ['stderr merged into stdout', `${START} 2>&1`],
+  ['a recorded round, piped', `${ROUND} | tail -n 1`],
+  ['an unquoted command substitution', `echo $(${START} | tail -n 1)`],
   ['stdout to /dev/null on resume', `${RESUME} >/dev/null`],
   ['stderr to a file', `${START} 2> /tmp/codex-exec-abc/adapter.err`],
   ['append redirect', `${START} >> /tmp/log`],
@@ -117,6 +120,8 @@ for (const [label, command] of [
 for (const [label, command] of [
   ['clean start', START],
   ['clean resume', RESUME],
+  ['clean recorded round', ROUND],
+  ['another state command that names the adapter', 'node scripts/review-state.js task own scripts/codex-exec.js start | cat'],
   ['start chained with && (no redirect)', `${START} && echo done`],
   ['alloc redirected — short, not guarded', 'node scripts/codex-exec.js --protocol 1 alloc > /tmp/alloc.json'],
   ['cleanup with stderr dropped — short, not guarded', 'node scripts/codex-exec.js --protocol 1 cleanup --dir /tmp/x 2>/dev/null'],
