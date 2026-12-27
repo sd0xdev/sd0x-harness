@@ -46,7 +46,9 @@ Unchanged: `/goal`, every review and check, the round caps, and the other approv
 ### Upgrading from an earlier 5.x
 
 1. Update the plugin, then run `/install-rules --all`. Tasks run their delivery commands from the plugin itself, so an
-   old or partial script copy in the project does not stop them. Hooks and other skills still use those copies first, and `/install-scripts` keeps any copy that differs. Preview with `/install-scripts --all
+   old or partial script copy in the project does not stop them. A commit is the exception: it needs four scripts in the
+   project's `.claude/scripts/`. A full `/project-setup` now installs them; if you have not run it from this version, run
+   `/install-scripts --skill smart-commit`, which skips what you already have, and commit the result. No git hook is installed. Hooks and other skills still use those copies first, and `/install-scripts` keeps any copy that differs. Preview with `/install-scripts --all
    --dry-run`, back up what you edited, then run `/install-scripts --all --force`, which replaces without
    merging. `node .claude/scripts/review-state.js delivery --format=json` must answer; an old copy does
    not know the command. Then compare your `.claude/CLAUDE.md` with the plugin's `CLAUDE.template.md` by hand,

@@ -47,7 +47,12 @@ new task a repeated question.
    `skills/test-review/references/testing-contract.md` § Behaviour people see on a page asks for.
 3. **Endpoint.** When the user's own message says how far to go, record that for the scope they meant
    (authorization contract § Task autonomy, "Choosing"); then read it back with `review-state.js delivery
-   --format=json`. No choice → `verify`; do not ask for one.
+   --format=json`. No choice → `verify`; do not ask for one. Past `verify`, a commit needs, first match
+   wins: `commit-msg-guard.sh` in the project's `.claude/scripts/` or `scripts/`; `smart-commit-execute.sh` and
+   `smart-commit-inspect.sh`, each in `.claude/scripts/` or `skills/smart-commit/scripts/`; and `smart-commit-dispatch.sh`, a
+   regular file beside the execute script picked. If any is missing, the notice says so and gives the fix, which is the
+   user's to run: `/install-scripts --skill smart-commit`, committed on its own before the task. Until then the
+   work goes on and ends `partial`; never offer a hand-made commit in its place.
 4. **Branch.** § Task branch. A key the user gave goes in the name (§ Jira entry).
 5. **Notice, then work** — one line naming where this task ends, no "continue?":
    - `verify`: "I will leave the checked change in your work tree, uncommitted."
