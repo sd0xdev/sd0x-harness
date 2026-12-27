@@ -59,7 +59,7 @@ Phase 6: Install Hooks (unless --no-hooks or --lite)
 Phase 6.5: Install Scripts (unless --lite or --detect-only)
     │
     ├─ Locate plugin scripts dir (3-level fallback)
-    ├─ mkdir -p .claude/scripts/lib → copy 6 scripts
+    ├─ mkdir -p .claude/scripts/lib → copy 7 scripts
     ├─ Update manifest .sd0x/install-state.json
     └─ Output scripts install report
     │
@@ -368,15 +368,16 @@ Same 3-level fallback as Phase 5.1, but search for `scripts/precommit-runner.js`
 ### 6.5.2 Copy Scripts
 
 1. `mkdir -p ${REPO_ROOT}/.claude/scripts/lib`
-2. Copy 6 scripts:
+2. Copy 7 scripts:
 
 | Script | Purpose | Dependencies |
 |--------|---------|--------------|
 | `precommit-runner.js` | Precommit runner for `/precommit`, `/precommit-fast`; notes its own pass/fail via `review-state.js` | `lib/utils.js`, `review-state.js` |
 | `verify-runner.js` | Verify runner for `/verify` | `lib/utils.js` |
-| `review-state.js` | Reminder-state checker/noter (single slot per plane under `~/.cache/sd0x-dev-flow/`) read by the locally installed hooks and by `/remind`, `/next-step`, `/pre-pr-audit` | `lib/tree-digest.js` |
+| `review-state.js` | Reminder-state checker/noter (single slot per plane under `~/.cache/sd0x-dev-flow/`) read by the locally installed hooks and by `/remind`, `/next-step`, `/pre-pr-audit` | `lib/tree-digest.js`, `lib/task-autonomy.js` |
 | `lib/utils.js` | Shared utilities | None |
 | `lib/tree-digest.js` | Per-plane content digests (binds a noted verdict to the tree that earned it) | None |
+| `lib/task-autonomy.js` | How far a task goes on its own, and the checks before a commit or publish | None |
 | `protected-branches.sh` | Protected-branch resolver (defaults ∪ `git-workflow-project.md` additions) read by `/push-ci`, `/epic-merge`, `/gh-stack`; without it an installed override makes every branch read as protected | None |
 
 1. Conflict strategy: same as Phase 5.2.
@@ -411,6 +412,7 @@ Same 3-level fallback as Phase 5.1, but search for `scripts/precommit-runner.js`
 | review-state.js | Installed/Skipped/Conflict |
 | lib/utils.js | Installed/Skipped/Conflict |
 | lib/tree-digest.js | Installed/Skipped/Conflict |
+| lib/task-autonomy.js | Installed/Skipped/Conflict |
 | protected-branches.sh | Installed/Skipped/Conflict |
 
 **Installed**: N / **Skipped**: M / **Conflicts**: K
@@ -532,7 +534,7 @@ Summarize all phases and perform closed-loop check:
 | CLAUDE.md | ✅ Configured (0 remaining placeholders) |
 | Rules | ✅ 13/13 managed rules + 3 override templates |
 | Hooks | ✅ 7/7 installed + settings merged |
-| Scripts | ✅ 6/6 scripts installed |
+| Scripts | ✅ 7/7 scripts installed |
 | Env Config | ✅ AUTO_COMPACT_WINDOW=320000 (1M) |
 
 ### Closed-Loop Status
@@ -556,7 +558,7 @@ Summarize all phases and perform closed-loop check:
 - [ ] `.claude/rules/` contains 16 `.md` files (13 managed + 3 override templates) (unless `--no-rules` or `--lite`)
 - [ ] `.claude/hooks/` contains 7 `.sh` files with execute permission (unless `--no-hooks` or `--lite`)
 - [ ] `.claude/settings.json` contains hook definitions (unless `--no-hooks` or `--lite`)
-- [ ] `.claude/scripts/` contains `precommit-runner.js`, `verify-runner.js`, `review-state.js`, `lib/utils.js`, `lib/tree-digest.js`, and `protected-branches.sh` (unless `--lite` or `--detect-only`)
+- [ ] `.claude/scripts/` contains `precommit-runner.js`, `verify-runner.js`, `review-state.js`, `lib/utils.js`, `lib/tree-digest.js`, `lib/task-autonomy.js`, and `protected-branches.sh` (unless `--lite` or `--detect-only`)
 - [ ] `.claude/CLAUDE.md` contains `@rules/auto-loop.md` reference (unless `--lite`)
 - [ ] `env.CLAUDE_CODE_AUTO_COMPACT_WINDOW` is set in target settings file when 1M model detected (unless `--detect-only` or `--lite`)
 

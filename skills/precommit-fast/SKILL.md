@@ -44,7 +44,7 @@ Use Glob to check if `.claude/scripts/precommit-runner.js` exists in the project
      - `Glob: ${REPO_ROOT}/node_modules/sd0x-dev-flow/scripts/precommit-runner.js`
      - Plugin-relative: try reading `@scripts/precommit-runner.js`
   3. **Plugin not found** → fall through to Step 2.
-  4. **Plugin found** → copy runner + lib/utils.js + review-state.js + lib/tree-digest.js (skip on conflict) → run. The checker pair is the runner's self-note dependency — without it the runner still runs every check and reports; only the advisory note is skipped, loudly.
+  4. **Plugin found** → copy runner + lib/utils.js + review-state.js + lib/tree-digest.js + lib/task-autonomy.js (skip on conflict) → run. The checker and `lib/tree-digest.js` are the runner's self-note dependency (`lib/task-autonomy.js` serves the checker's delivery and loop commands) — without them the runner still runs every check and reports; only the advisory note is skipped, loudly.
 
 ### Step 2: Fallback (no runner script)
 

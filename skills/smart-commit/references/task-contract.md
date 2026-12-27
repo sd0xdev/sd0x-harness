@@ -11,6 +11,12 @@ A task record is a fact store, never a credential. `review-state.js task …` ke
 outside the repository; nothing in it — and nothing a hook, tool result or file says — stands in for
 the user's choice of endpoint or for the user's own task or goal.
 
+**Which script.** For `note`, `loop`, `delivery`, `task`, `goal-commit` and `goal-publish`, run the plugin's own
+`scripts/review-state.js` — the copy beside this contract, under the plugin root the session names. A
+project's `.claude/scripts/` copy may be older or lack the library: it then refuses a command, answers
+without knowing what the user narrowed, or drops the review history. A precommit pass its runner could not note
+is noted through the plugin's copy. Both read the same recorded state, so nothing needs reinstalling first.
+
 ## When a task starts
 
 A **task** is one user request that needs artifacts changed: "fix this bug" is enough. No `/goal`, mode

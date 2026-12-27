@@ -61,8 +61,7 @@ drops is a file nothing reviewed. A path staged in one version and left in anoth
 
 The scripts this workflow names are the plugin's own, whatever the project keeps under `scripts/`: run
 them from the plugin root (`"${CLAUDE_PLUGIN_ROOT}/scripts/…"`; `scripts/…` only in the plugin's source
-checkout without the plugin loaded), with `--root` at the project. Two differ: the Step 5 checker takes
-its installed copy first, then the plugin's, and `scripts/lib/review-dispatch.js` (Step 4) is a module —
+checkout without the plugin loaded), with `--root` at the project. One differs: `scripts/lib/review-dispatch.js` (Step 4) is a module —
 `require` it from the plugin root and call `decide(...)`; run as a command it prints nothing.
 
 ```bash
@@ -154,8 +153,8 @@ only when the **latest** dispatch of every batch passed — never because the fi
 happened to. Then self-note the plan's verdict once, not per batch — run the **one** `note` line that applies:
 
 ```bash
-CHECKER=".claude/scripts/review-state.js"                                            # installed copy
-[ -f "$CHECKER" ] || CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"          # the plugin's own
+CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
+[ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
 node "$CHECKER" note doc_review pass   # every batch's latest dispatch passed
 node "$CHECKER" note doc_review fail --open "<file>|<canonical issue>"   # any batch still blocked — one --open per finding that still blocks

@@ -386,12 +386,12 @@ Out-of-scope findings that are not critical never block Ready: they are listed i
 Then **self-note the verdict** — this is the declared-provenance record the reminder hooks read
 (hook-lightweighting § 3.2), and it is behaviour-layer: an attestation the conversation can audit.
 No hook blocks on it, but the commit and push offer, Auto commit, Task publish and Goal publish read it. Run the **one**
-`note` line that applies. Installed
-copy first:
+`note` line that applies. The
+plugin's own checker first — an older project copy drops the `--open` keys without saying so:
 
 ```bash
-CHECKER=".claude/scripts/review-state.js"                                            # installed copy
-[ -f "$CHECKER" ] || CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"          # the plugin's own
+CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
+[ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
 node "$CHECKER" note code_review pass   # on ✅ Ready
 node "$CHECKER" note code_review fail --open "<file>|<canonical issue>"   # on ⛔ Blocked — one --open per finding that still blocks

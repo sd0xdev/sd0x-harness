@@ -508,9 +508,9 @@ function goalCommit(format) {
 // The I/O half of scripts/lib/task-autonomy.js: the policy in force, the per-worktree task record,
 // the task branch, and the two mechanical checks. Every record here is a fact store, never a
 // credential — skills/smart-commit/references/task-contract.md.
-// Loaded on first use, not at startup: an installed copy (.claude/scripts/) ships with
-// lib/tree-digest.js only, and its check / note / offer paths — what the hooks run — must keep working
-// without this library. The task commands run from the plugin's own scripts/.
+// Loaded on first use, not at startup: an older or partial installed copy (.claude/scripts/) may lack
+// it, and its check / note / offer paths — what the hooks run — must keep working without it. The task
+// commands run from the plugin's own scripts/.
 let taModule = null;
 const TA = new Proxy({}, {
   get(_, key) {

@@ -223,8 +223,9 @@ test('a path with two texts → the link scan is said to cover the work tree onl
 });
 
 for (const [name, files, want] of [
-  ['an installed copy', ['.claude/scripts', 'PLUGIN/scripts', 'scripts'], '.claude/scripts/review-state.js'],
-  ['no installed copy', ['PLUGIN/scripts', 'scripts'], 'PLUGIN/scripts/review-state.js'],
+  // An installed copy may be older: a 5.5 one drops the --open keys the review history is kept from.
+  ['the plugin and an installed copy', ['.claude/scripts', 'PLUGIN/scripts', 'scripts'], 'PLUGIN/scripts/review-state.js'],
+  ['an installed copy, plugin not loaded', ['.claude/scripts', 'scripts'], '.claude/scripts/review-state.js'],
   ['a source checkout without the plugin', ['scripts'], 'scripts/review-state.js'],
 ]) {
   test(`the documented checker lookup with ${name} → ${want}, in both review skills`, () => {
