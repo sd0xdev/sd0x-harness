@@ -25,7 +25,7 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 10857,
+      "chars": 10691,
       "lines": 142
     },
     {
@@ -39,7 +39,7 @@
       "carrier": [
         "test/rules/discretion-tiers.test.js"
       ],
-      "chars": 9310,
+      "chars": 9355,
       "lines": 78
     },
     {
@@ -60,7 +60,7 @@
         "scripts/validate-family-sentinel.js",
         "scripts/lib/review-dispatch.js"
       ],
-      "chars": 10672,
+      "chars": 10636,
       "lines": 85
     },
     {
@@ -78,8 +78,8 @@
         "scripts/commit-msg-guard.sh",
         "skills/smart-commit/scripts/smart-commit-execute.sh"
       ],
-      "chars": 6709,
-      "lines": 59
+      "chars": 6930,
+      "lines": 61
     },
     {
       "file": "rules/security.md",
@@ -175,7 +175,7 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 4821,
+      "chars": 4885,
       "lines": 114
     }
   ]

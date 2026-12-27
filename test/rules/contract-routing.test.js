@@ -101,8 +101,8 @@ const CONTRACTS = [
     path: 'skills/smart-commit/references/task-contract.md',
     activatedBy: ['CLAUDE.md', 'CLAUDE.template.md', 'rules/auto-loop.md', 'skills/smart-commit/SKILL.md', 'skills/jira/SKILL.md',
       'skills/push-ci/references/authorization-contract.md'],
-    headings: ['When a task starts', 'Start sequence', 'Jira entry', 'Task branch', 'Ownership', 'Lifecycle'],
-    minHeadings: 6,
+    headings: ['When a task starts', 'Start sequence', 'Questions', 'Jira entry', 'Task branch', 'Ownership', 'Lifecycle', 'Delivery'],
+    minHeadings: 8,
   },
 ];
 

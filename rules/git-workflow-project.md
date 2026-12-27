@@ -14,7 +14,7 @@ mapping is published in `git-workflow.md` § Project Customization. Every headin
 
 <!-- User-owned; the plugin's smart merge never touches it. Uncomment a value under a heading to
      set it. Headings left empty keep the defaults in git-workflow.md; an empty ## Auto Commit or
-     ## Goal Publish means each user's own adoption decision, else off. -->
+     ## Goal Publish means each user's own delivery choice or earlier adoption, else off. -->
 
 ## Branch Naming
 
@@ -38,7 +38,7 @@ mapping is published in `git-workflow.md` § Project Customization. Every headin
 
 ## Offer Mode
 
-<!-- on (default) · commit-only · off — whether the model offers commit/push menus once the
+<!-- on (default) · commit-only · off — whether the model offers a commit or push once the
      gates pass (read by review-state.js offer; git-workflow.md § Proactive Offer). Bare value, no
      trailing comment. -->
 
@@ -82,7 +82,7 @@ run scripts/deploy.sh staging
 
 <!-- on · off — whether a task you asked for is committed locally, without a commit menu, once every
      required check passes and its commit check holds (git-workflow.md § Proactive Offer, "Auto
-     commit"). Narrows only: off applies to everyone; on only to a user who adopted the mode.
+     commit"). Narrows only: off applies to everyone; on grants nothing by itself.
      Bare value, no trailing comment. -->
 
 <!-- on -->
@@ -94,7 +94,7 @@ run scripts/deploy.sh staging
      ("Goal publish"). Risk of `draft`: the changes and their history reach the remote, where they
      can trigger CI cost, automations and notifications. It never merges, marks ready, releases or
      deploys, and never pushes a protected branch or a force form. Narrows only: off applies to
-     everyone; draft only to a user who adopted the mode. -->
+     everyone, and also keeps ordinary tasks from publishing; draft grants nothing by itself. -->
 
 <!-- draft -->
 
@@ -107,7 +107,7 @@ run scripts/deploy.sh staging
 
 ## Jira Project
 
-<!-- The Jira project key the task-start entry plans a Task in, e.g. OK. Absent: asked once per
-     task when Jira is connected. -->
+<!-- The Jira project key a requested issue is planned in, e.g. OK. Absent: asked only when
+     you request a Jira issue and the project is not clear. -->
 
 <!-- OK -->
