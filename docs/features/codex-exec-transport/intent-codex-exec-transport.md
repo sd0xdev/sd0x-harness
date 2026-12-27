@@ -40,7 +40,7 @@ sentinel, rotation threshold and anchor stays where it is.
   progress channel only and decide nothing (work item 7, 2026-09-05).
 - `INV-003`: **Exit semantics are the probe — for `start`/`resume`.** Exit 0 ⇔ Codex exited 0 ∧
   `protocol` echoed ∧ valid `threadId` ∧ non-empty report that is still a regular file at exactly
-  `0600` ∧ no malformed JSONL ∧ on `resume`, any thread id the stream reports is the requested one ∧
+  `0600` ∧ no malformed JSONL ∧ on `resume`, the last valid thread id the stream reports, if any, is the requested one ∧
   the prompt stream reached `finish`
   (added 2026-09-04 — a child dying mid-write satisfied every other conjunct; `finish` proves the
   prompt was *written*, never that the child read it — see the transport reference for that limit). Exit 1 = `codex_fail` (fallback per the
