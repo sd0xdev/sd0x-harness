@@ -19,7 +19,7 @@ Claude 自己安排工作、決定怎麼做；Codex 是預設的審查者，會�
 
 Claude Code 可以使用完整外掛：skills、規則、hooks 和這套審查流程。Codex CLI 與其他相容的 agent 只能使用 skills。
 
-**快速導覽**：[快速開始](#快速開始) · [適用場景](#適用場景) · [為什麼是 v5](#為什麼是-v5) · [評測](#與不裝外掛的比較) · [升級](#升級) · [舊版升級與歷史](#舊版升級與歷史) · [運作方式](#運作方式) · [常用流程](#workflow-tracks) · [技能參考](#技能參考) · [架構](#架構)
+**快速導覽**：[快速開始](#快速開始) · [適用場景](#適用場景) · [評測](#與不裝外掛的比較) · [為什麼是 v5](#為什麼是-v5) · [升級](#升級) · [舊版升級與歷史](#舊版升級與歷史) · [運作方式](#運作方式) · [常用流程](#workflow-tracks) · [技能參考](#技能參考) · [架構](#架構)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — 詳細程序需要時才載入
@@ -64,7 +64,7 @@ $codex-setup init
 - Claude Code 2.1+
 - Node.js 18+
 - `jq`（`pre-edit-guard`、`pre-bash-codex-launch-guard` 與 `post-edit-format` 用它解析 hook payload——沒有 `jq` 時三者都直接 exit 0，敏感路徑防護、Codex 啟動防護與自動格式化等於默默關閉）
-- [Codex CLI](https://github.com/openai/codex)（安裝 plugin 可不裝；它是 `/codex-*` review gate 的預設 reviewer——僅在 `codex_fail`（adapter 的 `start` 或 `resume` exit 1）時，由契約感知的 fallback reviewer 以同一機制承接 gate，依 family contract fail-closed 並記錄 `[REVIEWER_FALLBACK]`；找不到 adapter、設定錯誤、執行未完成或 `alloc`/`cleanup` 失敗都不會派發 fallback，也不會記錄任何標記，gate 保持開啟；唯有所有備援 reviewer 都無法產生有效判定時，review 才輸出 `⚠️ Need Human` 而非 verdict）
+- [Codex CLI](https://github.com/openai/codex)（安裝 plugin 可不裝；它是 `/codex-*` review gate 的預設 reviewer）
 
 ### Codex exec 設定
 
@@ -86,7 +86,10 @@ codex login status
 /sd0x-dev-flow:install-scripts codex-exec.js
 ```
 
-第 2 步是選用的：第一次需要用到 adapter 的審查會自動安裝它，走的是 `precommit-fast` 為它的 runner 使用的同一套三層查找。如果你不希望安裝動作發生在審查過程中，就先手動執行。
+第 2 步是選用的：第一次需要 adapter 的審查會自動安裝。如果那次審查找到多個已安裝的外掛版本，它不會猜哪個是最新的，而是停下來；這時請自己執行第 2 步。
+
+<details>
+<summary>Codex 選用設定，以及 Codex 失敗時的處理</summary>
 
 **模型與推理強度寫在 Codex profile 裡。** 在 `.claude/rules/auto-loop-project.md` 指定一個：
 
@@ -100,6 +103,10 @@ review
 
 sandbox 與 approval policy 由 adapter 為每次派送自行釘定，因此都不是設定階段的決定 —— 完整契約見 `skills/codex-code-review/references/codex-transport.md`。
 
+**Codex 無法審查時。** 僅在 `codex_fail`（adapter 的 `start` 或 `resume` exit 1）時，由契約感知的 fallback reviewer 以同一機制承接 gate，依 family contract fail-closed 並記錄 `[REVIEWER_FALLBACK]`。找不到 adapter、設定錯誤、執行未完成或 `alloc`/`cleanup` 失敗都不會派發 fallback，也不會記錄任何標記，gate 保持開啟。所有備援 reviewer 都無法產生有效判定時，review 會輸出 `⚠️ Need Human` 而非 verdict。
+
+</details>
+
 ## 適用場景
 
 | 適合 | 不太適合 |
@@ -108,6 +115,30 @@ sandbox 與 approval policy 由 adapter 為每次派送自行釘定，因此都�
 | 需要自動化 review 關卡的專案 | 沒有 CI 的一次性腳本 |
 | Codex CLI / Cursor / Windsurf 使用者（skills 子集） | 需要自訂 LLM provider 的專案 |
 | 品質關卡可防止 regression 的 repo | 沒有測試基礎建設的 repo |
+
+### 與不裝外掛的比較
+
+三個任務，每種做法各跑一次，使用 Claude Opus 5.6 和很詳細的規格。比較在 2026-12-27 完成，18 件成品中有 6 件來自前一批。「PM 式交辦」另外要求說明風險、回報進度、附上證據，並走完適用的審查流程。
+
+| 交辦方式 | 做法 | 品質／100 | 額外邊界檢查 | 留下網頁測試 | 可直接交付 | 開發總時間 |
+|---|---|---:|---:|---:|---:|---:|
+| 直接交辦 | 不裝外掛 | 97.29 | 16/18 | 0/3 | 3/3 | 1,785 秒 |
+| 直接交辦 | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449 秒 |
+| 直接交辦 | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267 秒 |
+| PM 式交辦 | 不裝外掛 | 96.95 | 16/18 | 0/3 | 3/3 | 2,615 秒 |
+| PM 式交辦 | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338 秒 |
+| PM 式交辦 | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836 秒 |
+
+\* 其中一件第一輪無法完整計分，這個平均採用後來對 18 件統一重驗的結果；重驗時，它的兩項 Chrome 測試被略過。品質分數包含成品的執行速度和記憶體用量，扣掉後六組都約 99.49。網頁測試欄算的是專案裡留下的測試；重驗時，PM 式交辦的 5.4.0 也有 13 項 Chrome 測試被略過。
+
+- **什麼情況不裝就夠？** 規格清楚、你會自己驗收，而且漏掉問題也不難補。一般功能的成品差不多，花的時間更少。
+- **什麼情況值得花成本審查？** 你在意少見但合法的輸入，或程式之後要交給別人維護。有裝外掛的各組通過了全部額外邊界檢查，沒裝的兩組各漏兩項。5.5.0 的開發時間約為 1.8 倍。
+- **自己當 PM，差距是不是已經很小？** 這次在規格很詳細時，一般功能確實接近；但同樣用 PM 式交辦，邊界檢查和留下的網頁測試仍有落差，所以不能說只差注意力。這次沒有真人 PM 對照，也沒有量注意力。外掛或許能分擔一部分提醒和追蹤，能省多少還不知道。
+- **哪裡退步了？** 直接交辦時，5.5.0 在另一項由模型進行的盲評中最低：滿分 100 拿 78.7，不裝外掛是 82.3，5.4.0 是 83.3。例如有一題，車名較長就會讓窄螢幕整頁左右捲動。5.4.0 則有一題交付時，程式審查還沒通過。
+
+這次的 PM 是本機流程。想嘗試類似的協作方式，可以看 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team)：由一個 Codex 對話管理多個 Claude Code session 的目標與驗收。它是選用的，不是這次測的對象，而且每個目標專案都要完整安裝本外掛（[說明](#選用codex-dev-team)）。
+
+每題只跑一次，無法證明因果，也不保證你會得到相同結果。[完整結果、方法與限制](docs/benchmark-v5-5.md)（英文）· [先前的 5.4.0 報告](docs/benchmark-v5.md)（英文，兩組都由 PM 派工）。
 
 ## 為什麼是 v5
 
@@ -126,6 +157,9 @@ Claude 做事，Codex 檢查，無法復原的步驟留給你決定：
 
 啟動時載入的內容，都會跟你的任務搶 Claude 的注意力。所以啟動時只載入一小份核心規則；詳細程序稱為 **contract**，遇到對應情境才讀。
 
+<details>
+<summary>載入什麼、何時載入</summary>
+
 | 載入路徑 | 載入什麼 | 何時載入 |
 |----------|----------|----------|
 | **啟動核心** | `CLAUDE.md` 與 9 條沒有 `paths:` frontmatter 的外掛規則，加上你沒有限定路徑的 `*-project.md` 覆寫檔 | 每個 session 啟動時 |
@@ -136,6 +170,8 @@ Claude 做事，Codex 檢查，無法復原的步驟留給你決定：
 - **路徑符合會自動載入，contract 不會。** 要透過觸發表、常駐規則裡的指引、執行該工作的 skill，或提醒事實中僅供參考的 `procedure_hint` 才會讀到。
 - **啟動核心有上限。** `test/rules/residency-budget.test.js` 確保全新安裝並代入專案值後，外掛管理的文字不超過 50,000 字元、600 行。這只限制要讀多少，並沒有量測模型遵循得多好。
 
+</details>
+
 ### 5.5 新增：日常工作要讀的規則更少
 
 可逆、低風險的選擇由 Claude 直接決定，不必詢問，也不必填偏離紀錄；真正重要的偏離仍會說明。長 contract 只在適用時才讀。一般路徑規定要讀的指示文字（字元數）：
@@ -145,25 +181,23 @@ Claude 做事，Codex 檢查，無法復原的步驟留給你決定：
 | `/codex-review-fast`：沒有範圍外、範圍不明或要延後的項目 | 161,202 | 127,550 | −20.9% |
 | `/codex-review-doc`：不涉及拆檔或豁免 | 83,931 | 75,124 | −10.5% |
 
-這裡計算的是要讀的文字量，不是速度提升；下方比較測的是 v5.4.0，不是 5.5。
-
-### 與不裝外掛的比較
-
-2026-12-26 做了一次小型內部比較（三個任務，每種做法各跑一次，使用 Claude Opus 5.6）。成品品質相近，分數差距主要來自成品程式的執行效能；v5.4.0 多通過兩項邊界檢查，並留有網頁測試，開發時間約為 2.4 倍。每題只跑一次，無法證明差異是外掛造成的，也不代表你會得到相同結果。
-
-| | 不裝外掛 | v5.4.0 |
-|---|---:|---:|
-| 品質分數，含成品的執行速度與記憶體用量（滿分 100） | 97.00 | 97.90 |
-| 同一分數，扣除成品的執行速度與記憶體用量（滿分 100） | 99.49 | 99.49 |
-| 驗收後追加的邊界檢查 | 16／18 | 18／18 |
-| 交付時附有網頁回歸測試的任務 | 0／3 | 3／3 |
-| 開發總時間 | 2,615 秒 | 6,338 秒 |
-
-測試方法、計分公式、各任務結果與限制請見 [docs/benchmark-v5.md](docs/benchmark-v5.md)（英文）。
+這裡計算的是要讀的文字量，不代表速度或品質。
 
 ## 升級
 
 **從較早的 5.x 升級**：更新外掛，再執行 `/install-rules --all`。沒改過的規則會更新，只有你改過的會保留，兩邊都改過的會先詢問，`*-project.md` 絕不會被覆寫。詳見 [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)（英文）。
+
+**如果專案的 `.claude/scripts/` 或 `.claude/hooks/` 裡有腳本或 hook 的副本**，`/install-rules` 不會更新它們。先預覽（不會寫入）、備份，再只覆寫你決定要換掉的：
+
+```text
+/install-scripts --all --dry-run
+/install-hooks --all --dry-run
+```
+
+**實際執行前請注意**：`--force` 會直接換掉內容不同的腳本，不會合併你的修改。不論有沒有加，這兩個安裝指令都會清理退役檔案，並移除它們在設定檔中的項目，你改過的 hook 也一樣。
+
+<details>
+<summary>完整步驟：預覽、備份、覆寫、檢查</summary>
 
 **專案裡的 scripts 與 hooks**：`/project-setup`、`/install-scripts` 和 `/install-hooks` 會把副本放進 `.claude/scripts/` 與 `.claude/hooks/`，skill 會優先使用其中的腳本副本，而不是外掛自帶的版本。`/install-rules` 不會更新它們，`/install-scripts --all` 遇到內容不同的檔案也會略過。如果你有這些副本：
 
@@ -173,6 +207,8 @@ Claude 做事，Codex 檢查，無法復原的步驟留給你決定：
 4. **檢查。** 再跑一次預覽，仍列為不同的，應該只剩你決定保留的檔案。`node .claude/scripts/review-state.js task show` 可以當作快速的附加檢查，但它只能證明這一支腳本認得 `task` 指令。
 
 這兩個安裝指令只要實際執行，不論有沒有加 `--force`，都會先清理一份固定清單上的退役檔案。它會從你的設定檔移除這些檔案的項目，就算是你改過的 hook 也一樣；舊的 `STOP_GUARD_MODE` 設定也會一併移除。退役的腳本或 hook，只有在安裝紀錄顯示未改過時才會刪除，否則檔案留在原處。有安裝紀錄時，也會刪除舊 hook 自己產生的狀態檔。清單以外的舊檔，它不會去找。
+
+</details>
 
 **你的 `.claude/CLAUDE.md`**：安裝程式只會更新其中的規則引用。其餘內容請對照外掛的 `CLAUDE.template.md`，先看 § Contract Triggers：後續的 5.x 版本在這張表裡加了內容。
 
@@ -198,9 +234,9 @@ flowchart LR
 
 一切繞著一條規則運轉——**terminal completion invariant**：唯有當某項改動的 change class 所需的每個 gate，都在*該 class 的最後一次編輯之後*通過，這項改動才能被宣告完成。程式碼編輯需要一次獨立的 review——預設由 Codex 執行，Codex 不可用時由通過驗證的契約感知 fallback reviewer 承接——接著 `/precommit`；`.md` 文件需要 `/codex-review-doc`。何時執行、如何批次編輯、review 要多深，都是模型的決定——invariant 約束的是終點狀態，不是編排過程。
 
-Hooks 回報的是**事實，不是命令**：它們印出提醒與一行 `[AUTO_LOOP_STATE]` 事實（change class、各 plane 的 verdict 狀態），決定權在模型。什麼算 blocking 由 tier 決定（`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2）；低於該門檻的 findings 只記錄下來，loop 繼續往前，不再多開一輪。卡關——連續三輪 review 都沒關掉任何 finding，由模型自行計數——或作為最後防線的輪次上限觸頂，會觸發結構化的自我診斷（架構問題？文件太長？注意力發散？）與一次有界調整，然後 loop 繼續，而不是自動交接；無論由哪一個 trigger 發動，人類出口都仍然有效（安全性與資料完整性改動完全跳過診斷；被診斷為架構層級或需求歧義的停滯則交給人類）。
+Hooks 回報的是**事實，不是命令**：它們印出提醒與一行 `[AUTO_LOOP_STATE]` 事實（change class、各 plane 的 verdict 狀態），決定權在模型。什麼算 blocking 由 tier 決定（`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2）；低於該門檻的 findings 只記錄下來，loop 繼續往前，不再多開一輪。如果連續幾輪審查都關不掉 finding，loop 會自我診斷並做一次有界調整；明列的情況則交給你決定，見[分檔 Review](#功能亮點分檔-review)。
 
-沒有強制執行模式：每個 review 層 hook 都是以 exit 0 結束的提醒。建立 verdict 的是 reviewer 的報告。模型再用 `node .claude/scripts/review-state.js note <plane> <pass|fail>` 記錄結果，這是 `/project-setup` 安裝的副本。只有針對目前檔案內容記錄的 `pass` 才會關掉提醒；記錄 `fail` 時提醒仍在，之後再修改，提醒也會重新出現。沒被記錄的 verdict 依然成立——只是提醒會一直響——而讓提醒安靜下來的誠實做法，是真的跑完 gate 並記下結果。review 層以外的護欄仍然保有牙齒：pre-edit-guard 仍會阻擋敏感路徑編輯（需要 `jq`，缺 jq 時護欄不會啟動），而已安裝的 git 層級護欄維持硬性（commit-msg-guard 由 `/codex-setup init` 安裝、pre-push-gate 為 opt-in）。
+沒有強制執行模式：每個 review 層 hook 都是以 exit 0 結束的提醒。建立 verdict 的是 reviewer 的報告。程式碼與文件審查的結果，由模型用 `node .claude/scripts/review-state.js note <plane> <pass|fail>` 記錄，這是 `/project-setup` 安裝的副本；`/precommit` 會自行記錄結果。只有針對目前檔案內容記錄的 `pass` 才會關掉提醒；記錄 `fail` 時提醒仍在，之後再修改，提醒也會重新出現。沒被記錄的 verdict 依然成立——只是提醒會一直響——而讓提醒安靜下來的誠實做法，是真的跑完 gate 並記下結果。review 層以外的護欄仍然保有牙齒：pre-edit-guard 仍會阻擋敏感路徑編輯（需要 `jq`，缺 jq 時護欄不會啟動），而已安裝的 git 層級護欄維持硬性（commit-msg-guard 由 `/codex-setup init` 安裝、pre-push-gate 為 opt-in）。
 
 第二位 reviewer 走 `/codex-review-branch --dual`，預設不啟用。Hook 與相依細節詳見 [docs/hooks.md](docs/hooks.md)。
 
@@ -334,7 +370,7 @@ flowchart TD
 
 上表的輪次上限刻意放寬，因為**上限分不出收斂中的迴圈與空轉的迴圈**——兩者都停在同一個數字。分得出來的是證據：連續三輪 review 都沒有關掉任何 finding——由模型從 review 報告中自行計數，通常比觸頂早了許多輪——就會觸發下面那套診斷。上限退居 runaway backstop。
 
-上表的輪次上限是各 tier 的預設值——專案的 `## Max Rounds` 覆寫（3–50）優先。觸頂是一個診斷點，不是自動交接：模型會分類停滯原因（架構、文件太長、注意力發散、未驗證的宣稱、tier 不匹配、需求歧義），做一次有界調整後繼續。無論由哪一個 trigger 發動，人類出口都仍然具約束力：安全性／資料完整性改動跳過診斷直接交給人類；被分類為架構層級或需求歧義的停滯會退出交給人類；同一改動在診斷後第二次觸頂也一律交給人類。（架構層級變更、功能移除、或使用者要求停止，在任何時點都會退出交給人類——無論是否觸頂。）
+輪次上限是預設值，可用專案的 `## Max Rounds`（3–50）覆寫。每次卡關、第 10 輪的一次性檢查點，以及第一次觸頂時，模型會診斷原因並做一次有界調整。**這些情況會交給你決定**：同一改動第四次卡關或第二次觸頂；安全性或資料完整性改動遇到上述任一時點；原因出在架構或需求不明確。架構層級變更、移除功能，或你要求停止，隨時都會交給你。細節見 [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md)。
 
 第二位 reviewer 走 `/codex-review-branch --dual`，**不加旗標就不啟用**——它會平行加跑一份審查，token 用量會增加；會不會更久，要看較慢的那位 reviewer 和合併結果的時間。適合 release 或安全審查，日常修正通常不需要。啟用 `--dual` 時，findings 會做嚴重度正規化、去重（file + issue key，±5 行容差）與來源標記。
 
@@ -616,7 +652,7 @@ sd0x-dev-flow 是一個 reference implementation。下表每一列都將一個�
 | # | Harness 子問題 | sd0x-dev-flow 實作 | 程式碼佐證 |
 |---|---------------|-------------------|-----------|
 | 1 | **Tool loop control** | Terminal completion invariant——change class 所需的每個 gate 都必須在最後一次編輯之後通過；何時、如何執行由模型決定 | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Verdict 由模型記錄（`node .claude/scripts/review-state.js note <plane> <pass\|fail>`）並綁定 tree digest——一次編輯就會因 digest 改變而重新打開該 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）仍是行為層的訊號 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md)（§ Gate Sentinels、§ Enforcement） |
+| 2 | **Digest-bound reminder state** | 程式碼與文件的 verdict 由模型記錄（`node .claude/scripts/review-state.js note <plane> <pass\|fail>`），precommit 由 runner 記錄，都綁定 tree digest——一次編輯就會因 digest 改變而重新打開該 plane 的提醒；gate sentinel（`✅ Ready` / `## Overall: ✅ PASS`）仍是行為層的訊號 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md)（§ Gate Sentinels、§ Enforcement） |
 | 3 | **Context recovery across compaction** | SessionStart(compact) 後重新注入 git baseline（分支 + 未提交檔案）與欠著的 gate 提醒 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 種 hook 事件分派到 7 支腳本——4 支建議性提醒 hook、1 支自動格式化、2 支會阻擋的護欄（敏感路徑編輯；啟動方式錯誤的 Codex dispatch）（SessionStart 另外執行 `scripts/namespace-hint.sh`）:PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/)(7 支腳本)+ [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **工具權限預先核准** | Skill frontmatter 的 `allowed-tools` 列出免詢問即可使用的工具，不會封鎖其他工具 — 例如 `/ask` 沒有預先核准 Edit/Write | 103 個公開 skill 中有 95 個宣告 `allowed-tools` |

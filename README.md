@@ -19,7 +19,7 @@ Edit again, and the checks for that kind of file are due again. The plugin remin
 
 Claude Code gets the full plugin: skills, rules, hooks and this review loop. Codex CLI and other compatible agents get the skills only.
 
-**Find your way**: [Quick Start](#quick-start) · [When to Use](#when-to-use) · [Why v5](#why-v5) · [Benchmark](#compared-with-no-plugin) · [Upgrading](#upgrading) · [Older versions and history](#older-versions-upgrade-and-history) · [How It Works](#how-it-works) · [Workflows](#workflow-tracks) · [Skill Reference](#skill-reference) · [Architecture](#architecture)
+**Find your way**: [Quick Start](#quick-start) · [When to Use](#when-to-use) · [Benchmark](#compared-with-no-plugin) · [Why v5](#why-v5) · [Upgrading](#upgrading) · [Older versions and history](#older-versions-upgrade-and-history) · [How It Works](#how-it-works) · [Workflows](#workflow-tracks) · [Skill Reference](#skill-reference) · [Architecture](#architecture)
 
 <!-- BEGIN:HERO-COUNT -->
 103 bundled · 103 public skills · 16 agents — procedures load on demand
@@ -64,7 +64,7 @@ $codex-setup init
 - Claude Code 2.1+
 - Node.js 18+
 - `jq` (`pre-edit-guard`, `pre-bash-codex-launch-guard` and `post-edit-format` parse their hook payload with it — without `jq` all three exit 0, so the sensitive-path guard, the Codex launch guard and auto-formatting are silently off)
-- [Codex CLI](https://github.com/openai/codex) (optional to install the plugin; it is the default reviewer for the `/codex-*` review gates). Only on `codex_fail`, when the adapter's `start` or `resume` exits 1, does a contract-aware fallback reviewer carry the gate under the same mechanism, fail-closed per family contract with `[REVIEWER_FALLBACK]` recorded. A missing adapter, a configuration error, an unfinished run, or an `alloc`/`cleanup` failure dispatches no fallback, records no marker and leaves the gate open. When every carrier is exhausted, the review shows `⚠️ Need Human` instead of a verdict
+- [Codex CLI](https://github.com/openai/codex) (optional to install the plugin; it is the default reviewer for the `/codex-*` review gates)
 
 ### Codex exec setup
 
@@ -87,9 +87,10 @@ not a shell command; typed into a terminal it would try to run an absolute path:
 /sd0x-dev-flow:install-scripts codex-exec.js
 ```
 
-Step 2 is optional: the first review that needs the adapter auto-installs it, using the same
-three-level lookup `precommit-fast` uses for its runner. Run it explicitly when you would rather the
-install not happen inside a review.
+Step 2 is optional: the first review that needs the adapter installs it. If that review finds several installed versions of the plugin, it stops instead of guessing which one is current. Run step 2 yourself then.
+
+<details>
+<summary>Optional Codex settings, and what happens when Codex fails</summary>
 
 **Set the model and reasoning effort in a Codex profile.** Name one
 in `.claude/rules/auto-loop-project.md`:
@@ -109,6 +110,10 @@ own default configuration.
 The adapter pins the sandbox and the approval policy itself for every dispatch, so neither is a
 setup decision — see `skills/codex-code-review/references/codex-transport.md` for the full contract.
 
+**When Codex cannot review.** Only on `codex_fail`, when the adapter's `start` or `resume` exits 1, does a contract-aware fallback reviewer carry the gate under the same mechanism, fail-closed per family contract with `[REVIEWER_FALLBACK]` recorded. A missing adapter, a configuration error, an unfinished run, or an `alloc`/`cleanup` failure dispatches no fallback, records no marker and leaves the gate open. When every carrier is exhausted, the review shows `⚠️ Need Human` instead of a verdict.
+
+</details>
+
 ## When to Use
 
 | Good Fit | Not Ideal |
@@ -117,6 +122,30 @@ setup decision — see `skills/codex-code-review/references/codex-transport.md` 
 | Projects needing automated review gates | One-off scripts with no CI |
 | Codex CLI / Cursor / Windsurf users (skills subset) | Projects requiring custom LLM providers |
 | Repos where quality gates prevent regressions | Repos with no test infrastructure |
+
+### Compared with no plugin
+
+Three tasks, one run per setup, with Claude Opus 5.6 and a very detailed spec. The comparison was completed on 2026-12-27; six of the 18 deliveries come from the earlier batch. "PM-style" adds requests for risks, progress reports, evidence and the review steps that apply.
+
+| Brief | Setup | Quality /100 | Extra boundary checks | Page tests kept | Ready to hand over | Total development time |
+|---|---|---:|---:|---:|---:|---:|
+| Direct | No plugin | 97.29 | 16/18 | 0/3 | 3/3 | 1,785 s |
+| Direct | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449 s |
+| Direct | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267 s |
+| PM-style | No plugin | 96.95 | 16/18 | 0/3 | 3/3 | 2,615 s |
+| PM-style | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338 s |
+| PM-style | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836 s |
+
+\* One of these deliveries could not be fully scored at first. The average uses a stricter re-check applied to all 18, where its two Chrome tests were skipped. The quality score includes the speed and memory use of the finished programs; without them, all six come to about 99.49. The page-test column counts tests kept in the project; the re-check also skipped 13 Chrome tests of 5.4.0 with the PM-style brief.
+
+- **When is no plugin enough?** The spec is clear, you will check the result yourself, and a miss is cheap to fix. Ordinary features came out about the same, in less time.
+- **When is review worth paying for?** Unusual but valid input matters, or other people will maintain the code. The plugin runs passed every extra boundary check; the two setups without it missed two each. 5.5.0 took about 1.8 times as long.
+- **If I act as the PM myself, is the gap already small?** In these runs, features built from a detailed spec came out close, but boundary checks and kept page tests still differed under the PM-style brief. So the gap was not shown to be attention alone. No human PM was tested and no attention was measured. The plugin may take over some reminding and tracking; how much that saves is unknown.
+- **What got worse?** With a direct brief, 5.5.0 came last in a separate blind reading by a model: 78.7 out of 100, against 82.3 without the plugin and 83.3 for 5.4.0. In one task, a long car name made the whole page scroll sideways on a narrow screen. 5.4.0 handed over one task with its code review still blocked.
+
+The PM here was a local setup. To try a similar way of working, see [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team): one Codex conversation manages the goal and acceptance for several Claude Code sessions. It is optional, it is not what was measured, and every target project needs the full plugin ([details](#optional-codex-dev-team)).
+
+One run each cannot show cause or promise you the same result. [Full results, method and limits](docs/benchmark-v5-5.md) · [Earlier 5.4.0 report](docs/benchmark-v5.md), where a PM assigned the work in both setups.
 
 ## Why v5
 
@@ -135,6 +164,9 @@ Those fixed rules are called **Anchors**. They cover security, secrets, data int
 
 Everything loaded at launch competes with your task for Claude's attention. So only a small core of rules loads at launch, and the detailed procedures, called **contracts**, are read when their situation comes up.
 
+<details>
+<summary>What loads, and when</summary>
+
 | Loading path | What loads | When |
 |--------------|------------|------|
 | **Launch core** | `CLAUDE.md` and the 9 plugin rules without `paths:` frontmatter, plus your unscoped `*-project.md` overrides | Every session, at launch |
@@ -145,6 +177,8 @@ Everything loaded at launch competes with your task for Claude's attention. So o
 - **A path match is automatic; a contract is not.** It is reached through the trigger table, the resident rule's pointer, the skill that runs the work, or an advisory `procedure_hint` in the reminder facts.
 - **The launch core has a ceiling.** `test/rules/residency-budget.test.js` keeps the plugin-managed text of a rendered fresh install within 50,000 characters and 600 lines. This limits how much there is to read; it is not a measurement of how well the model follows it.
 
+</details>
+
 ### New in 5.5: fewer rules to read on ordinary work
 
 Claude settles reversible, low-risk choices without asking or filing a deviation record, and still says so when a departure matters. Long contracts are read only when they apply. The instruction text an ordinary path prescribes, in characters:
@@ -154,25 +188,23 @@ Claude settles reversible, low-risk choices without asking or filing a deviation
 | `/codex-review-fast`: nothing out of scope, uncertain or deferred | 161,202 | 127,550 | −20.9% |
 | `/codex-review-doc`: no split or exemption to judge | 83,931 | 75,124 | −10.5% |
 
-This counts text to read. It is not a speed improvement, and the comparison below measured v5.4.0, not 5.5.
-
-### Compared with no plugin
-
-In a small internal comparison on 2026-12-26 (three tasks, one run per setup, Claude Opus 5.6), finished quality was close, and most of the score gap came from how the finished programs performed. v5.4.0 passed two more boundary checks and kept page tests, and took about 2.4 times as long. Three single runs cannot show that the plugin caused the difference or that you will see the same.
-
-| | No plugin | v5.4.0 |
-|---|---:|---:|
-| Quality score out of 100, including the speed and memory use of the finished programs | 97.00 | 97.90 |
-| Same score out of 100, excluding that speed and memory use | 99.49 | 99.49 |
-| Boundary checks added after acceptance | 16 of 18 | 18 of 18 |
-| Tasks delivered with page regression tests | 0 of 3 | 3 of 3 |
-| Total development time | 2,615 s | 6,338 s |
-
-Method, scoring formula, per-task results and limits: [docs/benchmark-v5.md](docs/benchmark-v5.md).
+This counts text to read. It says nothing about speed or quality.
 
 ## Upgrading
 
 **Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work).
+
+**If your project has copies of the scripts or hooks** in `.claude/scripts/` or `.claude/hooks/`, `/install-rules` does not update them. Preview first (this writes nothing), back up, then overwrite only what you have decided to replace:
+
+```text
+/install-scripts --all --dry-run
+/install-hooks --all --dry-run
+```
+
+**Before a real run**: `--force` replaces a differing script without merging your edits. With or without it, both installers also clean up retired files and remove their settings entries, even for a hook you edited.
+
+<details>
+<summary>Full steps: preview, back up, overwrite, check</summary>
 
 **Scripts and hooks in your project**: `/project-setup`, `/install-scripts` and `/install-hooks` put copies in `.claude/scripts/` and `.claude/hooks/`, and skills use the script copies before the plugin's own. `/install-rules` does not update them, and `/install-scripts --all` skips any that differ. If you have such copies:
 
@@ -182,6 +214,8 @@ Method, scoring formula, per-task results and limits: [docs/benchmark-v5.md](doc
 4. **Check.** Run the previews again: only the files you chose to keep should still differ. `node .claude/scripts/review-state.js task show` is a quick extra test, but it only shows that this one script knows the `task` command.
 
 Every real run of either installer, with or without `--force`, first cleans up a fixed list of retired files. It removes their entries, and the old `STOP_GUARD_MODE` setting, from your settings files, even for a hook you edited. It deletes a retired script or hook only when the install record shows it unmodified, and otherwise leaves the file in place. With an install record it also deletes the old hooks' own state files. It does not look for any other outdated file.
+
+</details>
 
 **Your `.claude/CLAUDE.md`**: the installer updates only its rule references. Compare the rest with the plugin's `CLAUDE.template.md`, § Contract Triggers first: later 5.x versions added to that table.
 
@@ -207,9 +241,9 @@ flowchart LR
 
 Everything orbits one rule — the **terminal completion invariant**: work on a change may be declared complete only when every gate its change class requires has passed *after the last edit in that class*. Code edits require an independent review — Codex by default, or a validated contract-aware fallback reviewer when Codex is unavailable — then `/precommit`; `.md` docs require `/codex-review-doc`. When to run them, how to batch edits, and how deep to review are the model's calls — the invariant constrains the end state, not the choreography.
 
-Hooks report **facts, not orders**: they print reminders and an `[AUTO_LOOP_STATE]` fact line (change class, per-plane verdict state) and the model owns the decision. What blocks comes from the tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); findings below that line are logged and the loop proceeds rather than opening another round. A stall — three review rounds that close nothing, counted by the model — or, as a backstop, hitting the round cap triggers a structured self-diagnosis (architecture problem? doc too long? attention diffusion?) and one bounded adjustment before the loop resumes, rather than an automatic hand-off; the human exits stay in force whichever trigger fired (security and data-integrity changes skip the diagnosis entirely; a stall diagnosed as architecture-level or requirement ambiguity goes to the human).
+Hooks report **facts, not orders**: they print reminders and an `[AUTO_LOOP_STATE]` fact line (change class, per-plane verdict state) and the model owns the decision. What blocks comes from the tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); findings below that line are logged and the loop proceeds rather than opening another round. If review rounds stop closing findings, the loop diagnoses itself and makes one bounded adjustment, and the listed cases go to you: see [Tiered Review](#feature-spotlight-tiered-review).
 
-There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict. The model then records it with `node .claude/scripts/review-state.js note <plane> <pass|fail>`, using the copy `/project-setup` installs. Only a `pass` recorded for the current file contents clears the reminder: a `fail` leaves it on, and a later edit brings it back. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
+There is no enforcement mode: every review-layer hook is a reminder that exits 0. The reviewer's report is what establishes the verdict. The model then records code and document verdicts with `node .claude/scripts/review-state.js note <plane> <pass|fail>`, using the copy `/project-setup` installs; `/precommit` records its own result. Only a `pass` recorded for the current file contents clears the reminder: a `fail` leaves it on, and a later edit brings it back. A verdict never noted still stands — it just keeps its reminder alive — and the honest way to silence a reminder is to run the gate and note the outcome. The guards outside the review layer keep their teeth: pre-edit-guard still blocks sensitive-path edits (when `jq` is available; without it the guard does not fire), and the git-level guards remain hard where installed (commit-msg-guard via `/codex-setup init`, pre-push-gate opt-in).
 
 A second reviewer is available via `/codex-review-branch --dual` and is off by default. See [docs/hooks.md](docs/hooks.md) for hook and dependency details.
 
@@ -343,7 +377,7 @@ The configured tier is a baseline, not a ceiling — the model escalates when th
 
 The round caps above are deliberately loose, because **a cap cannot tell a converging loop from a churning one** — it stops both at the same number. What tells them apart is the evidence: three consecutive review rounds that close no findings — counted by the model from the review reports, normally many rounds before the cap — trigger the diagnosis below. The cap is left as the runaway backstop.
 
-The round caps above are the tier defaults — a project `## Max Rounds` override (3–50) takes precedence. Hitting the cap is a diagnosis point, not an automatic hand-off: the model classifies the stall (architecture, doc too long, attention diffusion, unverified claims, tier mismatch, requirement ambiguity), makes one bounded adjustment, and resumes. The human exits stay binding whichever trigger fired: security/data-integrity changes skip the diagnosis and go straight to the human, a stall classified as architecture-level or requirement ambiguity exits to the human, and the same change hitting the cap a second time after its diagnosis always does. (Architecture-level changes, feature removal, or a user request to stop exit to the human at any point — cap or no cap.)
+The caps are defaults; a project `## Max Rounds` (3–50) overrides them. The model diagnoses the cause and makes one bounded adjustment at each stall, at a one-time checkpoint in round 10, and at the first cap hit. **It hands over to you** at the fourth stall or the second cap hit on the same change, at any of these points for a security or data-integrity change, and when the cause is the architecture or an ambiguous requirement. Architecture-level changes, feature removal and your request to stop hand over at any time. Details: [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md).
 
 A second reviewer is available via `/codex-review-branch --dual` and is **off unless the flag is passed** — it runs a second review in parallel. That uses more tokens, and any extra time depends on the slower reviewer and on merging the findings. It is worth it for a release or a security review, not for a typical fix. Under `--dual`, findings are severity-normalized, deduplicated (file + issue key, ±5 line tolerance) and source-attributed.
 
@@ -631,7 +665,7 @@ sd0x-dev-flow is a reference implementation. Each row below maps a canonical har
 | # | Harness sub-problem | sd0x-dev-flow implementation | Code evidence |
 |---|---------------------|------------------------------|---------------|
 | 1 | **Tool loop control** | Terminal completion invariant — every gate a change class requires must pass after the last edit; the model chooses when and how to run them | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Verdicts are noted by the model (`node .claude/scripts/review-state.js note <plane> <pass\|fail>`) and bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | Code and document verdicts are noted by the model (`node .claude/scripts/review-state.js note <plane> <pass\|fail>`), the precommit result by its runner; all are bound to the tree digest — an edit re-opens its plane's reminder because the digest changed; gate sentinels (`✅ Ready` / `## Overall: ✅ PASS`) stay behaviour-layer signals | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | Git baseline (branch + uncommitted files) and owed-gate reminders re-injected after SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 hook event types dispatched to 7 scripts — 4 advisory reminder hooks, an auto-formatter, and two blocking guards (sensitive-path edits; a mis-launched Codex dispatch) (SessionStart additionally runs `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **Tool permission pre-approval** | Skill frontmatter `allowed-tools` lists what runs without a prompt; it does not block other tools — e.g., `/ask` does not pre-approve Edit/Write | 95 of 103 public skills declare `allowed-tools` |
