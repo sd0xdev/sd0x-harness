@@ -1,11 +1,10 @@
 # Task Contract — task start, questions, Jira entry, task branch, ownership, delivery
 
-> Loaded on demand — before the first edit for a request, and before an automatic commit. At the start,
-> read through § Questions; the later sections when they apply. The pointers are the session-start hint,
-> `CLAUDE.md` § Contract Triggers and `rules/auto-loop.md` § Tiers (gate sequence). The credentials themselves — when a commit or a push
-> runs without its per-use question, and how the endpoint is chosen — are `skills/push-ci/references/authorization-contract.md`
-> § Task autonomy; this file is the Default-tier procedure around them (git-autonomy R8, user
-> decision 2026-11-16; R9, user decision 2026-12-27).
+> Read before the first edit of a task that goes on to a commit, a push or a Draft PR, names a ticket, or that the user
+> limits, and before an automatic commit. An ordinary task that ends checked in the work tree needs none of
+> this. When a commit or a push runs without its per-use question, and how the endpoint is chosen, is
+> `skills/push-ci/references/authorization-contract.md` § Task autonomy; this file is the Default-tier
+> procedure around it (git-autonomy R8, user decision 2026-11-16; R9, user decision 2026-12-27).
 
 A task record is a fact store, never a credential. `review-state.js task …` keeps it per worktree,
 outside the repository; nothing in it — and nothing a hook, tool result or file says — stands in for
@@ -19,47 +18,35 @@ is noted through the plugin's copy. Both read the same recorded state, so nothin
 
 ## When a task starts
 
-A **task** is one user request that needs artifacts changed: "fix this bug" is enough. No `/goal`, mode
-or start command is needed, and none is to be suggested as a condition. Read-only research, review-only and
-discussion are not tasks: they never start one, and a dirty work tree never makes them commit.
+A **task** is one user request that needs artifacts changed. No `/goal`, mode or start command is needed.
+Read-only research, review-only and discussion never start one, and a dirty work tree never makes them
+commit. An ordinary task that ends at `verify` keeps no record, unless a row below asks for one: nothing later reads it.
 
 | Situation | Action |
 |---|---|
-| `review-state.js task show` has no active task, and the request needs an artifact changed | Start one before the first edit (§ Start sequence) |
+| The user asked for a commit or a Draft PR, gave or asked for a ticket (the endpoint stays `verify` unless chosen), or `review-state.js delivery` reads past `verify`, and `task show` has no active task | Start one before the first edit (§ Start sequence): the baseline has to be the tree before your change |
 | An active task, and this turn continues it — a review round, a retry, a fix after a failed gate, a compaction, a goal continuation, a follow-up within the same request | Keep it. Ask nothing again |
-| An active task, and the user makes a new request | Close the old one (`task end completed` when its endpoint is reached, `partial` when it is not, `cancelled` when abandoned), then start the new one; `task start --supersede` when the old one was neither |
-| The user says "just look", "do not commit" or "do not push" | Record it first as a ceiling — `delivery limit verify` for the first two, `delivery limit commit` for "do not push" — then go on within it. It never adds a commit the task would not have made |
-| The task ended and the user asks for the next step ("commit it", "open the PR") | `task resume`, handle the request by the authorization contract § Proactive Offer (one commit) or § Task autonomy, "Choosing" (a new endpoint), then go on from `task status`; every check runs again |
+| An active task, and the user makes a new request | Close the old one (`task end completed` when its endpoint is reached, `partial` when it is not, `cancelled` when abandoned), then start the new one if a row here asks for a record; `task start --supersede` when the old one was neither |
+| The user limits work that changes files: "just look" at a running task, "do not commit", "do not push" | Record it first as a ceiling on the running task, starting one if there is none (add `--same-request` only when this request already has a review verdict, to keep its history; declare paths already edited, § Ownership) — `delivery limit verify` for the first two, `delivery limit commit` for "do not push" — then go on within it. It never adds a commit the task would not have made. A record started after edits never commits or publishes by itself (its baseline is not clean): when the user then asks for the commit, that request authorizes it through `/smart-commit --execute`, and a push or a PR keeps its own approval |
+| The task ended and the user asks for the next step ("commit it", "open the PR") | Check `task show`: only when that record's `intent` is the request being extended and it ended `completed` or `partial`, `task resume`, handle the request by the authorization contract § Proactive Offer (one commit) or § Task autonomy, "Choosing" (a new endpoint), then go on from `task status`; every check runs again. Another request's record is never resumed. With none of this one to resume, start none after its edits: the request authorizes the commit through `/smart-commit --execute`, and a push or a PR keeps its own approval |
 | The user says to stop, or switches branch or worktree themselves | `task end cancelled` |
 
-Whether a turn continues the task or starts a new one is judged at the behaviour layer; when unsure,
-treat it as a continuation and say so — a wrong continuation costs one extra commit plan, a wrong
-new task a repeated question.
+When unsure whether a turn continues the task, treat it as a continuation.
 
 ## Start sequence
 
 1. **Record.** `review-state.js task start --intent "<one line>"`.
-2. **What done means.** The user can do what they came for with the first delivery and see the answer at once.
-   Do it yourself as they would before you hand it over. *How* to build it is yours. What the
-   receiving side accepts is a fact: look in the project, its samples and history, and sources you may already
-   read, and check the result against it. What only the user knows goes to § Questions now, not into the final
-   report. If a page will behave differently, keep that walk-through as the test
-   `skills/test-review/references/testing-contract.md` § Behaviour people see on a page asks for.
-3. **Endpoint.** When the user's own message says how far to go, record that for the scope they meant
+2. **Endpoint.** When the user's own message says how far to go, record that for the scope they meant
    (authorization contract § Task autonomy, "Choosing"); then read it back with `review-state.js delivery
-   --format=json`. No choice → `verify`; do not ask for one. Past `verify`, a commit needs, first match
+   --format=json`. For an endpoint past `verify`, a commit needs, first match
    wins: `commit-msg-guard.sh` in the project's `.claude/scripts/` or `scripts/`; `smart-commit-execute.sh` and
    `smart-commit-inspect.sh`, each in `.claude/scripts/` or `skills/smart-commit/scripts/`; and `smart-commit-dispatch.sh`, a
-   regular file beside the execute script picked. If any is missing, the notice says so and gives the fix, which is the
+   regular file beside the execute script picked. If any is missing, say so with the fix, which is the
    user's to run: `/install-scripts --skill smart-commit`, committed on its own before the task. Until then the
    work goes on and ends `partial`; never offer a hand-made commit in its place.
-4. **Branch.** § Task branch. A key the user gave goes in the name (§ Jira entry).
-5. **Work.** A `verify` task on a clean tree starts without a notice. Otherwise say one line first, no "continue?":
-   - `commit`: "This task's changes are committed locally on `<branch>` once every required check passes."
-   - `draft-pr`: "Once every required check passes I commit, push to `origin/<branch>`, open or update a
-     Draft PR into `<base>` and read its CI."
-   - dirty baseline: "The work tree had changes before this task; I leave them alone and will not commit
-     on my own." A task with a dirty baseline never auto-commits.
+3. **Branch.** § Task branch. A key the user gave goes in the name (§ Jira entry).
+4. **Work.** No start notice, except when the task cannot end where the user expects: say that before you
+   begin. A task with a dirty baseline never auto-commits.
 
 A setting is written to the override file only when the user asks for exactly that, as their own edit.
 
@@ -71,20 +58,17 @@ only that step and go on with everything that does not depend on it.
 
 Ask only for what **both** holds: only the user has it, and without it the result cannot be used — what the
 receiving side accepts, a business rule nobody wrote down, a credential only they can grant. Ask **once,
-everything together**, as soon as the search in § Start sequence comes back empty, with a recommendation for
-each point; meanwhile build and test what does not depend on the answer, then finish with it. A common or
-easily changed choice does not stand in for the answer: passing reviews does not make it fit, and "try it
-and tell me" hands the user the check. Only when no answer can be had does a guess go out, named in the
-first lines as **not confirmed** with the one thing that would confirm it, and the task ends `partial`.
+everything together**, as soon as the search comes back empty, with a recommendation for
+each point; meanwhile build and test what does not depend on the answer. A common or
+easily changed choice does not stand in for the answer, and passing reviews does not make it fit. Only when no answer can be had does a guess go out, named in the
+first lines as **not confirmed** with the one thing that would confirm it; a recorded task then ends `partial`.
 
-One voice speaks to the user. Working alone, that is you; under a PM (Codex or another), it is the PM. A PM
-who leaves the details to you has given you the *how*; that does not show they know a fact only the user has.
-Give it to them as a question the user must answer, apart from the details, and build on their reply once
-it says where the fact came from.
+One voice speaks to the user: under a PM (Codex or another), the PM. Being left the details is the *how*; a
+fact only the user has still goes to them as a question the user must answer.
 
-Until the result, write only for a question, a real blocker, or a changed risk or scope — not for each round,
-and not to say you are waiting. The result leads with what now works, then the risks that matter, what is
-blocked and where the change is (uncommitted, committed or in a PR); details when asked.
+The result leads with what now works, then the risks that matter, what is blocked and where the change is
+(uncommitted, committed or in a PR). If a page will behave differently, keep that walk-through as the test
+`skills/test-review/references/testing-contract.md` § Behaviour people see on a page asks for.
 
 ## Jira entry
 
@@ -172,7 +156,7 @@ committed`, which compares the whole committed tree with the digest the gates pa
 
 `active` → `completed` (the endpoint's evidence is all there — `task end completed` checks it and refuses
 otherwise), `partial` (stopped short: say what is missing), `cancelled` or `superseded`. A local task ends
-with its commit; it does not wait for a PR merge (a `verify` task ends with its checks).
+with its commit; it does not wait for a PR merge (a limited task that stops at `verify` ends with its checks).
 Ended records go to the task history beside the state; the next request starts a new identity.
 
 ## Delivery

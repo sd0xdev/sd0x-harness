@@ -156,9 +156,13 @@ happened to. Then self-note the plan's verdict once, not per batch — run the *
 CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
 [ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
+node "$CHECKER" loop new   # once, before the first note of a new request: its review history starts at zero. A running task keeps its own
 node "$CHECKER" note doc_review pass   # every batch's latest dispatch passed
 node "$CHECKER" note doc_review fail --open "<file>|<canonical issue>"   # any batch still blocked — one --open per finding that still blocks
 ```
+
+`loop new` never runs again within the same request, and when it answers `active-task`,
+`@skills/codex-code-review/references/loop-diagnostics.md` § Stall Detection says what to do.
 
 The note is the declared-provenance record the reminder hooks read; it is advisory and binds to the
 current tree digest (a later doc edit re-opens the plane by construction). Record a verdict only after the gate has run and its result has been established for

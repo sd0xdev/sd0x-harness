@@ -56,7 +56,11 @@ Note every round with one key per finding that still blocks, the same key while 
 `review-state.js note code_review fail --open "<file>|<canonical issue>"` (repeat `--open`; `doc_review`
 likewise; no secrets in a key). `loop --format=json` then gives, per plane and for this change only, all rounds so far, failures
 since the last pass, the current stall streak and how many stalls there have been. It outlives a pass,
-a compaction, a new session and a rotated reviewer thread, so after any of those read it instead of the
+a compaction, a new session and a rotated reviewer thread. It belongs to the running task or, without one, to the
+current HEAD, so another task or HEAD starts a separate one, as does `loop new` for a new request without a task;
+`task start --same-request` carries it over, once this request has a verdict of its own. When `loop new` answers `active-task` and names an earlier editing
+request, end that task first (`task end completed`, or `partial` when it is unfinished), then run it again; a review
+with no edits of its own leaves the task alone. So after any of those read it instead of the
 summary. The slot's `rounds` is only the failures since the last pass: never quote it as the total.
 
 A **stall round** is one where the gate is still blocked, findings are outstanding and the round closed none of them. Count findings, not severities. **3** consecutive stall rounds is the signal to stop fixing and diagnose. Closing a finding — or leaving none outstanding — resets the streak; a round you cannot compare per-finding holds it where it was (**absence is not a signal**) — that is what a `fail` noted without `--open` is.

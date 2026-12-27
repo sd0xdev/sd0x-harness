@@ -87,7 +87,6 @@ fi
 
 if [[ "$_SOURCE" == "state" && -n "$_OUT" ]]; then
   printf '%s\n' "$_OUT"
-  printf '%s\n' "審核義務見 rules/auto-loop.md（提醒層，非強制）"
   exit 0
 fi
 
@@ -113,5 +112,4 @@ if [[ "$_CODE_DIRTY" == "true" && "$_DOC_DIRTY" == "true" ]]; then _CHANGE="code
 elif [[ "$_CODE_DIRTY" == "true" ]]; then _CHANGE="code"
 elif [[ "$_DOC_DIRTY" == "true" ]]; then _CHANGE="doc"; fi
 printf '%s\n' "[AUTO_LOOP_STATE] change=${_CHANGE} source=git_status"
-printf '%s\n' "審核義務見 rules/auto-loop.md（提醒層，非強制）"
 exit 0

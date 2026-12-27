@@ -97,11 +97,21 @@ function note(plane, verdict, open = []) {
   process.stdout.write(`[REVIEW_STATE] ${plane} ${JSON.stringify(slot)}\n`);
 }
 
+// `loop new`: a new request with no task of its own starts its history at zero. It reads tasks and never
+// writes one, so an active task keeps both its record and its rounds.
 // `loop`: the change's history, replayed. `loop adjust`: what a stall diagnosis tried and how it
 // ended, so a compacted or new session never repeats an adjustment that already failed.
 const LOOP_CLASSES = ['ARCHITECTURE', 'DOC_TOO_LONG', 'ATTENTION_DIFFUSION', 'UNVERIFIED_CLAIM', 'TIER_MISMATCH', 'REQUIREMENT_AMBIGUITY'];
 function loopCmd(sub, opts, format) {
   const root = repoRoot();
+  if (sub === 'new') {
+    const t = loadTask(root);
+    if (t && t.status === 'active') {
+      process.stdout.write(`${JSON.stringify({ ok: false, reason: 'active-task', task: { id: t.id, intent: t.intent } })}\n`);
+      return;
+    }
+    saveLoop(root, { change: changeId(root), rounds: [], adjustments: [] });
+  }
   const l = readLoop(root);
   if (sub === 'adjust') {
     if (!LOOP_CLASSES.includes(opts.diagnosis)) die(`invalid --diagnosis — valid: ${LOOP_CLASSES.join(', ')}`);
@@ -113,7 +123,7 @@ function loopCmd(sub, opts, format) {
     if (same) same.outcome = opts.outcome;
     else l.adjustments.push({ class: opts.diagnosis, tried, outcome: opts.outcome, time: new Date().toISOString() });
     saveLoop(root, l);
-  } else if (sub !== undefined) die('usage: loop [--format=json|fact] | loop adjust --diagnosis <C> --tried <text> --outcome <pending|worked|failed>');
+  } else if (sub !== undefined && sub !== 'new') die('usage: loop [--format=json|fact] | loop new | loop adjust --diagnosis <C> --tried <text> --outcome <pending|worked|failed>');
   const planes = Object.fromEntries(LOOP_PLANES.map((p) => [p, TA.loopStats(l.rounds.filter((r) => r.plane === p))]));
   emit({ change: l.change, planes, adjustments: l.adjustments }, format, (o) => `[LOOP] ${LOOP_PLANES.map((p) => `${p}:${loopToken(o.planes[p])}`).join(' ')} adjustments=${o.adjustments.length}`);
 }
@@ -718,7 +728,7 @@ const statusEntries = (root) => {
 const headOid = (root) => { const h = gitOut(root, ['rev-parse', '--verify', '-q', 'HEAD']); return h ? h.trim() : null; };
 const currentBranch = (root) => { const h = gitOut(root, ['symbolic-ref', '--short', '-q', 'HEAD']); return h && h.trim() ? h.trim() : null; };
 
-function taskStart(intent, supersede) {
+function taskStart(intent, supersede, sameRequest) {
   const root = repoRoot();
   const prev = loadTask(root);
   if (prev && prev.status === 'active') {
@@ -745,7 +755,10 @@ function taskStart(intent, supersede) {
     jira: { state: 'unchecked' },
     publish: {},
   };
+  // The request was already under review without a record: its rounds and failed adjustments come along.
+  const loop = sameRequest && !(prev && prev.status === 'active') ? readLoop(root) : null;
   saveTask(root, t);
+  if (loop) saveLoop(root, { ...loop, change: t.id });
   process.stdout.write(`${JSON.stringify({ ok: true, task: t })}\n`);
 }
 
@@ -768,7 +781,8 @@ function taskEnd(status) {
     const s = taskStatus(root, t);
     if (!s.reached) die(`not completed — still missing for ${s.endpoint}: ${s.missing.join(', ')}. Finish it, or record \`task end partial\` and report what is missing`);
   }
-  const done = { ...t, status, ended_at: new Date().toISOString() };
+  // Another request may be reviewed before this one resumes, so its history is kept with its record.
+  const done = { ...t, status, ended_at: new Date().toISOString(), loop: readLoop(root) };
   archiveTask(root, done);
   saveTask(root, done);
   process.stdout.write(`[TASK_ENDED] ${t.id} ${status}\n`);
@@ -782,9 +796,12 @@ function taskResume() {
   const t = loadTask(root);
   if (!t) die('no task to resume');
   if (!['active', 'completed', 'partial'].includes(t.status)) die(`a ${t.status} task is not resumed — start a new one`);
+  const { loop } = t;
   t.status = 'active';
   delete t.ended_at;
+  delete t.loop;
   saveTask(root, t);
+  if (loop && loop.change === t.id) saveLoop(root, loop);
   process.stdout.write(`${JSON.stringify({ ok: true, task: t })}\n`);
 }
 
@@ -1078,7 +1095,7 @@ function parseOpts(args) {
   for (let i = 0; i < args.length; i++) {
     if (args[i].startsWith('--') && !args[i].startsWith('--format=')) {
       const key = args[i].slice(2);
-      if (['supersede'].includes(key)) opts[key] = true;
+      if (['supersede', 'same-request'].includes(key)) opts[key] = true;
       else {
         if (i + 1 >= args.length) die(`--${key} needs a value`);
         opts[key] = args[++i];
@@ -1345,7 +1362,7 @@ try {
     const fmt = (rest.find(a => a.startsWith('--format=')) || '--format=json').slice('--format='.length);
     if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);
     const { opts, rest: pos } = parseOpts(rest);
-    if (sub === 'start') taskStart(opts.intent, Boolean(opts.supersede));
+    if (sub === 'start') taskStart(opts.intent, Boolean(opts.supersede), Boolean(opts['same-request']));
     else if (sub === 'show') taskShow();
     else if (sub === 'status') { const root = repoRoot(); process.stdout.write(`${JSON.stringify(taskStatus(root, requireTask(root)))}\n`); }
     else if (sub === 'publish-check') publishCmd(fmt, 'task');
@@ -1357,7 +1374,7 @@ try {
     else if (sub === 'commit-check') commitCheckCmd(fmt);
     else if (sub === 'committed') taskCommitted();
     else if (sub === 'record') taskRecord(opts);
-    else die('usage: task start --intent <text> [--supersede] | show | status | end <completed|partial|cancelled|superseded> | resume | own <path>... | jira <state> [--key K] [--plan-hash H] [--token T] | branch <name> [--base <b>] | commit-check [--format=json|fact] | committed | publish-check [--format=json|fact] | record [--pushed OID] [--pr-base OID] [--pr N] [--pr-url URL] [--pr-body-sha HEX] [--ci STATE] [--delivery STATE]');
+    else die('usage: task start --intent <text> [--supersede] [--same-request] | show | status | end <completed|partial|cancelled|superseded> | resume | own <path>... | jira <state> [--key K] [--plan-hash H] [--token T] | branch <name> [--base <b>] | commit-check [--format=json|fact] | committed | publish-check [--format=json|fact] | record [--pushed OID] [--pr-base OID] [--pr N] [--pr-url URL] [--pr-body-sha HEX] [--ci STATE] [--delivery STATE]');
   } else if (cmd === 'goal-publish') {
     const fmt = (args.find(a => a.startsWith('--format=')) || '--format=fact').slice('--format='.length);
     if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);

@@ -393,12 +393,15 @@ plugin's own checker first — an older project copy drops the `--open` keys wit
 CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
 [ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
+node "$CHECKER" loop new   # once, before the first note of a new request: its review history starts at zero. A running task keeps its own
 node "$CHECKER" note code_review pass   # on ✅ Ready
 node "$CHECKER" note code_review fail --open "<file>|<canonical issue>"   # on ⛔ Blocked — one --open per finding that still blocks
 ```
 
 Note after **every** round's verdict, not only the terminal one: a `fail` note is what keeps the
-`rounds` fact honest across the fix → re-review loop, and a `pass` note resets it. The `--open` keys are what `review-state.js loop` tells progress from a
+`rounds` fact honest across the fix → re-review loop, and a `pass` note resets it. `loop new` never runs again
+within the same request, a compaction or a new thread included. When it answers `active-task`:
+`references/loop-diagnostics.md` § Stall Detection. The `--open` keys are what `review-state.js loop` tells progress from a
 stall by, across compactions and threads (`references/loop-diagnostics.md` § Stall Detection). The note binds
 to the current tree digest, so any later edit re-opens the plane by construction — there is no
 verdict to clear. Record a verdict only after the gate has run and its result has been established for

@@ -127,6 +127,11 @@ test('the user narrows, withdraws or changes task → the next check refuses, a 
   json(f, 'delivery', 'set', 'draft-pr', '--scope', 'task');
   json(f, 'task', 'start', '--intent', 'another task', '--supersede');
   assert.equal(json(f, 'delivery').delivery, 'verify', 'a choice for one task never reaches the next');
+  json(f, 'delivery', 'set', 'commit', '--scope', 'repo');
+  json(f, 'task', 'start', '--intent', 'a later task', '--supersede');
+  assert.equal(json(f, 'delivery').delivery, 'commit', 'a repository choice does');
+  json(f, 'delivery', 'set', 'verify', '--scope', 'repo');
+  assert.equal(json(f, 'delivery').delivery, 'verify', 'until it is withdrawn');
 });
 
 test('"never push here" → takes back every earlier grant, hidden or in another worktree, and gives none', () => {
@@ -305,4 +310,46 @@ test('loop → totals and stalls outlive a pass, and a failed adjustment stays r
   assert.deepEqual(code(), [8, 0, 1], 'a pass ends the streak, not the totals');
   json(f, 'task', 'start', '--intent', 'next', '--supersede');
   assert.deepEqual(code(), [0, 0, 0], 'a new change starts clean');
+});
+
+test('loop new → separates requests that keep no task, and leaves a running task and its history alone', () => {
+  const f = makeRepo();
+  const fail = () => assert.equal(run(f, 'note', 'code_review', 'fail', '--open', 'a.js|race').status, 0);
+  const rounds = () => json(f, 'loop').planes.code_review.rounds;
+  writeFileSync(join(f.repo, 'a.js'), 'const a = 2;\n');
+  json(f, 'loop', 'new');
+  fail();
+  fail();
+  assert.equal(rounds(), 2);
+  assert.equal(json(f, 'loop', 'new').planes.code_review.rounds, 0, 'the first request does not count against the second');
+  fail();
+  assert.equal(rounds(), 1);
+  assert.equal(json(f, 'task', 'show').task, null, 'no task record is made');
+
+  const tried = ['loop', 'adjust', '--diagnosis', 'ATTENTION_DIFFUSION', '--tried', 'smaller batches', '--outcome'];
+  assert.equal(run(f, ...tried, 'failed').status, 0);
+  json(f, 'task', 'start', '--intent', 'the second request, now limited', '--same-request');
+  assert.equal(rounds(), 1, 'a record opened midway keeps the rounds');
+  assert.match(run(f, ...tried, 'pending').stderr, /already failed on this change/);
+  assert.equal(run(f, 'task', 'end', 'partial').status, 0);
+
+  json(f, 'task', 'start', '--intent', 'a delivery');
+  fail();
+  const before = json(f, 'task', 'show').task;
+  const busy = json(f, 'loop', 'new');
+  assert.deepEqual([busy.ok, busy.reason, busy.task.intent], [false, 'active-task', 'a delivery']);
+  assert.deepEqual(json(f, 'task', 'show').task, before);
+  assert.equal(rounds(), 1);
+
+  assert.equal(run(f, ...tried, 'failed').status, 0);
+  assert.equal(run(f, 'task', 'end', 'partial').status, 0);
+  json(f, 'loop', 'new');
+  fail();
+  fail();
+  json(f, 'task', 'resume');
+  assert.equal(rounds(), 1, 'another request reviewed in between does not reset a resumed task');
+  assert.match(run(f, ...tried, 'pending').stderr, /already failed on this change/);
+  fail();
+  json(f, 'task', 'resume');
+  assert.equal(rounds(), 2, 'resuming a running task keeps its newer rounds');
 });

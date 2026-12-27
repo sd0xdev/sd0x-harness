@@ -86,3 +86,37 @@ for (const name of ['plugin', 'plug in', "it's here"]) {
     }
   });
 }
+
+// The task contract is for work that goes on to a commit or a PR: an ordinary task is not sent to read
+// it, and a repository whose recorded choice goes further is, because its baseline comes before the edit.
+test('namespace-hint.sh → names the task contract only where the recorded choice goes past local verification', () => {
+  const base = mkdtempSync(join(tmpdir(), 'ns-delivery-'));
+  try {
+    const repo = join(base, 'repo');
+    const env = { ...process.env, HOME: join(base, 'home'), GIT_CONFIG_NOSYSTEM: '1', CLAUDE_PLUGIN_ROOT: resolve(__dirname, '../..') };
+    mkdirSync(repo);
+    mkdirSync(env.HOME);
+    execFileSync('git', ['init', '-q', '-b', 'feat/x', repo], { env });
+    const hint = () => {
+      const out = execFileSync('bash', [scriptPath], { cwd: repo, encoding: 'utf8', env });
+      for (const line of out.split('\n')) if (!/^Plugin (root|scripts): /.test(line)) assert.ok(line.length < 100, `too long: ${line}`);
+      return out;
+    };
+    const read = '\\n  before the first edit Read skills/smart-commit/references/task-contract\\.md$';
+    const delivery = (...args) => execFileSync('node', [resolve(__dirname, '../../scripts/review-state.js'), 'delivery', ...args, '--scope', 'repo'], { cwd: repo, encoding: 'utf8', env });
+    const asked = new RegExp(`^Only if the user asks for a commit, push or Draft PR, names a ticket or limits the task:${read}`, 'm');
+    const ordinary = (why) => { const out = hint(); assert.doesNotMatch(out, /^Delivery:/m, why); assert.match(out, asked, 'a plugin-only project still learns it for a request that asks'); };
+    ordinary('nothing chosen: an ordinary task');
+    delivery('set', 'commit');
+    assert.match(hint(), new RegExp(`^Delivery: commit${read}`, 'm'));
+    const task = (...args) => execFileSync('node', [resolve(__dirname, '../../scripts/review-state.js'), ...args], { cwd: repo, encoding: 'utf8', env });
+    task('task', 'start', '--intent', 'kept local');
+    task('delivery', 'limit', 'verify', '--scope', 'task');
+    assert.match(hint(), new RegExp(`^Delivery: commit, once the running task ends${read}`, 'm'), 'one short task does not hide the choice from the next');
+    task('task', 'end', 'cancelled');
+    delivery('limit', 'verify');
+    ordinary('narrowed back: the limit decides, not the older choice');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
