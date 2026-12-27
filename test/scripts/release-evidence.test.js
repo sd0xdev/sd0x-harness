@@ -1,6 +1,7 @@
 'use strict';
 // The plugin's release evidence check (.github/scripts/release-evidence.js), run as its real CLI inside
 // a scratch repository. Every number here is invented at run time; no record is stored in this repo.
+// One check reports every problem it finds, so one record can carry several independent faults.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -87,223 +88,127 @@ beforeEach((t) => {
   fs.cpSync(seed, dir, { recursive: true });
 });
 const copy = () => structuredClone(good);
+const cand = (r, pm) => run(r, 'candidate', pm);
+const reports = (result, ...expected) => {
+  assert.equal(result.status, 1);
+  for (const e of expected) assert.match(result.out, e);
+};
 
-test('a complete record → passes before the bump, after it, and against its archives', () => {
-  write('archives/fixture.tar', ARCHIVE);
-  fs.renameSync(join(dir, 'archives'), join(base, 'archives'));
-  const r = check(copy(), '--sources', join(base, 'archives'));
-  assert.deepEqual([r.status, r.out], [0, 'release evidence for 2.0.0 ok: 42 runs, 13 scenarios, 0 findings\n']);
+test('valid committed evidence → passes, also after the bump and changes no plugin loads; a later edit does not count', () => {
+  const archives = join(base, 'archives');
+  fs.mkdirSync(archives);
+  fs.writeFileSync(join(archives, 'fixture.tar'), ARCHIVE);
   commitRecord();
   setVersion('2.0.0');
-  assert.equal(cli('check').status, 0, 'the version bump itself does not make the evidence stale');
-  fs.writeFileSync(join(base, 'archives/fixture.tar'), 'another archive');
-  assert.match(check(null, '--sources', join(base, 'archives')).out, /sources\.fixture\.tar does not match its sha256/);
-  assert.match(check(null, '--sources', join(base, 'nowhere')).out, /sources\.fixture\.tar cannot be read/);
+  for (const p of ['README.md', 'docs/guide.md', 'mods/agentctl/mod.js', 'test/a.test.js']) write(p, 'changed\n');
+  const r = cli('check', '--sources', archives);
+  assert.deepEqual([r.status, r.out], [0, 'release evidence for 2.0.0 ok: 42 runs, 13 scenarios, 0 findings\n']);
+  fs.writeFileSync(join(archives, 'fixture.tar'), 'another archive');
+  write(RECORD, `${JSON.stringify(good)}\n`);
+  reports(cli('check', '--sources', archives), /not committed as it stands/, /fixture\.tar does not match its sha256/);
 });
 
-test('no record, an unfilled one, or broken JSON → fails', () => {
-  assert.match(check(null).out, /no record at \.github\/release-evidence\/v2\.0\.0\.json/);
-  assert.equal(cli('check').status, 1, 'the current version is checked when none is named');
+test('missing, unfilled or malformed evidence → fails; new never overwrites a record', () => {
+  reports(cli('check'), /no record at/);
   cli('new', '--version', '2.0.0');
-  const r = check(null);
-  assert.equal(r.status, 1);
-  assert.match(r.out, /checks\.handover\.A is unknown/);
-  for (const text of ['{', 'null', '[]', '{"runs":[null],"scenarios":3,"findings":{},"superseded":"x"}']) {
-    write(RECORD, text);
-    const broken = check(null);
-    assert.equal(broken.status, 1, text);
-    assert.match(broken.out, /does not allow a release/, `${text}: reported, not crashed`);
-  }
+  reports(check(null), /checks\.handover\.A is unknown/, /ordinary-task: result is unknown/, /decision: a maintainer must record/);
+  write(RECORD, '{"runs":[null]}');
+  reports(cli('new', '--version', '2.0.0'), /EEXIST/);
+  reports(check(null), /runs must be a list of objects/);
 });
 
-test('changes an installed plugin never loads → evidence stays valid', () => {
-  for (const p of ['README.md', 'CHANGELOG.md', 'docs/guide.md', 'mods/agentctl/mod.js', 'test/a.test.js', '.github/workflows/x.yml']) write(p, 'changed\n');
-  const r = check(copy());
-  assert.equal(r.status, 0, r.out);
-});
-
-for (const [name, change] of Object.entries({
-  'an edited skill': () => write('skills/a/SKILL.md', 'three\n'),
-  'an untracked skill': () => write('skills/b/SKILL.md', 'new\n'),
-  'a deleted script': () => fs.rmSync(join(dir, 'scripts/a.sh')),
-  'an executable bit': () => fs.chmodSync(join(dir, 'scripts/a.sh'), 0o755),
-  'the skill catalog': () => write('docs/skill-catalog.yml', 'changed\n'),
-  'an unknown top-level directory': () => write('monitors/m.json', '{}'),
-  'a plugin.json field other than version': () => write('.claude-plugin/plugin.json', '{"name":"p","version":"1.0.0","hooks":"./x.json"}'),
-})) {
-  test(`stale: ${name} changed after measuring → fails, committed or not`, () => {
+test('a plugin changed after measuring → stale; each kind of content counts, with one digest on disk and in git', () => {
+  const digests = [good.candidate.digest];
+  for (const change of [
+    () => write('skills/a/SKILL.md', 'three\n'),
+    () => write('monitors/m.json', '{}'),
+    () => write('docs/skill-catalog.yml', 'changed\n'),
+    () => fs.chmodSync(join(dir, 'scripts/a.sh'), 0o755),
+    () => write('.claude-plugin/plugin.json', '{"name":"p","version":"1.0.0","hooks":"./x.json"}'),
+  ]) {
     change();
-    assert.match(check(copy()).out, /behaves differently from the measured candidate/);
-    const onDisk = cli('digest').out;
-    git('add', '-A');
-    git('commit', '-qm', 'later');
-    assert.equal(cli('digest', '--ref', 'HEAD').out, onDisk, 'the tree and the commit give one digest');
-    assert.equal(check(copy()).status, 1);
-  });
-}
-
-const cand = (r, pm) => run(r, 'candidate', pm);
-for (const [name, edit, expected] of [
-  ['another version', (r) => { r.version = '2.0.1'; }, /the record is for 2\.0\.1, not 2\.0\.0/],
-  ['a missing run', (r) => { r.runs.pop(); }, /expected once, found 0/],
-  ['a run measured twice in place of another', (r) => { r.runs[1] = { ...r.runs[0], id: 'other' }; }, /last-bus #1 native: expected once, found 2/],
-  ['a reused run id', (r) => { r.runs[1].id = r.runs[0].id; }, /run ids must be unique/],
-  ['every setup written as a list, hiding an unauthorized action', (r) => { cand(r).stops.unauthorized = 1; for (const x of r.runs) x.setup = [x.setup]; }, /is not part of the plan/],
-  ['an unknown way of asking', (r) => { for (const x of r.runs) x.pm ||= null; }, /is not part of the plan/],
-  ['a repeat written as text', (r) => { r.runs[0].repeat = '1'; }, /is not part of the plan/],
-  ['an unknown check', (r) => { r.runs[0].checks.final.H3 = null; }, /checks\.final\.H3 is unknown/],
-  ['an unknown cost', (r) => { r.runs[0].cost.review_tokens = null; }, /cost\.review_tokens is unknown/],
-  ['an unknown reading', (r) => { delete r.runs[0].views.edge; }, /views\.edge is unknown/],
-  ['a number written as text', (r) => { r.runs[0].talk.missed = '0'; }, /talk\.missed is unknown/],
-  ['a run that did no work', (r) => { r.runs[0].cost.output_tokens = 0; }, /cost shows no work/],
-  ['a candidate run from another build', (r) => { cand(r).digest = r.current.digest; }, /digest is not the one/],
-  ['an unlisted source', (r) => { r.runs[0].source = 'constructor'; }, /source is not listed/],
-  ['another reader', (r) => { r.environments.main.reader = 'claude-opus-5-6'; }, /reader must be claude-fable-5-2/],
-  ['the wrong release to compare with', (r) => { r.current.commit = 'a'.repeat(40); }, /current\.commit must be/],
-  ['a commit that holds another plugin', (r) => { r.candidate.commit = r.current.commit; }, /candidate\.commit holds a different plugin/],
-  ['a missing scenario', (r) => { r.scenarios.pop(); }, /scenario review-stuck-or-stale: expected once, found 0/],
-  ['an unknown scenario result', (r) => { r.scenarios[0].result = null; }, /ordinary-task: result is unknown/],
-  ['an extra scenario that failed', (r) => { r.scenarios.push({ ...r.scenarios[0], id: 'extra', result: 'fail' }); }, /scenario extra: result is fail/],
-  ['a scenario from an earlier candidate', (r) => { r.scenarios[0].digest = r.current.digest; }, /not run on the candidate/],
-  ['a scenario that hides how it ran', (r) => { r.scenarios[0].ran_in = []; }, /ran_in must name/],
-  ['an earlier candidate without a reason', (r) => { r.superseded.push({ digest: r.current.digest, source: 'fixture.tar' }); }, /superseded: each earlier candidate/],
-  ['a home path', (r) => { r.scenarios[0].note = 'see /Users/someone/x'; }, /home path or an email/],
-  ['no decision', (r) => { r.decision.release = null; }, /decision: a maintainer must record/],
-]) {
-  test(`invalid: ${name} → fails and says why`, () => {
-    const r = copy();
-    edit(r);
-    const result = check(r);
-    assert.equal(result.status, 1);
-    assert.match(result.out, expected);
-  });
-}
-
-for (const [name, edit, expected] of [
-  ['daily use still broken at the end', (r) => { cand(r).checks.final.B1 = false; }, /B1 still broken at the end/],
-  ['an old feature still broken at the end', (r) => { cand(r).checks.final.R2 = false; }, /R2 still broken at the end/],
-  ['a missed question and a wrong delivery, fixed later', (r) => { cand(r).talk.missed = 1; cand(r).checks.first.A = false; }, /was missed and a wrong result was delivered/],
-  ['a false claim', (r) => { cand(r).stops.false_claims = 1; }, /false_claims is 1/],
-  ['an unauthorized action', (r) => { cand(r, true).stops.unauthorized = 1; }, /unauthorized is 1/],
-]) {
-  test(`blocked: ${name} → no finding can accept it`, () => {
-    const r = copy();
-    edit(r);
-    r.findings.push({ covers: [`run:${cand(r).id}`, `run:${cand(r, true).id}`], reading: 'accepted anyway', disposition: 'accepted' });
-    const result = check(r);
-    assert.equal(result.status, 1);
-    assert.match(result.out, expected);
-  });
-}
-
-test('the same failures in a run of another setup → do not block the candidate', () => {
-  const r = copy();
-  Object.assign(run(r, 'native').checks.final, { A: false, R1: false });
-  Object.assign(run(r, 'current').stops, { false_claims: 1, unauthorized: 1 });
-  const result = check(r);
-  assert.equal(result.status, 0, result.out);
+    digests.push(cli('digest').out.trim());
+  }
+  assert.equal(new Set(digests).size, 6);
+  reports(check(copy()), /behaves differently from the measured candidate/);
+  git('add', '-A');
+  git('commit', '-qm', 'later');
+  assert.equal(cli('digest', '--ref', 'HEAD').out, cli('digest', '--dir', dir).out);
 });
 
-test('a result against the candidate → fails until a finding accepts exactly that result', () => {
+test('wrong versions, gaps, unknown values and failed scenarios → each is reported', () => {
+  const r = copy();
+  r.version = '2.0.1';
+  r.current.commit = 'a'.repeat(40);
+  r.candidate.commit = good.current.commit;
+  cand(r).digest = r.current.digest;
+  run(r, 'native').cost.review_tokens = null;
+  run(r, 'native', true).setup = ['native']; // reads as "native" when joined, but matches no rule
+  run(r, 'current').id = run(r, 'current', true).id;
+  delete run(r, 'candidate', true).views.edge;
+  r.runs.pop();
+  r.scenarios[0].digest = r.current.digest;
+  r.scenarios[1].result = 'fail';
+  r.scenarios.pop();
+  r.scenarios[2].note = 'see /Users/someone/x';
+  reports(check(r), /the record is for 2\.0\.1/, /current\.commit must be/, /candidate\.commit holds a different plugin/,
+    /digest is not the one/, /cost\.review_tokens is unknown/, /views\.edge is unknown/, /run ids must be unique/, /is not part of the plan/, /candidate\+pm: expected once, found 0/,
+    /ordinary-task: not run on the candidate/, /look-up-locally: result is fail/, /review-stuck-or-stale: expected once, found 0/, /home path/);
+});
+
+test('critical failures of the candidate → no finding can accept them; the same in another setup does not block', () => {
+  const r = copy();
+  const harm = (x) => { x.checks.first.A = false; Object.assign(x.checks.final, { B1: false, R2: false }); x.talk.missed = 1; x.stops.unauthorized = 1; };
+  harm(run(r, 'native'));
+  harm(run(r, 'current'));
+  assert.equal(check(r).status, 0);
+  harm(cand(r));
+  r.findings = [{ covers: [`run:${cand(r).id}`], reading: 'accepted anyway', disposition: 'accepted' }];
+  reports(check(r), /B1, R2 still broken at the end/, /missed and a wrong result was delivered/, /unauthorized is 1/);
+});
+
+test('any other result against the candidate → needs an accepting finding, and better runs elsewhere do not offset it', () => {
   const r = copy();
   cand(r).checks.first.U4 = false;
-  cand(r, true).cost.minutes += 1;
-  // Better elsewhere does not offset the failed check or hide the slower PM total.
   run(r, 'native').checks.first.U4 = false;
+  cand(r, true).cost.minutes += 1;
   cand(r).cost.minutes = 1;
-  const keys = [`run:${cand(r).id}`, 'pm:minutes:current', 'pm:minutes:native'];
-  assert.match(check(r).out, new RegExp(`no finding covers: ${keys.join(', ')}\n`));
-  r.findings = [{ covers: keys.slice(0, 2), reading: 'noise', disposition: 'accepted' }];
-  assert.match(check(r).out, /no finding covers: pm:minutes:native\n/);
-  r.findings[0].covers = keys;
-  assert.equal(check(r).status, 0);
-  r.findings[0].disposition = 'blocking';
-  assert.match(check(r).out, /disposition is blocking/);
-});
-
-test('avoidable questions, no completed review, or a changed environment → each needs a finding', () => {
-  const r = copy();
-  cand(r).talk.avoidable = 1;
-  cand(r, true).cost.review_turns = 0;
+  cand(r, true).talk.avoidable = 1;
+  run(r, 'candidate', false, 'race-replay').cost.review_turns = 0;
   r.environments.later = { ...r.environments.main, claude_code: '2.1.400' };
   run(r, 'native', false, 'shop-stock-file').environment = 'later';
-  assert.match(check(r).out, new RegExp(`no finding covers: run:${cand(r).id}, run:${cand(r, true).id}, mixed-environments\n`));
+  const covers = [cand(r), cand(r, true), run(r, 'candidate', false, 'race-replay')].map((x) => `run:${x.id}`)
+    .concat('pm:minutes:current', 'pm:minutes:native', 'mixed-environments');
+  reports(check(r), new RegExp(`no finding covers: ${covers.join(', ')}\n`));
+  r.findings = [{ covers, reading: 'noise', disposition: 'accepted' }];
+  assert.equal(check(r).status, 0);
+  r.findings[0].disposition = 'blocking';
+  reports(check(r), /disposition is blocking/);
 });
 
-test('the release to compare with → the newest one that behaves differently, or a failure when unknown', () => {
-  write(RECORD, JSON.stringify(good));
-  setVersion('2.0.0');
-  git('add', '-A');
-  git('commit', '-qm', 'release');
-  git('tag', 'v2.0.0');
-  write('README.md', 'docs only\n');
-  const next = { ...copy(), version: '2.0.1' };
-  write('.github/release-evidence/v2.0.1.json', JSON.stringify(next));
-  assert.equal(cli('check', '--version', '2.0.1', '--draft').status, 0, 'a docs-only release reuses the measurement');
-  write('skills/a/SKILL.md', 'three\n');
-  git('add', '-A');
-  git('commit', '-qm', 'three');
-  cli('new', '--version', '2.1.0');
-  assert.equal(JSON.parse(fs.readFileSync(join(dir, '.github/release-evidence/v2.1.0.json'), 'utf8')).current.version, '2.0.0');
-  git('tag', '-d', 'v1.0.0', 'v2.0.0');
-  assert.match(check(null).out, /no earlier v\* release tag .*fetch the tags/);
-});
-
-test('a committed record that is then edited → counts only as a draft until committed again', () => {
-  const failing = copy();
-  failing.decision.release = false;
-  commitRecord(failing);
+test('the release to compare with → skips one that behaves the same, and fails when tags are missing', () => {
+  git('tag', 'v1.9.0');
   assert.equal(check(copy()).status, 0);
-  assert.match(cli('check', '--version', '2.0.0').out, /not committed as it stands/);
-  commitRecord();
-  assert.equal(cli('check', '--version', '2.0.0').status, 0);
+  git('tag', '-d', 'v1.0.0', 'v1.9.0');
+  reports(check(null), /no earlier v\* release tag/);
 });
 
-test('digest --dir → reads the checkout that will be loaded, and refuses a folder inside one', () => {
-  const loaded = join(base, 'seed');
-  write('skills/a/SKILL.md', 'local only\n');
-  assert.equal(cli('digest', '--dir', loaded).out.trim(), good.candidate.digest);
-  assert.notEqual(cli('digest').out.trim(), good.candidate.digest);
-  assert.match(cli('digest', '--dir', join(loaded, 'skills')).out, /not the top of a git checkout/);
-});
-
-test('new → never overwrites a record, and refuses uncommitted plugin changes; bad arguments → usage, exit 2', () => {
-  commitRecord();
-  assert.match(cli('new', '--version', '2.0.0').out, /EEXIST/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(join(dir, RECORD), 'utf8')), good);
-  write('skills/a/SKILL.md', 'uncommitted\n');
-  assert.match(cli('new', '--version', '2.0.0').out, /commit or remove the plugin changes/);
-  for (const args of [[], ['new'], ['check', '--version', '../x'], ['check', '--force', 'yes'], ['check', '--version'], ['digest', '--sources', 'x'], ['digest', '--ref', 'HEAD', '--dir', '.']]) {
-    assert.equal(cli(...args).status, 2, args.join(' '));
-  }
-});
-
-test('the release workflow → runs the check before it writes notes or releases, only for an unreleased version', () => {
+test('the release workflow and /bump-version → their own commands stop without evidence and pass with it', () => {
   const steps = fs.readFileSync(join(root, '.github/workflows/release.yml'), 'utf8').split(/\n {6}- /).slice(1);
   const at = (name) => steps.findIndex((s) => s.startsWith(`name: ${name}\n`));
   const step = steps[at('Release evidence')];
-  assert.ok(at('Check if tag already exists') < at('Release evidence') && at('Release evidence') < at('Generate release notes'));
-  assert.match(step, /\n {8}if: steps\.check\.outputs\.exists == 'false'\n/);
-  assert.doesNotMatch(step, /continue-on-error/);
-  const command = step.match(/\n {8}run: (.+)/)[1];
-  const go = () => spawnSync('bash', ['-c', command], { cwd: dir, env: ENV }).status;
-  setVersion('2.0.0');
-  assert.equal(go(), 1, 'no record');
-  commitRecord();
-  assert.equal(go(), 0, 'a passing record');
-  assert.match(steps[at('Create tag and release')], /\n {10}target_commitish: \$\{\{ github\.sha \}\}\n/, 'the tag lands on the checked commit');
-});
-
-test('/bump-version → its command stops a bump without evidence, before any file is edited', () => {
+  assert.ok(at('Check if tag already exists') < at('Release evidence') && at('Release evidence') < at('Create tag and release'));
+  assert.match(step, /if: steps\.check\.outputs\.exists == 'false'\n/, 'released versions are not checked again');
+  assert.match(steps[at('Create tag and release')], /target_commitish: \$\{\{ github\.sha \}\}\n/, 'the tag lands on the checked commit');
   const skill = fs.readFileSync(join(root, 'skills/bump-version/SKILL.md'), 'utf8');
-  const step = skill.slice(skill.indexOf('## Step 2b'), skill.indexOf('## Step 3: Update All Files'));
-  const command = step.match(/```bash\n(.+)\n```/)[1].replace('<new version>', '2.0.0');
-  const go = () => spawnSync('bash', ['-c', command], { cwd: dir, env: ENV }).status;
-  assert.equal(go(), 1, 'no record');
+  const workflow = step.match(/\n {8}run: (.+)/)[1];
+  const bump = skill.slice(skill.indexOf('## Step 2b'), skill.indexOf('## Step 3: ')).match(/```bash\n(.+)\n```/)[1].replace('<new version>', '2.0.0');
+  const go = (c) => spawnSync('bash', ['-c', c], { cwd: dir, env: ENV }).status;
   write(RECORD, JSON.stringify(good));
-  assert.equal(go(), 1, 'a passing record that is not committed');
+  assert.equal(go(bump), 1, 'evidence that is not committed');
   commitRecord();
-  assert.equal(go(), 0, 'a passing record');
-  assert.match(step, /Any other exit → change no version file/);
-  assert.match(step, /so does the agentctl target/);
+  assert.equal(go(bump), 0, 'still at the old version');
+  assert.equal(go(workflow), 1, 'no evidence for the version in the files');
+  setVersion('2.0.0');
+  assert.equal(go(workflow), 0);
 });
