@@ -125,13 +125,20 @@ reviewed and fixes what the review finds, then stops where you chose:
 | "From now on, commit when it is done" | Committed on a local task branch |
 | "From now on, open a Draft PR when it is done" | Pushed, in one Draft PR, with CI passing for that commit |
 
-"This time" instead of "from now on" covers one task. An earlier choice, or automatic commits you adopted before 5.6, keeps
-applying until you change it. If the work tree already had changes, nothing is committed for you; if you chose a Draft PR and the
-push is refused, for example by Claude Code's own permission settings, or passing CI cannot be confirmed, the task is reported as
-unfinished. If its own change broke CI, it first tries to fix that and pushes to the same PR again. Only the Draft PR choice
-pushes: it sends the changes and their history to your remote and can trigger CI cost and notifications. It never pushes to a
-protected branch, force-pushes, merges, releases or deploys; those need your separate approval. "Do not push" and "just look"
-apply at once, and you can ask what is set or withdraw it at any time.
+Say "this time" instead of "from now on" to cover one task. An earlier choice, or automatic commits you adopted before
+5.6, keeps applying until you change it. "Do not push" and "just look" apply at once, and you can ask what is set or
+withdraw it at any time.
+
+**What still comes back to you:**
+
+- **A fact only you know**, such as the file format another system accepts. Put it in the request and Claude need not ask.
+- **Work that was already there.** If the work tree had changes before the task, nothing is committed for you.
+- **A Draft PR that could not be finished.** Only this choice pushes. It sends the changes and their history to your
+  remote and can trigger CI cost and notifications. If the push is refused, for example by Claude Code's own permission
+  settings, or passing CI cannot be confirmed, the task is reported as unfinished. If its own change broke CI, it first
+  tries to fix that and pushes to the same PR again.
+- **Anything harder to undo.** A task never pushes to a protected branch, force-pushes, merges, releases or deploys; those
+  need your separate approval.
 
 ## When to Use
 
@@ -144,58 +151,34 @@ apply at once, and you can ask what is set or withdraw it at any time.
 
 ### Compared with no plugin
 
-**Given one sentence for each of three small jobs, Claude got all of them right, with or without the plugin. The 5.6 candidate (`55adeea`), which is not released yet, needed no replies and always left page tests you can run again, but took a little over twice as long as no plugin.**
+**For small jobs you check yourself, Claude did well without the plugin. The plugin adds an independent review, and the 5.6 candidate also keeps page tests you can run again. The price is time: the candidate took 2.3 to 2.9 times as long.**
 
-Three page features on an existing site, two runs each: 6 deliveries per row, 36 in all. Claude Opus 5.6, completed on 2026-12-27.
+| Go without it when | Install it when |
+|---|---|
+| The job is small and you will check the result yourself | Other people will maintain the code |
+| A miss is cheap to fix, or speed matters most | You want a second reader and tests that stay in the project |
 
-| Setup | Passed every check | Replies the user had to give | Page tests you can re-run | Minutes per delivery | Fable 5.2 user view /100 |
+- **What you get**: every plugin delivery had an independent Codex review, and the candidate kept page tests in 12 of 12. It was not shown to make more features correct.
+- **What still interrupts you**: in the candidate's 12 deliveries nobody had to reply, and it no longer offers to commit by default. Seven still ended with another optional offer, and it wrote 130 progress messages, against 114 for 5.5.0 and 31 without the plugin.
+- **What was mixed**: how pleasant the pages are to use. Next to 5.5.0, the candidate was rated higher when Claude worked directly and lower with a PM.
+- **What only you can prevent**: in a separate job, nobody had said which file format a shop accepts. The candidate asked. With a PM, both no plugin and 5.5.0 guessed, and their first file could not be imported.
+
+| Setup | Every check right | Replies the user had to give | Page tests you can re-run | Minutes per delivery | Fable 5.2 user view /100 |
 |---|---:|---:|---:|---:|---:|
 | Direct · no plugin | 6/6 | 0 | 0/6 | 3.1 | 79.2 |
 | Direct · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 | 76.2 |
-| Direct · 5.6 candidate | 6/6 | 0 | 6/6 | 6.7 | 80.8 |
+| Direct · 5.6 candidate | 6/6 | 0 | 6/6 | 8.9 | 80.2 |
 | With a PM · no plugin | 6/6 | 0 | 0/6 | 3.5 | 79.7 |
 | With a PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 | 83.7 |
-| With a PM · 5.6 candidate | 6/6 | 0 | 6/6 | 7.6 | 78.7 |
+| With a PM · 5.6 candidate | 5/6 \* | 0 | 6/6 | 8.0 | 80.8 |
 
-The user was a script. Both replies went to a commit menu that 5.5.0 opened after the work was done. "User view" is one model's opinion of using the page.
+Three page features, two runs each, 6 deliveries per row; Claude Opus 5.6, 2026-12-27. The 5.6 candidate is `907aee3` and is not released. The user was a script, and the user view is one model's opinion. \* All everyday uses and edge cases worked; one page did not label the unit of its times.
 
-- **Is it worth installing?** For a small job you will check yourself, going without was enough here. Consider the plugin when others will maintain the code: every plugin delivery had an independent review, and the candidate left page tests you can re-run in 12 of 12. It was not shown to make more features correct.
-- **Will it take less of my attention?** Not shown. The commit menus were gone, but 11 of the candidate's 12 deliveries still ended with an optional offer, and it wrote 124 progress messages, against 114 for 5.5.0 and 31 without the plugin.
-- **Was it nicer to use, and did a PM help?** Mixed. Fable 5.2's user view of the candidate was higher than of 5.5.0 when Claude worked directly, and lower with a PM. A PM did not raise the number of checks passed.
-- **When should it ask you first?** When only you know the answer. In a separate job, nobody had said which file format a shop's system accepts. Working directly, all three setups asked first and got it right. With a PM, no plugin and 5.5.0 guessed, and their first file could not be imported; this candidate asked, but an earlier 5.6 candidate had guessed too. Each setup ran once. Put such facts in your request.
+This is a small internal test: no real person's time was measured, and two runs per job do not promise you the same result. [Every delivery, earlier candidates, the real GitHub run, method and limits](docs/benchmark-v5-6.md).
 
-The PM here was Codex coordinating on the test machine, not the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split: one Codex conversation manages the goal and acceptance for several Claude Code sessions. It is optional and was not measured. Every target project needs the full plugin, so it does not reproduce the rows without one ([details](#optional-codex-dev-team)).
+**Earlier rounds**, never pooled with this one: [one-sentence requests, 5.5.0](docs/benchmark-one-line.md), where the scores were about the same with and without the plugin; [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md), where the plugin passed 18 of 18 extra boundary checks against 16, while 5.5.0 took about 1.8 times as long and came last in a separate blind reading with a direct brief; and [the first round, 5.4.0](docs/benchmark-v5.md).
 
-No real person's time was measured, and no real GitHub push or CI was tested. Two runs per job do not promise you the same result. [Every delivery, the failed candidate, method and limits](docs/benchmark-v5-6.md).
-
-<details>
-<summary>Earlier rounds: 5.5.0, 5.4.0 and no plugin</summary>
-
-**One-sentence requests, the round before**: the same three jobs, 24 separate deliveries with 5.5.0 and without the plugin. All passed the everyday and edge-case checks, with average scores from 99.2 to 100. Fable 5.2 rated how well the tests covered edge cases at 8.0 out of 10 with the plugin, against 7.0 without it and 6.3 without it but with a PM; its user view was lower with the plugin. Time was about 7.3 minutes instead of 3.6. These runs are not part of the table above. [Full results](docs/benchmark-one-line.md).
-
-**Detailed specs, two rounds**: These rounds used other tasks and another scale. Do not compare their scores with the table above.
-
-Three tasks, one run per setup, with Claude Opus 5.6 and a very detailed spec. The comparison was completed on 2026-12-27; six of the 18 deliveries come from the earlier batch. "PM-style" adds requests for risks, progress reports, evidence and the review steps that apply.
-
-| Brief | Setup | Quality /100 | Extra boundary checks | Page tests kept | Ready to hand over | Total development time |
-|---|---|---:|---:|---:|---:|---:|
-| Direct | No plugin | 97.29 | 16/18 | 0/3 | 3/3 | 1,785 s |
-| Direct | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449 s |
-| Direct | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267 s |
-| PM-style | No plugin | 96.95 | 16/18 | 0/3 | 3/3 | 2,615 s |
-| PM-style | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338 s |
-| PM-style | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836 s |
-
-\* One of these deliveries could not be fully scored at first. The average uses a stricter re-check applied to all 18, where its two Chrome tests were skipped. The quality score includes the speed and memory use of the finished programs; without them, all six come to about 99.49. The page-test column counts tests kept in the project; the re-check also skipped 13 Chrome tests of 5.4.0 with the PM-style brief.
-
-- **When is no plugin enough?** The spec is clear, you will check the result yourself, and a miss is cheap to fix. Ordinary features came out about the same, in less time.
-- **When is review worth paying for?** Unusual but valid input matters, or other people will maintain the code. The plugin runs passed every extra boundary check; the two setups without it missed two each. 5.5.0 took about 1.8 times as long.
-- **If I act as the PM myself, is the gap already small?** In these runs, features built from a detailed spec came out close, but boundary checks and kept page tests still differed under the PM-style brief. So the gap was not shown to be attention alone. No human PM was tested and no attention was measured. The plugin may take over some reminding and tracking; how much that saves is unknown.
-- **What got worse?** With a direct brief, 5.5.0 came last in a separate blind reading by a model: 78.7 out of 100, against 82.3 without the plugin and 83.3 for 5.4.0. In one task, a long car name made the whole page scroll sideways on a narrow screen. 5.4.0 handed over one task with its code review still blocked.
-
-[Full results of this round](docs/benchmark-v5-5.md) · [The first round, 5.4.0 only](docs/benchmark-v5.md), where a PM assigned the work in both setups.
-
-</details>
+The PM here was Codex on the test machine, not the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split; it is optional and was not measured ([details](#optional-codex-dev-team)).
 
 ## Why v5
 
@@ -228,17 +211,6 @@ Everything loaded at launch competes with your task for Claude's attention. So o
 - **The launch core has a ceiling.** `test/rules/residency-budget.test.js` keeps the plugin-managed text of a rendered fresh install within 50,000 characters and 600 lines. This limits how much there is to read; it is not a measurement of how well the model follows it.
 
 </details>
-
-### New in 5.5: fewer rules to read on ordinary work
-
-Claude settles reversible, low-risk choices without asking or filing a deviation record, and still says so when a departure matters. Long contracts are read only when they apply. The instruction text an ordinary path prescribes, in characters:
-
-| Ordinary path, first round | 5.4.0 | 5.5.0 | Change |
-|---|---:|---:|---:|
-| `/codex-review-fast`: nothing out of scope, uncertain or deferred | 161,202 | 127,550 | −20.9% |
-| `/codex-review-doc`: no split or exemption to judge | 83,931 | 75,124 | −10.5% |
-
-This counts text to read. It says nothing about speed or quality.
 
 ## Upgrading
 

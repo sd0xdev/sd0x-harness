@@ -117,7 +117,14 @@ Di qué quieres cambiar; no hace falta `/goal` ni un comando de inicio. Claude h
 | "A partir de ahora, haz commit al terminar" | Con commit en una rama local de la tarea |
 | "A partir de ahora, abre un Draft PR al terminar" | Con push, en un solo Draft PR y con el CI en verde para ese commit |
 
-"Esta vez" en lugar de "a partir de ahora" vale para una sola tarea. Una elección anterior, o los commits automáticos que adoptaste antes de 5.6, sigue vigente hasta que la cambies. Si el árbol de trabajo ya tenía cambios, no se hace ningún commit por ti; si elegiste un Draft PR y el push se rechaza, por ejemplo por los permisos del propio Claude Code, o no se puede confirmar que el CI pasó, la tarea se informa como incompleta. Si fue su propio cambio lo que rompió el CI, primero intenta corregirlo y vuelve a hacer push al mismo PR. Solo la opción de Draft PR hace push: envía los cambios y su historial a tu remoto y puede generar costes de CI y notificaciones. Nunca hace push a una rama protegida, push forzado, merge, publicación de versiones ni despliegue; todo eso necesita tu aprobación aparte. "No hagas push" y "solo mira" se aplican al momento, y puedes preguntar qué está fijado o retirarlo cuando quieras.
+Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. Una elección anterior, o los commits automáticos que adoptaste antes de 5.6, sigue vigente hasta que la cambies. "No hagas push" y "solo mira" se aplican al momento, y puedes preguntar qué está fijado o retirarlo cuando quieras.
+
+**Lo que aún vuelve a ti:**
+
+- **Un dato que solo tú sabes**, como el formato de archivo que acepta otro sistema. Inclúyelo en el encargo y Claude no tendrá que preguntar.
+- **Cambios que ya estaban.** Si el árbol de trabajo tenía cambios antes de la tarea, no se hace ningún commit por ti.
+- **Un Draft PR que no se pudo completar.** Solo esta opción hace push: envía los cambios y su historial a tu remoto y puede generar costes de CI y notificaciones. Si el push se rechaza, por ejemplo por los permisos del propio Claude Code, o no se puede confirmar que el CI pasó, la tarea se informa como incompleta. Si fue su propio cambio lo que rompió el CI, primero intenta corregirlo y vuelve a hacer push al mismo PR.
+- **Lo que cuesta más deshacer.** Una tarea nunca hace push a una rama protegida, push forzado, merge, publicación de versiones ni despliegue; todo eso necesita tu aprobación aparte.
 
 ## Cuándo usar
 
@@ -130,58 +137,34 @@ Di qué quieres cambiar; no hace falta `/goal` ni un comando de inicio. Claude h
 
 ### Comparación sin el plugin
 
-**Con una sola frase para cada uno de tres trabajos pequeños, Claude los hizo todos bien, con y sin el plugin. La versión candidata 5.6 (`55adeea`), aún sin publicar, no necesitó ninguna respuesta y siempre dejó pruebas de página que se pueden repetir, pero tardó algo más del doble que sin plugin.**
+**En trabajos pequeños que compruebas tú mismo, Claude lo hizo bien sin el plugin. El plugin añade una revisión independiente, y la candidata 5.6 además conserva pruebas de página repetibles. El precio es el tiempo: la candidata tardó entre 2.3 y 2.9 veces lo que se tarda sin plugin.**
 
-Tres funciones de página en un sitio ya existente, dos ejecuciones de cada una por configuración: 6 entregas por fila, 36 en total. Claude Opus 5.6; se completó el 2026-12-27.
+| Basta sin él cuando | Instálalo cuando |
+|---|---|
+| El trabajo es pequeño y vas a comprobar el resultado tú mismo | Otras personas mantendrán el código |
+| Un fallo es fácil de corregir o lo que más importa es la rapidez | Quieres una segunda lectura y pruebas que se queden en el proyecto |
+
+- **Qué obtienes**: todas las entregas con plugin pasaron una revisión independiente de Codex, y la candidata conservó pruebas de página en 12 de 12. No se demostró que acierte en más funciones.
+- **Qué te sigue interrumpiendo**: en las 12 entregas de la candidata nadie tuvo que responder, y ya no ofrece hacer commit por defecto. Siete aún terminaron con otra propuesta opcional, y escribió 130 mensajes de progreso, frente a 114 con 5.5.0 y 31 sin plugin.
+- **Qué salió desigual**: lo cómodas que resultan las páginas. Frente a 5.5.0, la candidata obtuvo mejor valoración en el encargo directo y peor con PM.
+- **Qué solo puedes evitar tú**: en un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda. La candidata preguntó. Con PM, tanto sin plugin como con 5.5.0 se dio por supuesto el formato, y el primer archivo no se pudo importar.
 
 | Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de página repetibles | Minutos por entrega | Valoración de usabilidad de Fable 5.2 /100 |
 |---|---:|---:|---:|---:|---:|
 | Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 | 79.2 |
 | Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 | 76.2 |
-| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 6.7 | 80.8 |
+| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 8.9 | 80.2 |
 | Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 | 79.7 |
 | Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 | 83.7 |
-| Con PM · candidata 5.6 | 6/6 | 0 | 6/6 | 7.6 | 78.7 |
+| Con PM · candidata 5.6 | 5/6 \* | 0 | 6/6 | 8.0 | 80.8 |
 
-El usuario era un script. Las dos respuestas fueron a un menú de commit que 5.5.0 abrió con el trabajo ya terminado. La «valoración de usabilidad» es la opinión de un solo modelo sobre lo cómoda que resulta la página.
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila; Claude Opus 5.6, 2026-12-27. La candidata 5.6 es `907aee3` y no está publicada. El usuario era un script, y la valoración de usabilidad es la opinión de un solo modelo. \* El uso diario y los casos límite funcionaron; una página no indicaba la unidad de sus tiempos.
 
-- **¿Vale la pena instalarlo?** Para un trabajo pequeño que vas a comprobar tú mismo, aquí bastó sin él. Considéralo si otras personas mantendrán el código: todas las entregas con plugin pasaron una revisión independiente, y la candidata dejó pruebas de página repetibles en 12 de 12. No se demostró que acierte en más funciones.
-- **¿Exige menos atención?** No se demostró. Los menús de commit desaparecieron, pero 11 de las 12 entregas de la candidata aún terminaron con una propuesta opcional, y escribió 124 mensajes de progreso, frente a 114 con 5.5.0 y 31 sin plugin.
-- **¿Resultó más cómoda? ¿Ayudó el PM?** Depende. En la valoración de usabilidad de Fable 5.2, la candidata superó a 5.5.0 en el encargo directo y quedó por debajo con PM. Con PM no se superaron más comprobaciones.
-- **¿Cuándo debería preguntarte antes?** Cuando solo tú sabes la respuesta. En un trabajo aparte, nadie había indicado qué formato de archivo acepta el sistema de una tienda. En el encargo directo, las tres configuraciones preguntaron primero y acertaron. Con PM, tanto la configuración sin plugin como la de 5.5.0 dieron por supuesto el formato, y el primer archivo de cada una no se pudo importar; esta candidata preguntó, pero una candidata 5.6 anterior también había fallado al suponerlo. Cada configuración se ejecutó una vez. Incluye ese tipo de datos en tu encargo.
+Es una prueba interna pequeña: no se midió el tiempo de ninguna persona real, y dos ejecuciones por trabajo no garantizan que obtengas lo mismo. [Todas las entregas, las candidatas anteriores, la ejecución real en GitHub, método y límites](docs/benchmark-v5-6.md) (en inglés).
 
-El PM de esta prueba era Codex, que coordinaba en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar: una conversación de Codex gestiona el objetivo y la aceptación de varias sesiones de Claude Code. Es opcional y no se midió. Cada proyecto de destino necesita el plugin completo, así que no reproduce las filas sin plugin ([detalles](#opcional-codex-dev-team)).
+**Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md), con puntuaciones parecidas con y sin plugin; [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md), donde con plugin se superaron 18 de 18 casos límite adicionales frente a 16, aunque 5.5.0 tardó unas 1.8 veces lo que se tarda sin plugin y quedó última en una lectura a ciegas aparte con el encargo directo; y [la primera ronda, 5.4.0](docs/benchmark-v5.md).
 
-No se midió el tiempo de ninguna persona real ni se probó un push o un CI reales en GitHub. Dos ejecuciones por trabajo no garantizan que obtengas lo mismo. [Todas las entregas, la candidata que no pasó, método y límites](docs/benchmark-v5-6.md) (en inglés).
-
-<details>
-<summary>Rondas anteriores: 5.5.0, 5.4.0 y sin plugin</summary>
-
-**Encargos de una frase, la ronda previa**: los mismos tres trabajos, 24 entregas aparte, con 5.5.0 y sin plugin. Todas superaron las comprobaciones de uso diario y los casos límite, con medias de 99.2 a 100. Fable 5.2 puntuó sobre 10 cuánto cubrían las pruebas los casos límite: 8.0 con plugin, 7.0 sin él y 6.3 sin él pero con PM; la valoración de usabilidad fue más baja con plugin. Tardó unos 7.3 minutos en lugar de 3.6. Estas entregas no entran en la tabla de arriba. [Resultados completos](docs/benchmark-one-line.md) (en inglés).
-
-**Especificaciones detalladas, dos rondas**: Estas rondas usaron otras tareas y otra escala. No compares sus puntuaciones con la tabla de arriba.
-
-Tres tareas, una ejecución por configuración, con Claude Opus 5.6 y una especificación muy detallada. La comparación se completó el 2026-12-27; seis de las 18 entregas proceden de la tanda anterior. El encargo «estilo PM» pide además riesgos, informes de avance, pruebas de lo comprobado y los pasos de revisión que correspondan.
-
-| Encargo | Configuración | Calidad /100 | Casos límite adicionales | Conserva pruebas de página | Lista para entregar | Tiempo total de desarrollo |
-|---|---|---:|---:|---:|---:|---:|
-| Directo | Sin plugin | 97.29 | 16/18 | 0/3 | 3/3 | 1,785 s |
-| Directo | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449 s |
-| Directo | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267 s |
-| Estilo PM | Sin plugin | 96.95 | 16/18 | 0/3 | 3/3 | 2,615 s |
-| Estilo PM | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338 s |
-| Estilo PM | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836 s |
-
-\* Una de estas entregas no se pudo puntuar por completo al principio. La media usa una segunda comprobación más estricta aplicada a las 18, en la que se omitieron sus dos pruebas con Chrome. La puntuación de calidad incluye la velocidad y el uso de memoria de los programas terminados; sin ellos, las seis rondan 99.49. La columna de pruebas de página cuenta las que quedaron en el proyecto; la segunda comprobación también omitió 13 pruebas con Chrome de 5.4.0 con el encargo estilo PM.
-
-- **¿Cuándo basta sin plugin?** Cuando la especificación es clara, vas a comprobar el resultado tú mismo y un fallo es fácil de corregir. Las funciones habituales quedaron casi igual, en menos tiempo.
-- **¿Cuándo vale la pena pagar la revisión?** Cuando importan las entradas raras pero válidas, o cuando otras personas mantendrán el código. Las ejecuciones con plugin superaron todos los casos límite adicionales; las dos configuraciones sin él fallaron dos cada una. 5.5.0 tardó aproximadamente 1.8 veces lo que tardó la versión sin plugin.
-- **Si yo hago de PM, ¿la diferencia ya es pequeña?** En estas ejecuciones, las funciones creadas a partir de una especificación detallada quedaron parecidas, pero con el mismo encargo estilo PM aún variaron los casos límite y las pruebas de página conservadas. Por tanto, no se puede decir que la diferencia sea solo de atención. No se probó con un PM humano ni se midió la atención. El plugin quizá se encargue de parte de los recordatorios y el seguimiento; no se sabe cuánto ahorra.
-- **¿Qué empeoró?** Con el encargo directo, 5.5.0 quedó última en una lectura a ciegas aparte, hecha por un modelo: 78.7 sobre 100, frente a 82.3 sin plugin y 83.3 con 5.4.0. En una tarea, un nombre de coche largo hacía que toda la página se desplazara en horizontal en una pantalla estrecha. 5.4.0 entregó una tarea con la revisión de código aún bloqueada.
-
-[Resultados completos de esta ronda](docs/benchmark-v5-5.md) (en inglés) · [La primera ronda, solo 5.4.0](docs/benchmark-v5.md) (en inglés; un PM asignó el trabajo en ambas configuraciones).
-
-</details>
+El PM de esta prueba era Codex en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar; es opcional y no se midió ([detalles](#opcional-codex-dev-team)).
 
 ## Por qué v5
 
@@ -214,17 +197,6 @@ Todo lo que se carga al inicio compite con tu tarea por la atención de Claude. 
 - **El núcleo de inicio tiene un tope.** `test/rules/residency-budget.test.js` mantiene el texto gestionado por el plugin en una instalación nueva renderizada dentro de 50,000 caracteres y 600 líneas. Esto limita cuánto hay que leer; no mide qué tan bien lo sigue el modelo.
 
 </details>
-
-### Novedades de 5.5: menos reglas que leer en el trabajo habitual
-
-Claude resuelve las decisiones reversibles y de bajo riesgo sin preguntar ni dejar un registro de desviación, y sigue avisando cuando una desviación importa. Los contratos largos se leen solo cuando corresponden. Texto de instrucciones que prescribe una ruta habitual, en caracteres:
-
-| Ruta habitual, primera ronda | 5.4.0 | 5.5.0 | Cambio |
-|---|---:|---:|---:|
-| `/codex-review-fast`: nada fuera de alcance, incierto ni aplazado | 161,202 | 127,550 | −20.9% |
-| `/codex-review-doc`: sin división ni exención que juzgar | 83,931 | 75,124 | −10.5% |
-
-Esto mide el texto que se lee. No dice nada de la velocidad ni de la calidad.
 
 ## Actualizar
 
