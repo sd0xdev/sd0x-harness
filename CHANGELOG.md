@@ -36,6 +36,7 @@ already pushed stays pushed.
 | "Commit it" after a task | A second approval of the commit plan | The plan is printed and run. Protected branches, force pushes and judgement calls still ask |
 | Jira | Asked once per task when connected | Never raised. A key you give names the branch; an issue is created only when you ask, after you approve the preview |
 | Work tree already dirty | A question about where to work | Works in place, leaves your earlier changes alone, commits nothing on its own |
+| What an ordinary task reads first | The task contract, before every first edit, and a longer project file | Neither the contract nor a task record, unless the task goes on to a commit, a push or a Draft PR, names a ticket, or you limit it. Ask for a Draft PR only after an ordinary task has ended, and the push asks for your approval once. The project template is shorter, and the rules on context and lessons keep only what binds |
 | While a review runs | Progress messages | Claude waits for it to finish, and looks into it when you ask or it seems stuck |
 | A task's end | Declared | Checked: `completed` needs the evidence for its endpoint; a Draft PR task without passing CI for its commit ends `partial` |
 | Something only you know, such as what another system accepts | Could be settled by a common choice and handed over as finished | Looked up first, then asked once, together, while the rest goes on. A guess goes out only when no answer can be had, marked not confirmed |
@@ -54,9 +55,11 @@ Unchanged: `/goal`, every review and check, the round caps, and the other approv
    merging. `node .claude/scripts/review-state.js delivery --format=json` must answer; an old copy does
    not know the command. Then compare your `.claude/CLAUDE.md` with the plugin's `CLAUDE.template.md` by hand,
    keeping your own edits: the installer does not touch it beyond rule references. Development Rule 4 now lists
-   "Task publish" beside "Goal publish", and § Contract Triggers reads the task contract before a request's first edit; the second
-   paragraph now lets Claude ask you for a fact only you have. With the old Rule 4,
-   the Draft PR endpoint contradicts your project's own instructions.
+   "Task publish" beside "Goal publish", and § Contract Triggers reads the task contract only before a task that goes on to a commit, push or Draft PR, names a ticket, or that you
+   limit; the second paragraph now lets Claude ask you for a fact only you have. With the old Rule 4,
+   the Draft PR endpoint contradicts your project's own instructions. The template also lost its test tables, skill
+   discovery, footguns and the repeated notes on what is yours to decide. You can delete the same sections from
+   your copy, but keep anything your team added.
 2. **Nothing is widened for you.** If you had adopted automatic commits, ordinary tasks still commit
    locally and still never push; Goal publish still needs your `/goal`. Once you choose an endpoint for the repository,
    a `/goal` goes no further than it. If you declined or never

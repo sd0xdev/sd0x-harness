@@ -1,7 +1,8 @@
 # One-Sentence Requests: the 5.6 Candidate, 5.5.0 and No Plugin
 
 > An internal comparison completed on 2026-12-27. Three jobs, six setups, two runs each: 36 main deliveries. Six more
-> test a missing requirement. **The 5.6 candidate, `907aee3`, is not a release.** This page describes these deliveries.
+> test a missing requirement. **The 5.6 candidate, `907aee3`, is not a release**, and later commits,
+> which cut what an ordinary task has to read, are not measured here. This page describes these deliveries.
 > It does not show cause, it supports no statistical claim, and it is not a promise about your project. Short version:
 > [README § Compared with no plugin](../README.md#compared-with-no-plugin). Earlier rounds, never pooled with this one:
 > [one-sentence requests, 5.5.0](benchmark-one-line.md), [detailed specs, 5.5.0 and 5.4.0](benchmark-v5-5.md) and
@@ -320,9 +321,16 @@ did.
 - **The scale is nearly full.** 35 of 36 main deliveries scored 100. Two runs per job cannot separate a small difference
   from ordinary variation, and the shop job has one run per setup.
 - **Comparisons are not side by side.** The candidate was built, run and read after the 28 it is compared with.
-- **One port clash.** In ground stations run 1, 5.5.0 with a PM reached another local service. The result was thrown
-  away and tested again on another port. Without that job and run, all 30 remaining deliveries score 100, and the user
-  view, in the order of the main table, is 78.2, 74, 79, 79, 84 and 81.8.
+- **Three port clashes in development previews.** The runs shared one machine's local network. Scoring used archived
+  copies, so no score changes.
+  - Ground stations run 1, 5.5.0 with a PM: the preview reached another local service. The result was thrown away and
+    tested again on another port, with one approval from the PM.
+  - Race replay run 2, 5.5.0 directly: the port was taken, and Claude used one the system assigned.
+  - Ground stations run 1, `907aee3` with a PM: the preview got a 404 because the candidate's last bus run 1 with a PM
+    held the port. Claude left that service alone, asked nobody and tested again on another port.
+
+  Without ground stations run 1, all 30 remaining deliveries score 100, and the user view, in the order of the main
+  table, is 78.2, 74, 79, 79, 84 and 81.8.
 - **The candidate was changed after seeing earlier results**, the shop job and the commit offers included, so its better
   results there are not an independent test.
 - **No real people or shops.** Nobody's attention or time was measured, and no run turned the review off at random. The

@@ -17,6 +17,15 @@
 > (`unverified=`, and `change=unknown` when git status itself failed) instead of as changed — `owed` is
 > unchanged; (3) "Nothing downstream decides on it" (§ 4) held until git-autonomy R4–R8: the commit and
 > push offer, Auto commit and Goal publish read the slots. The hooks still only remind.
+>
+> **Outcome note (2026-12-27)** — where the landed code reads differently from the text below, the code is current:
+> (1) the user-prompt hook prints its fact line without a pointer; (2) `stop-guard.sh` can also print the git-autonomy
+> offer and deploy-flow lines, so "silent" (§ 3.2, § 6) is about owed gates only; (3) `/remind` detection 5 reads `noted`
+> for the two review planes, and detection 3 covers a missing precommit; (4) the migration (§ 3.6) works from a fixed
+> obsolete list, deletes installed files only on a manifest hash match, and removes the old generated state files by
+> exact name without a hash; (5) that migration and its tests, and assertions that something is gone, are outside the § 6
+> deletion grep; (6) `pre-bash-codex-launch-guard.sh`, added later, also exits 2; (7) `loop.json` now keeps the review
+> rounds of a change.
 
 ## 1. Requirement Summary
 
@@ -128,7 +137,7 @@ flowchart LR
     P2 --> S
     S --> C
     C --> H1 & H2 & H4
-    H1 & H2 & H3 & H4 -.->|pointer| R
+    H1 & H3 & H4 -.->|pointer| R
 ```
 
 The state answers exactly the user's two questions and nothing else. **No duplicate review**: a
@@ -206,7 +215,7 @@ The four hooks:
 | Hook | Trigger | Reads | Prints (markdown) |
 |---|---|---|---|
 | `stop-guard.sh` | Stop | `check --format=md` (fallback: one git read) | `check`'s owed-plane lines — `📋 code 檔有未提交變更且未記錄 review → /codex-review-fast → /precommit`（附 rounds 數與 `rules/auto-loop.md` pointer）. On the git fallback, adds the ignore-if-done sentence (§ 3.1). All planes clean or noted-pass: silent |
-| `user-prompt-review-guard.sh` | UserPromptSubmit | `check --format=fact` (fallback: one git read) | The CLI's `[AUTO_LOOP_STATE]` line verbatim — the marker survives for continuity, fields shrink to the slot facts; `source=git_status` on fallback — plus a one-line rule pointer. A fact line, not a nudge: no ignore-if-done sentence, it claims nothing that could be already-done |
+| `user-prompt-review-guard.sh` | UserPromptSubmit | `check --format=fact` (fallback: one git read) | The CLI's `[AUTO_LOOP_STATE]` line verbatim — the marker survives for continuity, fields shrink to the slot facts; `source=git_status` on fallback. The one-line rule pointer it used to add was dropped on 2026-12-27: it repeated a resident rule on every prompt. A fact line, not a nudge: no ignore-if-done sentence, it claims nothing that could be already-done |
 | `post-skill-auto-loop.sh` | After any Skill (the matcher is the generic `Skill` tool; the hook protocol does expose the skill name and result on stdin, but this hook **deliberately does not inspect them** — that is the zero-read design, so the wording is unconditional) | **Nothing — the declared zero-read exception** | One static sequence reminder + rule pointer: 「review → precommit → doc-sync 的閘門順序見 rules/auto-loop.md；本行不知道你剛跑了哪個 skill」. No conditional phrasing, no verdict parsing — the model knows where it is |
 | `post-compact-auto-loop.sh` | SessionStart:compact | `check --format=md` (fallback: one git read) + branch/file list | Git context (branch, uncommitted file list) + the same gates-owed nudge as stop, so a compacted session re-reads its ground truth |
 
