@@ -28,7 +28,10 @@ re-runnable page test. One Register #4 credential is added, so the change is `th
 - [x] A CI verdict is dropped by the next push; failed, pending or unread CI never ends `completed`
 - [x] Total rounds and stalls survive a pass and a new session, while the current streak resets on a pass; an adjustment that failed is not reopened
 - [x] The contracts tell the model to ask once, together, for what only the user knows and the result depends on (an import
-      format), and to keep a re-runnable page test for changed page behaviour (rule text; a live model following it is not shown here)
+      format), and to keep a re-runnable page test for changed page behaviour. Rule text, checked by reading it; whether a
+      model follows it is measured before release (`docs/release-standard.md`: `ask-only-when-missing`, `page_tests`)
+- [x] A project with a 5.5 script copy delivers a task and keeps its review history, and a fresh `/project-setup` has what
+      the commands need (which script the reviews note with, and the install list, are tested; the whole delivery beside a real 5.5 copy was run by hand)
 - [x] Register #4, the grant block, § Efficacy Boundary, rule 4, the contracts and every pin agree
 - [x] Pass /codex-review-fast
 - [x] Pass /precommit
@@ -40,7 +43,8 @@ re-runnable page test. One Register #4 credential is added, so the change is `th
 | ----- | ------ | ---- |
 | Development | Done | Scripts, rules, contracts, skills, docs |
 | Review | Done | Codex code review: seven rounds, the last two ✅ Ready. Rounds 1–5 were blocked and each defect fixed with a regression test: a restart between commit and check read as completed; "do not push" could add a commit; "never push here" missed a choice hidden by the override, then a task in another linked worktree, then renewed an older "do not commit"; Goal publish could skip the destination check; a restart after a second push skipped the PR update; a failed adjustment could be reopened by another outcome. Doc review: all eight batches ✅ Mergeable. AC trace: ✅ Adequate, 11 of 11, no exception |
-| Testing | Done | `/precommit` `## Overall: ✅ PASS`: 5660 tests, 5650 pass, 0 fail, 10 skipped. GitHub is simulated in every test. Not covered here: a real GitHub push, PR or CI run, and how a live model follows the rule text — both belong to the controlled runs on the frozen candidate |
+| Trim | Done | User decision 2026-12-27: core tests only, no wording locks where live acceptance covers the behaviour. Delivery tests went from 20 to 10 and 21 added wording locks were dropped, the four about page tests included; the ones from R8 stay. Fixed on the way: `/project-setup` and `/precommit-fast` installed `review-state.js` without `lib/task-autonomy.js`, and a 5.5 copy does not know the new commands, so the task contract and both review skills now use the plugin's own script; `/claude-health` no longer asks for the command files removed in 3.0 |
+| Testing | Done | `/precommit` `## Overall: ✅ PASS`: 5656 tests, 5646 pass, 0 fail, 10 skipped. GitHub is simulated in every test. Not covered here: a real GitHub push, PR or CI run, and how a live model follows the rule text — both belong to the pre-release runs on the frozen candidate |
 
 ## References
 

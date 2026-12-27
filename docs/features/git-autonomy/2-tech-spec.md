@@ -441,7 +441,9 @@ Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; 
 | Task autonomy (R8) | Synthetic repos with a bare remote: policy precedence and adoption, task record, commit check reasons, the post-commit whole-tree check (a rewrite injected during the check, an add, delete or mode change after it), goal publish incl. foreign commits, branch from the fetched base; Jira capability/plan/readback and CI classification as pure functions; contract clauses with negative controls (`test/scripts/task-autonomy.test.js`, `jira-entry.test.js`, `ci-readback.test.js`, `test/rules/task-autonomy-contract.test.js`) |
 
 **R9** — `test/scripts/task-delivery.test.js` drives the scripts in real temporary repositories with a local
-bare remote; the PR and CI facts are simulated and say so.
+bare remote; the PR and CI facts are simulated and say so. One flow covers each guarantee: delivery to CI,
+narrowing, destination, ownership, resuming, stalls. How a model asks, stops and tests a page is measured
+before a release (`docs/release-standard.md`), not matched as wording here.
 
 ## 7. Open Questions
 
