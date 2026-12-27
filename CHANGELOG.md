@@ -37,6 +37,7 @@ already pushed stays pushed.
 | Jira | Asked once per task when connected | Never raised. A key you give names the branch; an issue is created only when you ask, after you approve the preview |
 | Work tree already dirty | A question about where to work | Works in place, leaves your earlier changes alone, commits nothing on its own |
 | A task's end | Declared | Checked: `completed` needs the evidence for its endpoint; a Draft PR task without passing CI for its commit ends `partial` |
+| Something only you know, such as what another system accepts | Could be settled by a common choice and handed over as finished | Looked up first, then asked once, together, while the rest goes on. A guess goes out only when no answer can be had, marked not confirmed |
 | Review rounds after a compaction or a new reviewer thread | Counted from memory | Kept per change by `review-state.js loop`, stalls and failed adjustments included |
 | A change to what people do on a page | Any test counted | Needs a re-runnable test that drives the page, with one failure and the recovery; if nothing can drive it, the gap is stated |
 
@@ -50,7 +51,8 @@ Unchanged: `/goal`, every review and check, the round caps, and the other approv
    merging. `node .claude/scripts/review-state.js delivery --format=json` must answer; an old copy does
    not know the command. Then compare your `.claude/CLAUDE.md` with the plugin's `CLAUDE.template.md` by hand,
    keeping your own edits: the installer does not touch it beyond rule references. Development Rule 4 now lists
-   "Task publish" beside "Goal publish", and § Contract Triggers reads the task contract when a task starts. With the old Rule 4,
+   "Task publish" beside "Goal publish", and § Contract Triggers reads the task contract before a request's first edit; the second
+   paragraph now lets Claude ask you for a fact only you have. With the old Rule 4,
    the Draft PR endpoint contradicts your project's own instructions.
 2. **Nothing is widened for you.** If you had adopted automatic commits, ordinary tasks still commit
    locally and still never push; Goal publish still needs your `/goal`. Once you choose an endpoint for the repository,
