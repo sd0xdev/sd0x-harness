@@ -151,17 +151,7 @@ withdraw it at any time.
 
 ### Compared with no plugin
 
-**You can hand over small jobs like these with or without the plugin: every feature passed our checks. The plugin adds an independent review, and the 5.6 candidate also keeps browser tests you can run again. The price is time: the candidate took 2.1 to 2.2 times as long.**
-
-| Go without it when | Install it when |
-|---|---|
-| The job is small and you will check the result yourself | Other people will maintain the code |
-| A miss is cheap to fix, or speed matters most | You want a second reader and tests that stay in the project |
-
-- **What you get**: every plugin delivery had an independent Codex review, and the candidate kept browser tests in 12 of 12. It was not shown to make more features correct.
-- **What you have to do**: say what only you know, then look at the result. The candidate's 12 deliveries needed no reply and no rescue. Six ended with an offer you can ignore, and its 108 progress messages (5.5.0: 114, no plugin: 31) ask nothing of you.
-- **Where quality differs**: how pleasant the pages are to use. Fable 5.2 rated them, directly and with a PM: candidate 83.3 and 76.0, 5.5.0 76.2 and 83.7, no plugin 79.2 and 79.7. When the plugin pages were read again, the candidate's lead when working directly was gone; with a PM it was still lower than 5.5.0.
-- **What only you can prevent**: in a separate job, nobody had said which file format a shop accepts. This candidate asked before delivering. With a PM, no plugin and 5.5.0 guessed, as an earlier candidate had, and the first file could not be imported.
+**On these three small jobs, all 36 deliveries passed our checks, with or without the plugin. The plugin adds an independent review and takes more than twice as long.**
 
 | Setup | Every check right | Replies the user had to give | Browser tests you can re-run | Minutes per delivery |
 |---|---:|---:|---:|---:|
@@ -172,11 +162,15 @@ withdraw it at any time.
 | With a PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
 | With a PM · 5.6 candidate | 6/6 | 0 | 6/6 | 7.3 |
 
-Three page features, two runs each, 6 deliveries per row; Claude Opus 5.6, completed 2026-12-28 (UTC). The 5.6 candidate is `fbe04f9`; it is not released, and the release is on hold.
+"Direct" means you give Claude the request; "with a PM" means a coordinating Codex handles questions and accepts the work. A reply is counted only when the work could not go on without it. Progress updates and optional offers are information: they need nothing from you.
 
-This is a small internal test. An operator played the user from a fixed script, no real person's time was measured, and the ratings are one model's opinion, so you may not get the same result. [Every delivery, earlier candidates, the real GitHub runs, method and limits](docs/benchmark-v5-6.md).
+- **The two extra replies with 5.5.0** answered a menu about committing, after the work was done.
+- **When a needed fact was missing**, every setup needed one reply; what changed was when. In a separate job, nobody had said which file format a simulated shop accepts. Both candidate runs asked first, and the file imported. With a PM, no plugin and 5.5.0 did not ask; the import failed and the work had to be redone.
+- **How pleasant the pages are to use** was mixed. Fable 5.2 rated the candidate below 5.5.0 with a PM, in both of its readings. Working directly, it was ahead in the first and behind in the second. This does not show what caused it.
 
-**Earlier rounds**, never pooled with this one: [one-sentence requests, 5.5.0](docs/benchmark-one-line.md), where the scores were about the same with and without the plugin; [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md), where the plugin passed 18 of 18 extra boundary checks against 16, while 5.5.0 took about 1.8 times as long and came last in a separate blind reading with a direct brief; and [the first round, 5.4.0](docs/benchmark-v5.md).
+Three page features, two runs each, 6 deliveries per row, all by Claude Opus 5.6. The 5.6 candidate is `fbe04f9`; it is not released, and the release is on hold. Its 14 deliveries, shop job included, are new; the 28 they are compared with come from an earlier batch. It is a small internal test: an operator played the user from a fixed script, and no real person's time was measured, and the ratings are one model's opinion, so your results may differ. [Every delivery, ratings, messages, method and limits](docs/benchmark-v5-6.md).
+
+**Earlier rounds**, never pooled with this one: [one-sentence requests, 5.5.0](docs/benchmark-one-line.md) · [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md) · [the first round, 5.4.0](docs/benchmark-v5.md).
 
 The PM here was Codex on the test machine, not the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split; it is optional and was not measured ([details](#optional-codex-dev-team)).
 

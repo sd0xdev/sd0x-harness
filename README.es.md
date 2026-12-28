@@ -137,17 +137,7 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 
 ### Comparación sin el plugin
 
-**Puedes encargar trabajos pequeños como estos con o sin el plugin: todas las funciones pasaron nuestras comprobaciones. El plugin añade una revisión independiente, y la candidata 5.6 además conserva pruebas de navegador repetibles. El precio es el tiempo: la candidata tardó entre 2.1 y 2.2 veces lo que se tarda sin plugin.**
-
-| Basta sin él cuando | Instálalo cuando |
-|---|---|
-| El trabajo es pequeño y vas a comprobar el resultado tú mismo | Otras personas mantendrán el código |
-| Un fallo es fácil de corregir o lo que más importa es la rapidez | Quieres una segunda lectura y pruebas que se queden en el proyecto |
-
-- **Qué obtienes**: todas las entregas con plugin pasaron una revisión independiente de Codex, y la candidata conservó pruebas de navegador en 12 de 12. No se demostró que acierte en más funciones.
-- **Qué te toca hacer**: decir lo que solo tú sabes y mirar el resultado. Las 12 entregas de la candidata no necesitaron ninguna respuesta ni ayuda. Seis terminaron con una propuesta que puedes ignorar, y sus 108 mensajes de progreso (5.5.0: 114; sin plugin: 31) no te piden nada.
-- **En qué varía la calidad**: en lo cómodas que resultan las páginas. Fable 5.2 las valoró así, con encargo directo y con PM: candidata 83.3 y 76.0, 5.5.0 76.2 y 83.7, sin plugin 79.2 y 79.7. Al volver a valorar las páginas hechas con plugin, la ventaja de la candidata con encargo directo desapareció; con PM siguió por debajo de 5.5.0.
-- **Qué solo puedes evitar tú**: en un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda. Esta candidata preguntó antes de entregar. Con PM, tanto sin plugin como con 5.5.0 se dio por supuesto el formato, igual que había hecho una candidata anterior, y el primer archivo no se pudo importar.
+**En estos tres trabajos pequeños, las 36 entregas pasaron nuestras comprobaciones, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
 
 | Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de navegador repetibles | Minutos por entrega |
 |---|---:|---:|---:|---:|
@@ -158,11 +148,15 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 | Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
 | Con PM · candidata 5.6 | 6/6 | 0 | 6/6 | 7.3 |
 
-Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila; Claude Opus 5.6, terminado el 2026-12-28 (UTC). La candidata 5.6 es `fbe04f9`; no está publicada y su publicación está en pausa.
+"Encargo directo" significa que tú le das la petición a Claude; "con PM", que un Codex coordinador atiende las preguntas y da por bueno el trabajo. Solo se cuenta como respuesta la que hacía falta para poder seguir. Los avisos de progreso y las propuestas opcionales son información: no te piden nada.
 
-Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, las candidatas anteriores, las ejecuciones reales en GitHub, método y límites](docs/benchmark-v5-6.md) (en inglés).
+- **Las dos respuestas de más con 5.5.0** fueron a un menú sobre hacer commit, con el trabajo ya terminado.
+- **Cuando faltaba un dato necesario**, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. La candidata preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
+- **Lo cómodas que resultan las páginas** dio resultados desiguales. Con PM, Fable 5.2 valoró la candidata por debajo de 5.5.0 en sus dos lecturas. Con encargo directo quedó por encima en la primera y por debajo en la segunda. Esto no demuestra cuál fue la causa.
 
-**Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md), con puntuaciones parecidas con y sin plugin; [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md), donde con plugin se superaron 18 de 18 casos límite adicionales frente a 16, aunque 5.5.0 tardó unas 1.8 veces lo que se tarda sin plugin y quedó última en una lectura a ciegas aparte con el encargo directo; y [la primera ronda, 5.4.0](docs/benchmark-v5.md).
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. La candidata 5.6 es `fbe04f9`; no está publicada y su publicación está en pausa. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
+
+**Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md) · [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md) · [la primera ronda, 5.4.0](docs/benchmark-v5.md).
 
 El PM de esta prueba era Codex en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar; es opcional y no se midió ([detalles](#opcional-codex-dev-team)).
 
