@@ -37,7 +37,7 @@ const PINS = {
     "Tiers": "4b4ee0a4f016f9a877a745bcc2911e36de1c82b9f2b13ed99bccd93ee713e5ff",
     "Stall Detection and Diagnosis": "e377e43faf17024a8aa97f235bc00bd88069eecad11f2950178b108d3d936ed5",
     "Fix Obligation": "43a77d828ebded80064a7235d2e46e309242e01a82ff7cc475ef5c8972ea5713",
-    "Sub-Threshold Findings": "40db2e44f635402b99bf83925fdefe3e0859877386e550fd513f50b3592f0aca",
+    "Sub-Threshold Findings": "129dae0022b4a6fa1f8e9ae2b05f286138c9053cd200d42bff4a92f1ba04577e",
     "Gate Sentinels (behaviour-layer, emit verbatim)": "0199a0974d7cea1e9015a3c4a66d622b933c73377318bc4ae084dfa391b56ced",
     "Override Contract": "826a4de220dc1d4d050032c9c8e8dba1245875561b4be106300aa2881adf5c59",
     "Enforcement": "9d8c5ff35e6c19add945865684e1dbe01669ff420ea25bd67b72f757ec4945e0",

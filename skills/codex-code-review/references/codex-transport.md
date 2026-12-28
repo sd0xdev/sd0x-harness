@@ -238,8 +238,8 @@ of its own family counts, for the request it was started for; anything else file
 whose content could not be read or registered still counts and gives no pass. A round is history, not a gate: § Completion state machine still reads the verdict from the report, and a
 filed pass ends no run of failures until `review-state.js note` confirms it. `note … --report <report file>` names the
 Codex review it speaks for; a fallback reviewer has no such file, so leave it out there. A note refuses a pass while the
-latest code dispatch, or any batch of the document plan, is unfinished, unclear, or was sent other content than the tree
-now holds. A batch that ended without a verdict is sent again with the same prompt text or on its own thread, which is how it is
+latest code dispatch, or any batch of the document plan, is unfinished, unclear, or was sent other content than the work
+tree now holds; it does not see a change to the index alone. A batch that ended without a verdict is sent again with the same prompt text or on its own thread, which is how it is
 recognised. A new dispatch withdraws the plane's earlier pass, on unchanged content too. A fallback reviewer's verdict, and a dispatch without this prefix on a plane that has
 none with it, are counted by the note alone and bound to the content at that moment: check that nothing changed since
 that review began.
@@ -336,7 +336,7 @@ holds the *stream*, but it buffers the one incomplete line until its newline arr
    the same regular file either way, measured 2026-09-23). `alloc` and `cleanup` are not guarded, and
    a locator held in a variable an earlier tool call assigned is outside the guard's reach.
 2. **Wait** for the background task's completion notification. Go on with work that does not depend on the
-   review; do not poll, arm a watcher, or tell the user that it is still running. When the user asks, or the run
+   review; do not poll or arm a watcher. When the user asks, or the run
    is taking far longer than its earlier rounds, read `progressFile` once: `status`, `elapsed_s`,
    `last_event_s_ago`, `tool`. A long silence is a reason to look again later, not proof of a hang; a run that
    is really stuck is a blocker to report, and ending it leaves the gate **open** (completion status unknown).

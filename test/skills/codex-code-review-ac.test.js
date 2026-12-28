@@ -41,7 +41,7 @@ test('SKILL.md Step 1.5 has AC cap (max 20)', () => {
 
 test('SKILL.md Step 1.5 has graceful degradation', () => {
   const content = readFileSync(skillPath, 'utf8');
-  assert.match(content, /SPEC_CHECKLIST = null.*skip silently/i);
+  assert.match(content, /SPEC_CHECKLIST = null.*skipped/i);
 });
 
 // --- Step 1.6 (retired): Deferred Finding Context ---

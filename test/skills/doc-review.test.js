@@ -168,7 +168,7 @@ test('the review unit is the plan: no step dispatches per file', () => {
     'per-file dispatch is exactly what this workflow replaced');
 });
 
-test('the target set may not be narrowed, and an over-budget plan splits loudly', () => {
+test('the target set may not be narrowed, and an over-budget plan dispatches every batch', () => {
   assert.match(SKILL, /Never narrow a multi-file change to one file, and never ask the user to pick one/);
   assert.match(SKILL, /Never claim one dispatch you did not make, and never drop a file to fit/,
     'silently dropping a file to fit the budget reads as coverage it never had');

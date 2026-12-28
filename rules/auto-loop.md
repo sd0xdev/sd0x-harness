@@ -52,7 +52,7 @@ obligation — report that the contract could not be read, and leave the gate op
 | `thorough` | P0, P1, P2 | Nit |
 
 On `✅ Ready` with only sub-threshold findings: proceed. They owe no fix pass and no re-review, and each
-finding's own line in the review report is its record — do not copy it out again. Taking a small one
+finding's own line in the review report is its record. Taking a small one
 because it is worth it in this change is your call; a pre-existing defect this change does not affect
 stays in the report. One kind is not a choice: a sub-threshold finding that is really a security or
 data-integrity defect is escalated to `thorough` and fixed, and you say so. Any fix is an edit like any

@@ -123,7 +123,7 @@ Three things this step decides, and none of them is negotiable afterwards:
   earn one is never assembled, so there is no mismatch to detect afterwards and nothing to poison.
 - **Escalation is one-way and per file.** One file escalating raises that file's questions and the
   batch's shared dimensions; it never withdraws another file's `record-diff` exemption.
-- **An over-budget plan splits loudly.** Say which batches were produced and why, then dispatch each.
+- **An over-budget plan splits.** Dispatch every batch.
   Never claim one dispatch you did not make, and never drop a file to fit.
 
 ### Step 4: Codex Review, One Dispatch Per Batch
@@ -142,7 +142,7 @@ file list, each file's profile, and what that profile says to read.
 
 ### Step 5: Consolidate Output
 
-Organize results into rating table + severity-grouped findings + gate. One gate for the plan: a batch
+The reports hold the ratings and findings. One gate for the plan: a batch
 that comes back `⛔ Needs revision` blocks the plan.
 
 **The conjunction is behaviour-layer, and the state slot cannot hold it.** The reminder state
@@ -187,7 +187,7 @@ Resolved by `scripts/resolve-review-profile.js`, never chosen by hand at dispatc
 | `record-diff` | Design / work / history record | Changed hunks | Is the edit internally coherent and correctly marked as a record? **No code-alignment obligation** |
 | `executable` | Instruction surfaces (`skills/**`, `rules/**`) | Changed sections + the file's own contract | Does the instruction still execute? Any conflicting directive? |
 
-New (untracked) files are read whole under any profile — every line is new.
+New files (untracked, or staged and not in `HEAD`) are read whole under any profile — every line is new.
 
 The profile narrows what the reviewer **reads**, never **whether** review runs, and no resolver
 outcome auto-passes anything (Anchor Register #5, #6). Contract and escalation table:
@@ -249,13 +249,13 @@ What counts as 🔴 is pinned in `references/codex-prompt-doc.md § Severity Cal
 
 ```
 Input: /codex-review-doc docs/features/xxx/2-tech-spec.md
-Action: Link check → resolve profile → Codex doc prompt scoped to the changed sections → Rating table + Findings + Gate
+Action: Link check → resolve profile → Codex doc prompt scoped to the changed sections → Findings + Gate
 
 Input: /codex-review-doc
-Action: Collect every changed .md → link check → one plan, one batch, one dispatch → Rating table + Gate
+Action: Collect every changed .md → link check → one plan, one batch, one dispatch → Findings + Gate
 
 Input: /codex-review-doc (a 25-file feature folder)
-Action: Resolver splits the plan loudly into batches, each within budget → one dispatch per batch → one consolidated gate
+Action: Resolver splits the plan into batches, each within budget → one dispatch per batch → one consolidated gate
 
 Input: Review this tech spec for me
 Action: /review-spec → Check completeness/feasibility/risks → Output Gate

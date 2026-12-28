@@ -45,8 +45,7 @@ When unsure whether a turn continues the task, treat it as a continuation.
    user's to run: `/install-scripts --skill smart-commit`, committed on its own before the task. Until then the
    work goes on and ends `partial`; never offer a hand-made commit in its place.
 3. **Branch.** § Task branch. A key the user gave goes in the name (§ Jira entry).
-4. **Work.** No start notice, except when the task cannot end where the user expects: say that before you
-   begin. A task with a dirty baseline never auto-commits.
+4. **Work.** When the task cannot end where the user expects, say that before you begin. A task with a dirty baseline never auto-commits.
 
 A setting is written to the override file only when the user asks for exactly that, as their own edit.
 

@@ -20,7 +20,7 @@ test('the code review when it settles its request → runs the reader from the p
 
 test('the request line → stays in the conversation and never reaches the reviewer or the gate', () => {
   assert.match(review, /nothing stores it and it never enters a reviewer prompt/);
-  assert.match(review, /A run that fails is skipped without comment and changes nothing about the review/);
+  assert.match(review, /A run that fails changes nothing about the review; what was asked about is then unknown/);
   assert.match(review, /\*asked about\* is not \*read\*, \*outside\* is not \*unreviewed\*, and neither moves the gate/);
   for (const p of ['codex-prompt-fast.md', 'codex-prompt-full.md', 'codex-prompt-branch.md']) {
     assert.doesNotMatch(flat(`skills/codex-code-review/references/${p}`), /REVIEW_REQUEST|review-scope/, p);

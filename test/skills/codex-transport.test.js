@@ -60,7 +60,7 @@ describe('§ Progress — observable while running, never a verdict (work item 7
   test('an ordinary dispatch waits for its completion notification; progress.json is read only to look into a stuck run', () => {
     assert.match(progress, /completion notification/);
     assert.match(progress, /redirect nothing/i);
-    assert.match(progress, /do not poll, arm a watcher/);
+    assert.match(progress, /do not poll or arm a watcher/);
     assert.match(progress, /really stuck is a blocker to report[^.]*gate \*\*open\*\*/);
   });
   test('the cadence seam is declared a test seam, not a knob — § Profile stays the one knob', () => {
