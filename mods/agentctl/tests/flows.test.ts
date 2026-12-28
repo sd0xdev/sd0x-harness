@@ -69,6 +69,7 @@ async function setup($, on, opts = {}) {
     if (argv[0] === 'node') return { value: world.gate }
     if (world.failFingerprint) throw new Error('git unavailable')
     const sub = argv.slice(6)
+    if (sub[1] === '--symbolic-full-name') return { value: { exitCode: 0, stdout: world.branch ?? 'refs/heads/main\n', stderr: '' } }
     if (sub[0] === 'rev-parse') return { value: { exitCode: 0, stdout: world.git.head, stderr: '' } }
     if (sub[0] === 'ls-files' && sub[1] === '-s') return { value: { exitCode: 0, stdout: world.git.index, stderr: '' } }
     if (sub[0] === 'ls-files' && sub[1] === '-v') return { value: { exitCode: 0, stdout: world.git.flags, stderr: '' } }
@@ -113,6 +114,38 @@ test('the gate reader only ever runs check, never note (FR-19, Signal 9)', async
   const nodeRuns = world.runs.filter((a) => a[0] === 'node')
   expect(nodeRuns.length).toBeGreaterThan(0)
   for (const a of nodeRuns) { expect(a.slice(2)).toEqual(['check', '--format=json']); expect(a).not.toContain('note') }
+})
+
+test('status --json: one parseable line, no project program started, nothing private in it', async ($, on) => {
+  const head = 'c'.repeat(40)
+  const gate = { code_review: {}, doc_review: {}, precommit: {}, delivery: { head, task: 'active', endpoint: 'commit', reached: true, missing: [], ci: null } }
+  const { world, clock } = await setup($, on, { start: false, gate: { exitCode: 0, stdout: JSON.stringify(gate), stderr: '' } })
+  world.git.head = head + '\n'
+  // The very first use, with nothing read yet, starts no project program either.
+  expect(JSON.parse((await $.command.run({ command: 'agentctl', args: 'status --json' })).text).gates).toEqual({ state: 'unknown', reason: 'not-available' })
+  expect(world.runs.some((a) => a[0] === 'node')).toBe(false)
+  await $.turn.complete({ turnId: 't', answer: '', interrupted: false })
+  const before = world.runs.length
+  const json = async () => (await $.command.run({ command: 'agentctl', args: 'status --json' })).text
+  const text = await json()
+  const s = JSON.parse(text)
+  expect([s.commit, s.delivery.state, s.ci.state, s.uncommitted]).toEqual([head, 'complete', 'unknown', 0])
+  expect(s.checks).toEqual({ state: 'incomplete', declared: 1, current: 0 })
+  expect(world.runs.slice(before).every((a) => a[0] === 'git')).toBe(true)
+  expect(text).not.toMatch(/npm|quiz|\/w\/repo|T1/)
+  // Same commit, same files: another branch, or a tool that ended the task, leaves the old answer unusable.
+  world.branch = 'refs/heads/other\n'
+  expect(JSON.parse(await json()).delivery).toEqual({ state: 'unknown', reason: 'branch-changed' })
+  world.branch = undefined
+  await $.tool.call({ tool: 'Bash', command: 'node scripts/review-state.js task end completed', tool_use_id: 'u1' })
+  await settle()
+  expect(JSON.parse(await json()).delivery).toEqual({ state: 'unknown', reason: 'older-than-last-tool' })
+  world.gate.stdout = JSON.stringify({ ...gate, delivery: { head, task: 'none', ci: null } })
+  await clock.advance(1000)
+  await $.turn.complete({ turnId: 't', answer: '', interrupted: false })
+  expect(JSON.parse(await json()).delivery).toEqual({ state: 'unknown', reason: 'no-running-task' })
+  world.git.head = 'd'.repeat(40) + '\n'
+  expect(JSON.parse(await json()).delivery).toEqual({ state: 'unknown', reason: 'tree-changed' })
 })
 
 test('usage: windows are read by kind; a missing window is missing, never 0%', async ($, on) => {
@@ -177,9 +210,10 @@ test('a fingerprint read that fails records evidence unavailable and never refus
 
 test('a non-check Bash call is recorded as an operation without evidence', async ($, on) => {
   const { world } = await setup($, on)
+  const before = world.runs.length // the gate reading at start takes its own tree reading
   await $.tool.call({ tool: 'Bash', command: 'git status', tool_use_id: 'u1' })
   await settle()
-  expect(world.runs.filter((a) => a[0] === 'git').length).toBe(0)
+  expect(world.runs.length).toBe(before)
   expect(await status($)).toMatch(/Execution evidence: no declared check has run/)
 })
 
@@ -580,9 +614,10 @@ test('T5: a failing gate reader leaves the other fields unchanged', async ($, on
 test('T5: a non-interactive session with no surface answers /agentctl from records only', async ($, on) => {
   const { world } = await setup($, on, { start: false })
   await $.session.start({ surface: null, isInteractive: false, cwd: '/w/repo' })
+  const before = world.runs.length
   const t = await status($)
   expect(t).toMatch(/Task: investigate the quiz service/)
-  expect(world.runs.filter((a) => a[0] !== 'node').length).toBe(0)
+  expect(world.runs.length).toBe(before)
   expect(world.forbiddenCalls).toBe(0)
 })
 

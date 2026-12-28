@@ -137,28 +137,29 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 
 ### Comparación sin el plugin
 
-**En estos tres trabajos pequeños, 5.6.0 no necesitó ninguna respuesta adicional. 11 de sus 12 páginas superaron todas las comprobaciones, y las 12 dejaron pruebas de navegador repetibles. Las 36 páginas cumplieron su función principal, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
+**En estos tres trabajos pequeños, todas las páginas superaron todas las comprobaciones en la primera entrega, con o sin el plugin, y ninguna necesitó una respuesta tuya. El plugin añade una revisión independiente y pruebas de navegador repetibles. 5.6.1 tarda unas 2,4 veces lo que se tarda sin plugin.**
 
-| Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de navegador repetibles | Minutos por entrega |
-|---|---:|---:|---:|---:|
-| Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 |
-| Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Encargo directo · 5.6.0 | 6/6 | 0 | 6/6 | 6.7 |
-| Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 |
-| Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| Con PM · 5.6.0 | 5/6 | 0 | 6/6 | 8.0 |
+| Configuración | Superó todas las comprobaciones | Pruebas de navegador repetibles | Punto de vista del usuario /100 | Ingeniería /10: código · detalle · casos límite | Minutos por entrega |
+|---|---:|---:|---:|---:|---:|
+| Encargo directo · sin plugin | 6/6 | 0/6 | 79.8 | 7.5 · 6.5 · 6.3 | 3.5 |
+| Encargo directo · 5.6.0 | 6/6 | 6/6 | 82.8 | 8.7 · 8.3 · 8.3 | 8.6 |
+| Encargo directo · 5.6.1 | 6/6 | 6/6 | 79.2 | 8.5 · 8.0 · 8.5 | 8.5 |
+| Con PM · sin plugin | 6/6 | 0/6 | 81.3 | 7.7 · 6.7 · 6.2 | 3.7 |
+| Con PM · 5.6.0 | 6/6 | 6/6 | 78.0 | 8.7 · 8.0 · 8.7 | 6.8 |
+| Con PM · 5.6.1 | 6/6 | 6/6 | 80.7 | 8.8 · 8.5 · 9.0 | 8.8 |
 
-"Encargo directo" significa que tú le das la petición a Claude; "con PM", que un Codex coordinador atiende las preguntas y da por bueno el trabajo. Solo se cuenta como respuesta la que hacía falta para poder seguir. Los avisos de progreso y las propuestas opcionales son información: no te piden nada.
+"Encargo directo" significa que tú le das la petición a Claude; "con PM", que un Codex coordinador prueba el resultado y lo da por bueno. Las dos valoraciones son la opinión de Fable 5.2, que no sabía de qué configuración se trataba. Hubo avisos de progreso y propuestas opcionales, pero no te pedían nada.
 
-- **Respuestas.** Las dos de más con 5.5.0 fueron a un menú sobre hacer commit, con el trabajo ya terminado. Cuando faltaba un dato necesario, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. 5.6.0 preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
-- **Calidad.** La única página que falló una comprobación, de 5.6.0 con PM, no decía en qué unidad estaban los tiempos. En comodidad de uso, Fable 5.2 valoró 5.6.0 unos 6 puntos sobre 100 por encima de 5.5.0 con encargo directo, y unos 6 por debajo con PM. Al repetir los trabajos con una misma versión, las valoraciones variaron más o menos lo mismo, así que esto no demuestra ni una mejora ni una causa.
-- **Coste.** El tiempo de más incluye la revisión, que devolvió 8 de las 12 entregas de 5.6.0 para corregirlas antes de entregarlas. No se midió cuántos errores evitó.
+- **¿5.6.1 o 5.6.0?** Con PM, 5.6.1 obtuvo las valoraciones de ingeniería más altas de las seis, pero tardó 2 minutos más por entrega que 5.6.0 y generó un 15% más de tokens de salida. Con encargo directo, su punto de vista del usuario quedó por debajo del de 5.6.0. Las diferencias son pequeñas y no demuestran una mejora.
+- **Cuando solo tú sabes la respuesta.** En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. 5.6.1 preguntó una vez antes de entregar en las dos ejecuciones, y el archivo se importó. Sin plugin y con PM, se entregó una suposición: la importación falló y hubo que rehacer el trabajo.
+- **Lo que las comprobaciones no vieron.** Si eliges dos archivos de horarios seguidos y el primero termina de cargar después, la página debe conservar el segundo. En una prueba añadida tras puntuar, 5.6.1 lo hizo en 3 de 4 páginas (encargo directo, 1 de 2; con PM, 2 de 2), 5.6.0 en 4 de 4 y sin plugin en 0 de 4. El caso se eligió porque lo habían señalado las revisiones, así que no es una muestra representativa.
+- **Por qué esta versión.** También se midió por separado una versión posterior, no publicada, que corrige una carencia de la instalación. El responsable del proyecto eligió esta por sus valoraciones de ingeniería con PM, aunque la posterior obtuvo mejores resultados en el punto de vista del usuario con PM y en la prueba de los archivos. La carencia se puede [resolver a mano](#actualizar).
 
-Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. 5.6.0 se midió en el commit `4f34699`. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas nuevas y hechas por Claude Opus 5.6; el trabajo de la tienda se cuenta aparte. 5.6.1 se midió en el commit `8cea9b1`. Es una prueba interna pequeña con un usuario que seguía un guion, así que tu resultado puede ser distinto. [Todas las entregas, método y límites](docs/benchmark-v5-6-1.md) (en inglés).
 
-**Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md) · [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md) · [la primera ronda, 5.4.0](docs/benchmark-v5.md).
+**Rondas anteriores**, que no se suman a esta (en inglés): [5.6.0 y 5.5.0](docs/benchmark-v5-6.md) · [encargos de una frase, 5.5.0](docs/benchmark-one-line.md) · [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md) · [la primera ronda, 5.4.0](docs/benchmark-v5.md).
 
-El PM de esta prueba era Codex en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar; es opcional y no se midió ([detalles](#opcional-codex-dev-team)).
+El PM de esta prueba era Codex con unas instrucciones de reparto fijas, no una persona ni el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar; es opcional y no se midió ([detalles](#opcional-codex-dev-team)).
 
 ## Por qué v5
 
@@ -194,7 +195,7 @@ Todo lo que se carga al inicio compite con tu tarea por la atención de Claude. 
 
 ## Actualizar
 
-**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves) (en inglés).
+**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [5.6.1](CHANGELOG.md#561--results-go-back-to-whoever-takes-them-in) y [5.6.0](CHANGELOG.md#560--ordinary-tasks-deliver-themselves) (en inglés).
 
 **Si tu proyecto tiene copias de los scripts o hooks** en `.claude/scripts/` o `.claude/hooks/`, `/install-rules` no las actualiza. Primero haz una vista previa (no escribe nada), luego una copia de seguridad, y sobrescribe solo lo que hayas decidido reemplazar:
 
@@ -204,6 +205,8 @@ Todo lo que se carga al inicio compite con tu tarea por la atención de Claude. 
 ```
 
 **Antes de una ejecución real**: `--force` reemplaza un script que difiere sin combinar tus cambios. Con o sin esa opción, ambos instaladores también limpian los archivos retirados y quitan sus entradas de la configuración, incluso las de un hook que hayas editado.
+
+**Si tu proyecto tiene su propio `.claude/scripts/review-state.js` de 5.6.0 o 5.6.1**, comprueba que `validate-family-sentinel.js` esté en la misma carpeta. Sin él, una revisión terminada puede quedar sin registrar y hay que repetirla. En una entrega de prueba solo se registraron 6 de las 10 revisiones terminadas; faltaba ese archivo, aunque puede que no explique toda la diferencia. Haz una vista previa con `/install-scripts validate-family-sentinel.js --dry-run`, ejecútalo después sin `--dry-run` ni `--force`, y repite las revisiones que no se registraron. 5.6.1 no añade este archivo por sí solo, tampoco en un proyecto nuevo. [Pasos y cómo comprobarlo](CHANGELOG.md#add-the-file-that-reads-review-results) (en inglés).
 
 **Solo si quieres que las tareas hagan commit por sí mismas**: un commit necesita cuatro scripts en el proyecto, normalmente en `.claude/scripts/`. Un `/project-setup` completo de 5.6 los incluye. Si falta alguno, por ejemplo porque el proyecto se configuró antes o solo tiene el plugin, haz una vista previa con `/install-scripts --skill smart-commit --dry-run` y ejecútalo después sin `--dry-run`. Los scripts que difieren se conservan y se enumeran: resuelve cada uno, sin un `--force` general, y haz un commit aparte con el resultado. Esto no instala ningún hook de git. Si tus tareas terminan sin commit, omite este paso.
 
@@ -401,7 +404,7 @@ Gate: `✅ Ready` o `⛔ Blocked` — señales de la capa de comportamiento sobr
 
 ### Mínimo consumo de context
 
-El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **43,075 caracteres / 510 líneas** en 5.6.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
+El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **43,075 caracteres / 510 líneas** en 5.6.1, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
 
 Para medir tu propio proyecto — tu `CLAUDE.md`, tus overrides y la parte del plugin juntos — ejecuta `/claude-health --scope budget`. Reproduce en caracteres el cómputo de inicio de Claude Code (medido en 2.1.281); los límites con los que compara son estimaciones que dependen del modelo, no un recuento de tokens en vivo.
 

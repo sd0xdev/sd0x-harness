@@ -6,6 +6,7 @@
 import { MAX_HASHED_PATHS, TIMEOUT_MS, commands as FP, digest, fold, parseStatus } from '../lib/fingerprint.js'
 import { handoff } from '../lib/handoff.js'
 import { isOpen, statusKind } from '../lib/background.js'
+import { snapshot } from '../lib/snapshot.js'
 import { decideNotices, parseTaskStatus } from '../lib/notices.js'
 import { HARD_FORBIDDEN, classify, taskRecord, validateTask } from '../lib/policy.js'
 import { acceptedRecord, digestMatches, previewLines, proposalDigest, proposalPath, readProposal } from '../lib/proposal.js'
@@ -30,13 +31,14 @@ const GATE_STALE_MS = 30 * 1000
 let ctx = null
 let building = null
 
-function context($) {
+// `gate: false` builds without the first gate reading, for a caller that must start no project program.
+function context($, { gate = true } = {}) {
   if (ctx) return Promise.resolve(ctx)
-  if (!building) building = buildContext($).finally(() => { building = null })
+  if (!building) building = buildContext($, gate).finally(() => { building = null })
   return building
 }
 
-async function buildContext($) {
+async function buildContext($, gate) {
   const sessionId = await $.session.id()
   const cwd = await $.session.cwd()
   const writer = createWriter(storeOf($))
@@ -70,14 +72,13 @@ async function buildContext($) {
     lang: saved?.lang ?? 'en',
     proposalSeen: saved?.proposalSeen ?? null,
   }
-  await readGate($, c)
+  if (gate) await readGate($, c)
   await readUsage($, c)
   $.clock.every(TICK_MS, async () => {
     // A tick that outlives its session (a /clear started another) does nothing.
     if (ctx !== c) return
     const t = await boundTask($, c)
-    await refreshTree($, c)
-    await readGate($, c)
+    await readGate($, c, await refreshTree($, c))
     await observe($, c, { type: 'tick', at: await $.clock.now() }, t?.id)
   })
   ctx = c
@@ -164,15 +165,23 @@ async function readFingerprint($, cwd) {
   return { ...fold(results, changed), at: await $.clock.now() }
 }
 
-// The current tree, re-read only while there is evidence whose freshness depends on it.
-async function refreshTree($, c) {
-  if (Object.keys(c.evidence).length === 0) return
-  c.fingerprint = await readFingerprint($, c.cwd)
-  $.ui.invalidate('ui.render')
+// The checked-out branch, or null when it could not be read.
+async function readBranch($, cwd) {
+  const r = await runGit($, cwd, FP.branch)
+  return r && !r.error && r.exitCode === 0 ? String(r.stdout ?? '').trim() || null : null
 }
 
-// A reading that fails is an `unavailable` field, never a failed hook.
-async function readGate($, c) {
+// The current tree, re-read only while there is evidence whose freshness depends on it.
+async function refreshTree($, c) {
+  if (Object.keys(c.evidence).length === 0) return undefined
+  c.fingerprint = await readFingerprint($, c.cwd)
+  $.ui.invalidate('ui.render')
+  return c.fingerprint
+}
+
+// A reading that fails is an `unavailable` field, never a failed hook. `tree` and the branch are read
+// before the check runs and kept with its answer, so a later reader can tell whether it still applies.
+async function readGate($, c, tree) {
   const at = await $.clock.now()
   let script = null
   try {
@@ -183,10 +192,12 @@ async function readGate($, c) {
     return
   }
   if (!script) { c.gate = { failed: 'no review-state.js here', at }; return }
+  if (tree === undefined) tree = await readFingerprint($, c.cwd)
+  const branch = await readBranch($, c.cwd)
   try {
     // `check` only — this mod never writes a verdict (FR-19).
     const r = await $.process.run(['node', script, 'check', '--format=json'], { cwd: c.cwd, timeoutMs: TIMEOUT_MS })
-    c.gate = { ...gateReading(r, at), staleAfterMs: GATE_STALE_MS }
+    c.gate = { ...gateReading(r, at), staleAfterMs: GATE_STALE_MS, tree, branch }
   } catch (err) {
     c.gate = { failed: sanitize('check failed: ' + (err && err.message ? err.message : err), 80), at }
   }
@@ -705,17 +716,23 @@ export function register(on) {
 
   // Text replies for every surface, answered without a model call.
   on('command.run', { command: 'agentctl' }, async ($, e) => {
-    const c = await context($)
+    const p = parseCommand(e.args)
+    const json = p.kind === 'verb' && p.verb === 'status' && p.rest[0] === '--json'
+    const c = await context($, { gate: !json })
     // Replies carry no `agentctl:` prefix of their own: the host already adds one (found in a
     // first-run test, where every reply read "agentctl: agentctl:").
     const reply = (text) => ({ text: String(text).replace(/^agentctl: /gm, '').replace(/^agentctl refused: /gm, 'Refused: ') })
     const t = copy(c.lang)
-    const p = parseCommand(e.args)
     if (p.kind === 'goal') return reply(await goalCommand($, c, e, p.text))
     if (p.kind === 'typo') return reply(t.typo(p.verb))
     if (p.kind === 'extra') return reply(t.extra(p.verb))
     const [sub, ...rest] = p.kind === 'status' ? ['status'] : [p.verb, ...p.rest]
     if (sub === 'status') {
+      if (json) {
+        // Git only. The gate and delivery facts are the ones the band already holds, or unknown.
+        const [tree, branch] = [await readFingerprint($, c.cwd), await readBranch($, c.cwd)]
+        return reply(JSON.stringify(snapshot({ ...(await model($, c)), fingerprint: tree, branch })))
+      }
       await refreshTree($, c)
       const m = await model($, c)
       const bound = m.task && !m.task.recordMissing

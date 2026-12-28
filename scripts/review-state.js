@@ -476,7 +476,7 @@ function readFacts(tree) {
 function check(format) {
   const { planes, dirtyPaths, root, tree } = computeCheck();
   if (format === 'json') {
-    process.stdout.write(`${JSON.stringify(planes)}\n`);
+    process.stdout.write(`${JSON.stringify({ ...planes, delivery: deliveryFacts(root, planes) })}\n`);
     return;
   }
   const { change, unverified } = readFacts(tree);
@@ -1033,18 +1033,50 @@ function taskResume() {
 
 // Read back from git and the recorded evidence every time, so a restarted session continues from
 // what is true rather than from what it remembers.
-function taskStatus(root, t) {
-  const { planes } = computeCheck();
-  const entries = statusEntries(root);
+function taskStatus(root, t, planes = computeCheck().planes, entries = statusEntries(root)) {
   if (entries === null) die('git status failed');
-  // A path dirty before the task is the user's, unless the task declared it as well.
-  const before = new Set(((t.baseline && t.baseline.entries) || []).map((e) => e.path).filter((x) => !t.owned.includes(x)));
   const onBranch = !t.branch || currentBranch(root) === t.branch;
   const branchHead = onBranch ? headOid(root) : gitOut(root, ['rev-parse', '--verify', '-q', `refs/heads/${t.branch}`]);
   return TA.deliveryStatus({
     task: t, endpoint: TA.effectiveDelivery(t, currentPolicy(root)).endpoint, head: branchHead ? branchHead.trim() : null,
-    openGates: Object.keys(planes).filter((p) => planes[p].owed), dirty: entries.map((e) => e.path).filter((x) => !before.has(x)),
+    openGates: Object.keys(planes).filter((p) => planes[p].owed), dirty: taskDirty(t, entries),
   });
+}
+
+// A path dirty before the task is the user's, unless the task declared it as well.
+function taskDirty(t, entries) {
+  const before = new Set(((t.baseline && t.baseline.entries) || []).map((e) => e.path).filter((x) => !t.owned.includes(x)));
+  return entries.map((e) => e.path).filter((x) => !before.has(x));
+}
+
+// The same answer beside the gates in `check --format=json`, for a reader that must tie it to a commit:
+// `head` is the commit it was read at. A record that is over, names no branch, or names one that is not
+// checked out gives neither a judgement nor CI; CI also has to be recorded for exactly `head`.
+// It is stricter than `task status` twice, since its reader did not do the work: nothing changed yet is
+// not complete, nor is a commit the task never verified, unless the tree is clean (so the gates speak for
+// that very commit) and every gate passed.
+// Never fails the check: null = could not be read.
+function deliveryFacts(root, planes) {
+  if (!fs.existsSync(path.join(__dirname, 'lib', 'task-autonomy.js'))) return null;
+  try {
+    const t = loadTask(root);
+    const head = headOid(root);
+    const none = (task) => ({ head, task, ci: null });
+    if (!t || t.status !== 'active') return none('none');
+    if (!t.branch) return none('no-branch');
+    if (currentBranch(root) !== t.branch) return none('other-branch');
+    const entries = statusEntries(root);
+    if (entries === null) return null;
+    const { endpoint, missing } = taskStatus(root, t, planes, entries);
+    const moved = head !== t.head_chain.at(-1);
+    if (!missing.length && !t.commits.length && !moved && !taskDirty(t, entries).length) missing.push('change');
+    if (!missing.length && (moved || t.unverified) && (entries.length || !Object.values(planes).every((p) => p.passed))) missing.push('verified-commit');
+    const p = t.publish || {};
+    const ci = head && p.ci && p['ci-for'] === head ? p.ci : null;
+    return { head, task: 'active', ci, endpoint, reached: !missing.length, missing };
+  } catch {
+    return null;
+  }
 }
 
 // The task's own declaration of the paths it changed. Repo-relative, inside the work tree only.

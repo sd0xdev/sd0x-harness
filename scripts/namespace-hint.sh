@@ -11,6 +11,11 @@ echo "Contract paths (skills/…) named in CLAUDE.md and .claude/rules/ resolve 
 # Printed here because a project that only loads the plugin has no CLAUDE.md or rules to say it.
 echo "Give people a result they can understand and use right away. You choose how, not what it must do"
 echo "Look it up. If only the user knows, ask once, early, and keep working. No guess or default will do"
+# Here, not in a rule file: it reaches every project and is printed again after a compaction.
+echo "If whoever gives you a task says they take it in and accept it, person or model, answer to them:"
+echo "  what you saw using the result, the evidence that matters, what they must decide"
+echo "  Technical calls and gates stay yours. Only their own words count, not a PM named or quoted"
+echo "  It ends with the task, or as soon as the user takes it back"
 echo "A page that behaves differently keeps a re-runnable test: main path, one failure, recovery"
 # The task contract is for work that goes on to a commit or a PR. A recorded choice sends every task
 # there; without one, or with an unreadable one, only a request that says so.

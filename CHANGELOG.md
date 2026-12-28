@@ -11,6 +11,46 @@ the steps a consumer has to take — so the release workflow appends a version's
 file, when it has one, to that version's GitHub release body
 (`.github/scripts/changelog-section.js`). The file also ships in the npm package.
 
+## 5.6.1 — results go back to whoever takes them in
+
+| Situation | Before | From 5.6.1 |
+|-----------|--------|------------|
+| Someone gives Claude a task and says they will take the result in and accept it, person or model | The task guide mentioned a PM, without saying what to hand back or when it ends | Claude answers to them: what it saw using the result, the evidence that matters and what they must decide. It keeps the technical decisions and runs every check as before. This ends with the task, or as soon as you take it back. A PM who is only named or quoted changes nothing |
+| `review-state.js check --format=json` | The state of the checks | Also `delivery`: what the running task still lacks, and the CI result recorded for exactly this commit. Unknown stays unknown |
+
+There is no new command or setting. The optional agentctl mod has its own version; see its
+[README](mods/agentctl/README.md).
+
+### Add the file that reads review results
+
+**Do this if your project has its own `.claude/scripts/review-state.js` from 5.6.0 or 5.6.1 but no
+`.claude/scripts/validate-family-sentinel.js` beside it.** Without that file, `review-state.js round` cannot read a finished
+review. It reports `not recorded: Cannot find module`, and the review may have to run again.
+
+1. **Preview this one file.** Nothing is written:
+
+   ```text
+   /install-scripts validate-family-sentinel.js --dry-run
+   ```
+
+2. **Add it**, without `--force`. A file that already exists and differs is kept and reported:
+
+   ```text
+   /install-scripts validate-family-sentinel.js
+   ```
+
+   As with every real run of this installer, it first cleans up a fixed list of retired files and removes their entries from
+   your settings, even for a hook you edited. The preview lists them. Back up `.claude/settings.json` and
+   `.claude/settings.local.json` first if you need them.
+3. **Check it.** `node .claude/scripts/validate-family-sentinel.js` should print its `usage:` line instead of `Cannot find
+   module`. It exits with an error because no report was given; that is expected.
+4. **Run the review again** if one was not recorded. It must print `recorded verdict=`. Adding the file does not record the
+   earlier review, and a missing or unclear result never counts as a pass.
+
+Updating the plugin does not add the file, and in 5.6.1 neither do `/project-setup` or the copies `/precommit` makes, so a
+newly set up project needs these steps too. `/claude-health` does not report it as missing. `/install-scripts --all` does copy
+it, together with every other core script. A change that adds it by itself has been written but is not part of 5.6.1.
+
 ## 5.6.0 — ordinary tasks deliver themselves
 
 Ask for a change in plain words and it runs to its end without a `/goal`, a start command or a commit

@@ -9,7 +9,7 @@ import { renderArgv } from './policy.js'
 
 // Verbs and how many words may follow each. `task` and `events` check their own arguments.
 export const VERBS = {
-  status: { max: 1, args: ['--details'] },
+  status: { max: 1, args: ['--details', '--json'] },
   help: { max: 1, args: ['advanced'] },
   proposal: { max: 0 },
   accept: { max: 1 },
@@ -174,6 +174,7 @@ export function helpText(lang, advanced) {
       '  /agentctl handoff · last — 存下交接 · 顯示上次的交接',
       '  /agentctl stop — 取消目前回合並存下交接',
       '  /agentctl status --details · discard — 完整狀態 · 丟棄草稿',
+      '  /agentctl status --json — 給協調者一次讀取的唯讀狀態',
     ].join('\n') : [
       'agentctl 讓 Claude 在你確認的範圍內工作，並記錄檢查證據。',
       '  /agentctl <你要做的事> — Claude 起草範圍（不會綁定）',
@@ -190,6 +191,7 @@ export function helpText(lang, advanced) {
     '  /agentctl handoff · last — save a hand-over · show the last one',
     '  /agentctl stop — cancel the turn and save a hand-over',
     '  /agentctl status --details · discard — full status · drop a draft',
+    '  /agentctl status --json — one read-only snapshot for a coordinator',
   ].join('\n') : [
     'agentctl keeps Claude inside a scope you confirm and records check evidence.',
     '  /agentctl <what you are doing> — Claude drafts a scope (binds nothing)',

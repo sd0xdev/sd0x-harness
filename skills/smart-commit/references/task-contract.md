@@ -57,7 +57,7 @@ only that step and go on with everything that does not depend on it.
 What the result must satisfy is never yours to settle. What only the user can say is asked **once, everything
 together**, as soon as the search comes back empty, with a recommendation for each point. When no answer can be had, the
 report opens with what is **not confirmed** and the one thing that would confirm it, and the task ends `partial`.
-One voice speaks to the user: under a PM (Codex or another), the PM.
+One voice speaks to the user: a coordinator's, when whoever gave this task took the result in themselves (session-start lines).
 
 The result leads with what now works, then the risks that matter, what is blocked and where the change is
 (uncommitted, committed or in a PR). If a page will behave differently, keep that walk-through as the test
