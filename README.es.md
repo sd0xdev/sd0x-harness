@@ -137,24 +137,24 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 
 ### Comparación sin el plugin
 
-**En estos tres trabajos pequeños, las 36 entregas pasaron nuestras comprobaciones, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
+**En estos tres trabajos pequeños, la candidata 5.6 no necesitó ninguna respuesta adicional. Las 36 páginas cumplieron su función principal, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
 
 | Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de navegador repetibles | Minutos por entrega |
 |---|---:|---:|---:|---:|
 | Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 |
 | Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 6.9 |
+| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 6.7 |
 | Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 |
 | Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| Con PM · candidata 5.6 | 6/6 | 0 | 6/6 | 7.3 |
+| Con PM · candidata 5.6 | 5/6 | 0 | 6/6 | 8.0 |
 
 "Encargo directo" significa que tú le das la petición a Claude; "con PM", que un Codex coordinador atiende las preguntas y da por bueno el trabajo. Solo se cuenta como respuesta la que hacía falta para poder seguir. Los avisos de progreso y las propuestas opcionales son información: no te piden nada.
 
-- **Las dos respuestas de más con 5.5.0** fueron a un menú sobre hacer commit, con el trabajo ya terminado.
-- **Cuando faltaba un dato necesario**, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. La candidata preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
-- **Lo cómodas que resultan las páginas** dio resultados desiguales. Con PM, Fable 5.2 valoró la candidata por debajo de 5.5.0 en sus dos lecturas. Con encargo directo quedó por encima en la primera y por debajo en la segunda. Esto no demuestra cuál fue la causa.
+- **Respuestas.** Las dos de más con 5.5.0 fueron a un menú sobre hacer commit, con el trabajo ya terminado. Cuando faltaba un dato necesario, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. La candidata preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
+- **Calidad.** La única página que falló una comprobación, de la candidata con PM, no decía en qué unidad estaban los tiempos. En comodidad de uso, Fable 5.2 valoró la candidata unos 6 puntos sobre 100 por encima de 5.5.0 con encargo directo, y unos 6 por debajo con PM. Al repetir los trabajos con una misma versión, las valoraciones variaron más o menos lo mismo, así que esto no demuestra ni una mejora ni una causa.
+- **Coste.** El tiempo de más incluye la revisión, que devolvió 8 de las 12 entregas de la candidata para corregirlas antes de entregarlas. No se midió cuántos errores evitó.
 
-Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. La candidata 5.6 es `fbe04f9`; no está publicada y su publicación está en pausa. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. La candidata 5.6 es `4f34699`; no está publicada y su publicación está en pausa. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
 
 **Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md) · [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md) · [la primera ronda, 5.4.0](docs/benchmark-v5.md).
 
