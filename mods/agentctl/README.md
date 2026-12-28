@@ -1,6 +1,6 @@
 # agentctl — Agent Control Plane for one Claude Code session
 
-Tested with **Claude Code 2.1.332**: `claude plugin validate .` (also `--strict`) and `claude plugin test .`, 243 tests; the same suite passes on **2.1.289**, the previous pin. Interactively on 2.1.332, only startup and `/agentctl status --details` of 0.3.1 were observed (2026-11-25); the other interactive paths are not verified there. Earlier live checks: 2.1.288 (headless) and 2.1.289 (interactive), 0.2.x on 2.1.289, first run on 2.1.289 and 2.1.292 (the *Verified live* sections).
+Tested with **Claude Code 2.1.332**: `claude plugin validate .` (also `--strict`) and `claude plugin test .`, 247 tests; 0.4.1 passes the same on **2.1.358**. Live on 2.1.358 (2026-12-28): the idle band with a real background job until its observed end, and `/agentctl status --json` interactively and under `-p`. 0.4.0 (243 tests) also passed on **2.1.289**; 0.4.1 was not run there. Interactively on 2.1.332, only startup and `/agentctl status --details` of 0.3.1 were observed (2026-11-25); the other interactive paths are not verified there. Earlier live checks: 2.1.288 (headless) and 2.1.289 (interactive), 0.2.x on 2.1.289, first run on 2.1.289 and 2.1.292 (the *Verified live* sections).
 The mods API is marked changeable between releases; the type declarations the host writes into
 `.claude-plugin/types/` are the authority for the installed version. Run `claude plugin validate .`
 after every Claude Code upgrade.
@@ -43,8 +43,9 @@ detection.
 | Task scope | Claude drafts a proposal (`/agentctl-setup --task`, or `/feature-dev`, `/bug-fix`, `/refactor` when the mod is installed); the mod previews it and `/agentctl accept` typed at your own prompt binds exactly what was previewed — see § Proposals. `/agentctl task set <json>` typed at your prompt also binds a task to the worktree. Tool output, files and messages cannot change it — only a command you type. The binding is per worktree, so your own `task set` / `task clear` in another session on the same worktree does replace or clear it. Task records and hand-overs are kept per worktree, so the same task id in two worktrees names two separate tasks. A store error is reported as such, and the previous task keeps applying; a binding whose record is missing refuses everything but reads in the worktree |
 | Refusal | A deny-list. Recognized direct production writes and remote git writes are refused **with or without a task**; while a task is bound, its own `forbid` entries and edits outside its roots are refused too. Edit roots bind the edit tools (Write, Edit, NotebookEdit); a file written through a shell redirect is a Bash command the mod cannot classify, so it goes to the host — the refusal tells Claude not to reach the same result another way, but roots are not a sandbox. Everything the mod cannot classify — scripts, compound shell, unknown tools — goes to Claude Code's own permission prompt or auto mode, recorded as `delegated`. A downstream deny is never weakened and an allow is never created. **Best-effort**: the mod reads each tool call, never a script's contents or the commands it starts, so a push inside a script is the host's and that workflow's to authorize |
 | Evidence | A run counts when it matches a declared `check` executor — its words first, so added arguments still count and may check less than declared, while a pipe, redirect or wrapper (`npm test \| grep pass`) does not; the accept reply and `/agentctl` name each check as a line that matches it, or — when the formatter cannot quote a word in one piece — as its JSON words, which do not match if copied as is (a correctly quoted spelling of the same words does). A matching call is bracketed by Git-derived tree readings (executors are matched first, so a declared `git status` check is a check); a later edit shows the result stale within 30 s; a background check stays "completion unobserved" until a terminal result is seen. Evidence belongs to the task and policy version it was observed under, and a reading with partial coverage is never listed as verified |
-| Panel | The band above the prompt is compact: task, runtime and its duration, what needs you, the gate reading with its age (and `stale` past 30 s), the last hand-over time. `/agentctl` is a compact status reply — the next step, task, what needs you, the gate and evidence; `/agentctl status --details` adds storage health, runtime, context and the 5 h window. The gate, context and window lines name their source and age, or read `missing` / `unavailable`, and each evidence line its outcome, freshness, coverage and age |
+| Panel | The band above the prompt is compact: task, runtime and its duration, what needs you, the gate reading with its age (and `stale` past 30 s), the last hand-over time. While the foreground is idle it also counts background items with no single observed end (`2 background unverified`); it does not say they still run or are done (0.4.1). `/agentctl` is a compact status reply — the next step, task, what needs you, the gate and evidence; `/agentctl status --details` adds storage health, runtime, context and the 5 h window. The gate, context and window lines name their source and age, or read `missing` / `unavailable`, and each evidence line its outcome, freshness, coverage and age |
 | Background work | At most two status lines: what the host named (its `Stop` list, a notification or a task query) with the age of that evidence, and what has no observed end. `--details` gives each item its id, its command when that was observed, its reading, source and age. Leaving the list, age, silence, a missing list and an unknown status word are never an end; an end seen before its start stands; two different ends with no sighting between them read as conflicting and the check is not verified; an id the host names again after its end is open again, and its next end is its own. An open item keeps the stall hint from being evaluated, and a quiet session says so. No process is scanned, polled or stopped (0.4.0; how the host orders these events was not verified live) |
+| Status for a coordinator | `/agentctl status --json` — one read-only snapshot; see § Status for a coordinator |
 | Hand-over | `/agentctl handoff` — eight answers from records, no model, no network, no process; logged in full on reopen (transcript only); bare `/agentctl` only points at it, `/agentctl last` prints it |
 | Stop | `/agentctl stop` — saves the hand-over, requests cancellation of the current turn, lists tracked operations; never "all stopped" |
 
@@ -69,6 +70,41 @@ binds — still covers all of it, so discard a draft whose entries you cannot se
 Changing the file later produces a new preview and digest; an older digest no longer matches.
 Concurrent sessions on one worktree share one binding and one store, which is not atomic across
 sessions: accept in the session that showed the preview.
+
+## Status for a coordinator
+
+`/agentctl status --json` answers once, without a model call, for whoever accepts the work. It holds counts
+and fixed words only: no command, path, goal, task id or raw output. The host puts `agentctl: ` in front, so
+parse from the first `{`.
+
+| Field | Says |
+|---|---|
+| `foreground`, `attention` | What the session is doing, and what waits for a person |
+| `background` | `unverified`: items with no single observed end; `conflicting`: those among them whose ends disagree; `oldest_seen_s`: seconds since the item heard of longest ago was last seen |
+| `schema`, `at` | The format's version, and when this was answered |
+| `commit`, `uncommitted` | The current commit, and how many paths differ from it (`null`: not read) |
+| `checks` | The bound task's declared checks and how many are current on this tree |
+| `gates` | Each review gate: `passed`, `failed`, `owed`, `not-owed` or `unknown`, with the reading's age |
+| `delivery` | `complete`, or `incomplete` with what is `missing` for the endpoint you chose |
+| `ci` | The CI result recorded for exactly `commit`; later edits are not covered |
+
+What cannot be read or safely tied to the current work is `{"state":"unknown","reason":…}`, never a pass:
+
+| Field | Also `unknown` when |
+|---|---|
+| All three | The reading is older than 35 s, or a tool has run since it or is running: wait for the band's next reading (every 30 s) and ask again |
+| `gates` | Any file or the commit has changed since the reading, or Git could not read the tree in full |
+| `delivery` | Any of those; the branch has changed or could not be read; no delivery task is running, or it belongs to another branch |
+| `ci` | No result was recorded for exactly `commit`. An edit made outside this session does not void it |
+
+Each field stands alone: `delivery` can be `complete` while background items are unverified.
+
+`gates`, `delivery` and `ci` come from the reading the band already takes from the project's own copy of
+`review-state.js` (`.claude/scripts/`, else `scripts/`), so they are only as trustworthy as that project. The
+command itself runs read-only Git, asks no server and starts no project program. `delivery` and `ci` need a
+copy from sd0x-dev-flow 5.6.1 or later there; updating the plugin alone does not update a copy in the project.
+Without one, or without the plugin, they are `unknown` and the other fields still work. `ci` is what the
+delivery flow last recorded, not a live query, so a re-run after that is not seen.
 
 ## Task JSON
 

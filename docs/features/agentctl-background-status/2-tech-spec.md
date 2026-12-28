@@ -75,6 +75,8 @@ another id shows its absence, and whether it was in the latest list stays unknow
   after an end) with the newest age, and the rest with the oldest age: a count with completion unobserved
   and a separate count with conflicting ends. The first count is not the size of the host's list;
   `--details` gives each item its id, its sanitized command when observed, reading, source and age.
+- The band (0.4.1): while the foreground is idle, `N background unverified` counts every item above, conflicting
+  ends included. It replaces `no attention needed` and says neither running nor done.
 - No items: nothing in compact; `--details` says nothing was observed and untracked work cannot be
   confirmed.
 - When an open record keeps the stall hint from being evaluated and the session has been quiet for the

@@ -12,6 +12,8 @@ const GIT = ['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', '-c', '
 
 export const commands = {
   head: [...GIT, 'rev-parse', '--verify', '-q', 'HEAD'],
+  // Not part of the fingerprint: a branch switch on the same files does not void a check's evidence.
+  branch: [...GIT, 'rev-parse', '--symbolic-full-name', 'HEAD'],
   index: [...GIT, 'ls-files', '-s', '-z'],
   flags: [...GIT, 'ls-files', '-v', '-z'],
   status: [...GIT, 'status', '--porcelain=v2', '-z', '--untracked-files=all', '--ignore-submodules=none'],

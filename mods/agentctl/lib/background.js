@@ -69,6 +69,13 @@ export function backgroundItems(state, contextAt) {
   return items
 }
 
+// What has no single observed end, as counts only: no id and no command.
+export function unverifiedCounts(state, contextAt) {
+  const items = backgroundItems(state, contextAt)
+  const conflicting = items.filter((i) => i.reading === 'conflict').length
+  return { unverified: items.length, conflicting, oldestSeenAt: items.length ? Math.min(...items.map((i) => i.lastSeen)) : null }
+}
+
 const firstWord = (rec) => (rec.opId ? 'started' : 'first seen')
 
 // `when` turns a time into words: an age in the status, an ISO time in the hand-over.

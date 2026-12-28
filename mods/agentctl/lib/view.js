@@ -2,7 +2,7 @@
 // FR-23; tech spec § 3.3). Pure: every input arrives as data, every line names its source and age,
 // and a field whose source did not answer says so instead of showing a value.
 
-import { compactLines, detailLines } from './background.js'
+import { compactLines, detailLines, unverifiedCounts } from './background.js'
 import { checkLine } from './firstrun.js'
 import { digest } from './fingerprint.js'
 import { IDLE_STALL_MS } from './reducer.js'
@@ -48,8 +48,15 @@ export function gateReading(run, at) {
   if (!run || run.exitCode !== 0) return { failed: `check exited ${run ? run.exitCode : 'without a result'}`, at }
   let s
   try { s = JSON.parse(run.stdout) } catch { return { failed: 'not JSON', at } }
+  // For a program to read: anything malformed or contradictory is unknown.
+  const state = (p) => {
+    if (!p || ![p.noted, p.digest_match, p.passed, p.owed].every((x) => typeof x === 'boolean')) return 'unknown'
+    if (p.passed) return p.noted && p.digest_match && p.verdict === 'pass' && !p.owed ? 'passed' : 'unknown'
+    return p.noted && p.digest_match && p.verdict === 'fail' ? 'failed' : p.owed ? 'owed' : 'not-owed'
+  }
   const word = (p) => (!p ? '?' : p.passed ? '✅' : p.verdict === 'fail' && p.digest_match ? '⛔' : p.noted && !p.digest_match ? '⏳ stale' : p.owed ? '⏳ owed' : '·')
-  return { value: `code ${word(s.code_review)} · doc ${word(s.doc_review)} · precommit ${word(s.precommit)}`, source: 'review-state.js check', at }
+  return { value: `code ${word(s.code_review)} · doc ${word(s.doc_review)} · precommit ${word(s.precommit)}`, source: 'review-state.js check', at,
+    planes: { code_review: state(s.code_review), doc_review: state(s.doc_review), precommit: state(s.precommit) }, delivery: s.delivery ?? null }
 }
 
 // Usage windows are read by kind; a missing window is missing, never 0%. One account's windows are
@@ -131,7 +138,10 @@ export function statusText(m, { details = false } = {}) {
 export function bandText(m) {
   const { task, state, now } = m
   const iv = Object.keys(state.interventions ?? {})
-  const attention = iv.length ? `⚠ ${iv.map((r) => REASON_LABEL[r] ?? r).join(', ')}` : 'no attention needed'
+  // Idle in the foreground is not "done": say what has no observed end, never whether it still runs.
+  const open = state.runtime.value === 'idle' ? unverifiedCounts(state, m.contextAt).unverified : 0
+  const background = open ? `${open} background unverified` : ''
+  const attention = iv.length ? `⚠ ${iv.map((r) => REASON_LABEL[r] ?? r).join(', ')}${background ? ` · ${background}` : ''}` : background || 'no attention needed'
   const head = task ? `agentctl · ${sanitize(task.goal, 40)}` : 'agentctl · no task'
   const rt = `${state.runtime.value}${state.runtime.tool ? `:${state.runtime.tool}` : ''} ${Math.max(0, Math.round((now - state.runtime.since) / 1000))}s`
   let gate = 'gates missing'

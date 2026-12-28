@@ -90,6 +90,7 @@ Keeping every decision in pure modules is what makes `claude plugin test` cover 
 | Command | Reply |
 |---|---|
 | `/agentctl` | Status that leads with the next step for the current state (§ 3.7), then the band's fields with source and age (FR-2, FR-3, FR-17); `/agentctl status --details` adds the diagnostic detail. This reply reaches Claude, so it stays bounded |
+| `/agentctl status --json` | One read-only snapshot for a coordinator (0.4.1): counts and fixed words, `unknown` with a reason for anything unreadable, too old or for another tree. Built by `lib/snapshot.js` from the band's own gate reading, kept with the tree it was taken on, and a fresh Git reading; starts no project program |
 | `/agentctl <what you are doing>` | The first-run entry (§ 3.7): prepares a drafting request in the person's prompt box; binds nothing |
 | `/agentctl help` · `help advanced` | Three verbs for a first run; the rest on request |
 | `/agentctl last` | The last hand-over in full |
