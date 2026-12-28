@@ -3,7 +3,8 @@
 > An internal comparison completed on 2026-12-27: three tasks, six ways of working, one run each, 18 deliveries in
 > all. It describes these deliveries. It does not show cause, it supports no statistical claim, and it is not a
 > promise about your project. Short version: [README § Compared with no plugin](../README.md#compared-with-no-plugin).
-> Earlier report: [v5.4.0 compared with no plugin](benchmark-v5.md).
+> Earlier report: [v5.4.0 compared with no plugin](benchmark-v5.md). Newer round, one-sentence requests on another scale:
+> [with and without the plugin](benchmark-one-line.md).
 
 ## Short Answers
 

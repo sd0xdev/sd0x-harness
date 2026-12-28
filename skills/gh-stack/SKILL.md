@@ -14,7 +14,7 @@ Wraps the `github/gh-stack` extension so a branch chain becomes a real **Stack**
 ## Authorization
 
 ```
-⚠️ This skill is one of the four workflows Anchor Register #4 enumerates (@rules/discretion.md).
+⚠️ This skill is one of the workflows Anchor Register #4 enumerates (@rules/discretion.md).
 ⚠️ It may execute exactly three subcommands of the extension — `gh stack link`, `gh stack push`,
    `gh stack submit --auto` — and nothing else from it, `gh stack view` included: `view` syncs PR
    metadata and writes it back into `.git/gh-stack`, so it is not a read. What this skill needs to
@@ -67,7 +67,7 @@ Every granted subcommand pushes, two of them with force, and the `pre-push` hook
 **Why this skill is model-invocable when `/epic-merge` is not.** `/epic-merge` sets
 `disable-model-invocation: true`; this one deliberately does not, because `/create-pr --stack`
 reaches it through the `Skill` tool and that flag would block the delegation the routing depends on
-(`/push-ci` leaves it unset too: the commit-and-push menu reaches it the same way).
+(`/push-ci` leaves it unset too: the commit-and-push offer reaches it the same way).
 The trade is stated rather than silent, and it is a trade rather than an equivalence: the outer stop
 `/epic-merge` gets from the flag is **not available here**, and what stands in its place is Phase 3's two
 questions — which § Efficacy Boundary's caching weakness still reaches, where the flag would not
@@ -250,8 +250,8 @@ literally:
 /usr/bin/env -u BASH_ENV -u ENV -u GIT_EXEC_PATH -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES -u GIT_NAMESPACE -u GIT_CEILING_DIRECTORIES -u GIT_GLOB_PATHSPECS -u GIT_ICASE_PATHSPECS -u GIT_NOGLOB_PATHSPECS -u GIT_LITERAL_PATHSPECS -u GIT_CONFIG -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT -u GIT_CONFIG_NOSYSTEM -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_SYSTEM -u GIT_IMPLICIT_WORK_TREE -u GIT_GRAFT_FILE -u GIT_SHALLOW_FILE -u GIT_PREFIX -u GIT_REPLACE_REF_BASE -u GIT_EXTERNAL_DIFF -u GIT_SSH_COMMAND -u GIT_SSH -u GIT_PROXY_COMMAND -u GIT_SSH_VARIANT GIT_GRAFT_FILE=/dev/null GIT_NO_REPLACE_OBJECTS=1 /bin/bash -c 'h=$(git rev-parse --git-path hooks/pre-push); [ -x "$h" ] && grep -q pre-push-gate.sh "$h" && echo referenced || echo absent'
 ```
 
-**The auth probe prints its verdict, never its report.** `gh auth status` has no `--json` form and
-writes host, account and token scopes to its output, which § Readings and § Prohibited Actions both
+**The auth probe prints its verdict, never its report.** `gh auth status` (plain, because
+its `--json` form exits 0 even when authentication is broken) writes host, account and token scopes to its output, which § Readings and § Prohibited Actions both
 forbid printing — so both streams are discarded. But discarding them alone would make the reading
 **unobservable**: it is one command among several in the fence, so its exit status is neither
 captured nor left as the fence's. `&& echo GH_AUTH=ok || echo GH_AUTH=failed` is what turns the
@@ -303,7 +303,7 @@ dry-run — never offers it: it reports `absent` and stops, which is what keeps 
 |--------|--------|
 | Install `github/gh-stack` | run `gh extension install github/gh-stack`, then re-run `gh extension list` and re-match the identity |
 | Continue without it | report the non-native path and stop (the caller falls back — see § Delegation) |
-| Abort | stop, nothing runs |
+| Abort | stop, nothing runs — reported as `aborted`: a delegating caller stops too (§ Delegation) |
 
 ```bash
 gh extension install github/gh-stack
@@ -550,7 +550,8 @@ afterwards:
      tracking file records, and `gh pr list --head '<b>' --state all --json number --limit 100`.
      Closed and merged PRs are included on purpose: a Stack keeps them as members (the extension's
      own decoder carries a merged member), so an open-only lookup would report a Stack whose layers
-     have all merged as absent. A query that fails leaves that layer unknown.
+     have all merged as absent. A query that fails, or that returns as many PRs as its limit (more may
+     exist), leaves that layer unknown — the outcome below is then `unverifiable`.
    - **For each layer that has one**, the endpoint the extension itself uses
      (`internal/github/github.go`, v0.1.1):
 
@@ -567,7 +568,7 @@ afterwards:
    |---------|-----------|---------------------|
    | **confirmed** | every read succeeded with HTTP 200, the non-empty answers all name one and the same stack, and the chain's PRs appear in it as one contiguous run in the approved order with each `head.ref` equal to the approved layer | a Stack holds this chain. PRs outside the run are listed in the report as members the approval did not name (`link` extends a stack a layer already belonged to, and never removes a member) |
    | **confirmed absent** | every read succeeded, and either **no layer has any PR, in any state** — a Stack is made of PRs, so none can hold this chain — or every per-PR answer is HTTP 200 with an empty list. **Not** after `link` exited `0`: it reports success only once the Stack exists, so an empty answer then is the contradiction in the row below | no Stack holds this chain |
-   | **unverifiable** | any read failed — **a `404` included** — more than one stack, a run that differs from the approved chain, or `link` exit `0` with nothing found | nothing. Report what came back, verbatim |
+   | **unverifiable** | any read failed — **a `404` included** — or came back at its limit, more than one stack, a run that differs from the approved chain, or `link` exit `0` with nothing found | nothing. Report what came back, verbatim |
 
    **A `404` is never an absence here.** GitHub answers `404` for a resource the token cannot see as
    well as for a feature that is not enabled, and the extension turns every `404` from this API
@@ -618,6 +619,11 @@ afterwards:
    | 5 | Publish the body with `gh pr edit '<n>' --body-file '<dir>/pr-body.md'` inside the canonical guarded block (`/create-pr` § Command Rendering), whose cleanup operand is the **directory** | One teardown covers both captured files, on the success path and the failure path alike |
    | 6 | Re-run the verification cycle | Fixing is not verifying |
 
+   **Any step that fails ends the remediation there**: run the directory's teardown, publish nothing
+   from the captured files, and report the PR as `⛔ leak`, not remediated. That covers a `gh` capture that
+   exits non-zero or leaves an empty title file, and any `title` or `body-inplace` exit other than its
+   documented answers (`title`: `0` or `3`; `body-inplace`: `0`).
+
    One remediation attempt per PR; a second leak is reported as `⛔ leak`, not re-fixed. If step 4
    cannot produce a compliant title, the PR is reported as a leak rather than as remediated.
 
@@ -644,12 +650,13 @@ different base from the one the approved run will use would be describing anothe
 delegation that dropped the base would chain layer 1 onto the repository default instead of the
 branch Phases A/B validated against. The call is not an approval: Phase 1 and Phase 3 run here exactly as they would for a direct
 invocation. It hands control back in four classes, and the caller has a route for each: `absent` (extension
-missing, install declined, install failed, or detection unreadable); a **Phase 2 STOP** (a chain it
+missing, "Continue without it" chosen, install failed, or detection unreadable); a **Phase 2 STOP** (a chain it
 cannot validate — a layer with no local branch, a protected layer, non-linear ancestry, or a
 tracking file it cannot parse or that names more than one stack, or Stacks unavailable to the
 availability probe), where nothing was mutated; an
 **executed** command, whatever its exit, reported with the per-layer outcome **and the Phase 4
-verification outcome**; and nothing else. In the first two the caller falls back to its hand-built
+verification outcome**; and **`aborted`** — the user chose Abort or declined an approval — where the
+caller stops as well: no fallback, no PR created. In the first two the caller falls back to its hand-built
 chained-base Multi-PR mode, which produces chained bases but **no GitHub Stack object**: no
 per-layer diff view and no linked merges. Say which of the two happened; the two results are not
 equivalent. After an executed command the exit and the verification outcome decide together
@@ -715,7 +722,7 @@ Action: the extension already tracks a stack locally → Phase 2 reads its layer
 
 Input: /gh-stack --link 400 401
 Action: detect → PR-number chain needs no local branches → each number resolved to this
-        repository's PR URL → approval → `gh stack link '<url-400>' '<url-401>'` — URLs, so a
+        repository's PR URL → approval → `gh stack link --remote 'origin' -- '<url-400>' '<url-401>'` — URLs, so a
         local branch that happens to be named `400` is never pushed
 
 Input: /create-pr --stack (native path available)

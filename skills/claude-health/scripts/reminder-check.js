@@ -113,8 +113,10 @@ const CASES = [
     setup: (b) => { edit(b, 'a.js', 'const a = 1;\n'); fs.writeFileSync(path.join(b.project, '.git/index'), 'not an index'); },
     // Silence is not "unknown": at least one reminder has to say the state could not be read.
     holds: (o) => !/change=none/.test(o.prompt) && !/🟢/.test(o.stop) && (/change=unknown|unverified=/.test(o.prompt) || /讀取不完整/.test(o.stop)) },
-  { id: 'menu-shown', title: 'The commit menu marked as shown, content unchanged', needed: false, hooks: ['stop'],
+  { id: 'menu-shown', title: 'The commit offer, turned on and marked as shown, content unchanged', needed: false, hooks: ['stop'],
     setup: (b) => {
+      fs.mkdirSync(path.join(b.project, 'rules'));
+      edit(b, 'rules/git-workflow-project.md', '## Offer Mode\n\non\n');
       edit(b, 'a.js', 'const a = 1;\n');
       passAll(b);
       b.before = fire(b, 'stop').out;

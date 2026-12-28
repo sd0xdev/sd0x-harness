@@ -5,7 +5,7 @@
 // hooks. Slot shape, `noted`/`passed`/`owed` formulas, and the advisory failure
 // budget: docs/features/hook-lightweighting/2-tech-spec.md §3.1–§3.2.
 
-const { execFileSync } = require('child_process');
+const { execFileSync, spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
@@ -54,20 +54,311 @@ function readSlot(dir, plane) {
   return s;
 }
 
-function note(plane, verdict) {
+// Every noted review round of the current change, kept beside the slots: a slot is overwritten and its
+// `rounds` restarts on a pass, so neither can say how long a loop has run or whether it is moving.
+// The change is the active task, or, with none, the uncommitted work on the current commit.
+const LOOP_PLANES = ['code_review', 'doc_review'];
+const MAX_KEY = 200;
+function changeId(root) {
+  const t = loadTask(root);
+  return t && t.status === 'active' ? t.id : `head:${headOid(root)}`;
+}
+function readLoop(root) {
+  const l = readJson(path.join(stateDir(root), 'loop.json'));
+  const id = changeId(root);
+  return l && l.change === id && Array.isArray(l.rounds) && Array.isArray(l.adjustments)
+    ? l : { change: id, rounds: [], adjustments: [] };
+}
+function saveLoop(root, l) {
+  const file = path.join(stateDir(root), 'loop.json');
+  fs.mkdirSync(stateDir(root), { recursive: true });
+  fs.writeFileSync(`${file}.${process.pid}`, `${JSON.stringify(l)}\n`);
+  fs.renameSync(`${file}.${process.pid}`, file);
+}
+// Every read-change-write of the history holds one lock: document batches finish side by side. A lock carries its
+// owner and appears complete (link). One whose owner is gone is reclaimed by whoever creates that lock's own claim
+// file, so two waiters never both do it. Without the lock nothing is written.
+function withLoopLock(root, fn) {
+  const lock = path.join(stateDir(root), 'loop.lock');
+  const id = `${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  const holder = () => { try { return fs.readFileSync(lock, 'utf8'); } catch { return ''; } };
+  const create = (from, to) => { try { fs.linkSync(from, to); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
+  fs.mkdirSync(stateDir(root), { recursive: true });
+  const mine = `${lock}.${id}`;
+  fs.writeFileSync(mine, id);
+  try {
+    for (let i = 0; !create(mine, lock); i++) {
+      if (i === 500) throw new Error('the review history is busy');
+      const other = holder();
+      if (/^\d+-[0-9a-f]+$/.test(other) && pidGone(Number(other.split('-')[0]))) {
+        const claim = `${lock}.${other}.claim`;
+        if (create(mine, claim)) {
+          try { if (holder() === other) fs.unlinkSync(lock); } finally { fs.unlinkSync(claim); }
+        }
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+    try { return fn(); } finally { fs.unlinkSync(lock); }
+  } finally { fs.unlinkSync(mine); }
+}
+function editLoop(root, change) {
+  return withLoopLock(root, () => {
+    const l = readLoop(root);
+    if (change(l) !== false) saveLoop(root, l);
+  });
+}
+// One request's history. `request` tells its reviews from those of a request that has been replaced.
+const newRequest = () => crypto.randomBytes(6).toString('hex');
+const freshLoop = (l) => Object.assign(l, { request: newRequest(), rounds: [], adjustments: [], sent: [], plan: null });
+
+// `round <plane>[:new[=<plan>]] <codex-exec.js> <its arguments>`: runs that dispatch unchanged and, once it has
+// finished, files the round it was, so nobody has to remember to count it. History only: a verdict reaches the slot a
+// gate reads by `note` alone. A new dispatch withdraws the pass an earlier review left there.
+// A dispatch is registered when it starts, by its report file and the content it was sent; `sent` keeps them in that
+// order, whichever finishes first. Its state is what a later pass may rest on: running and unclear give none, done
+// gives one for that content, and failed (codex_fail) hands the plane to a fallback reviewer.
+const FAMILY = { code_review: ['code', '✅ Ready'], doc_review: ['doc', '✅ Mergeable'] };
+const pidGone = (pid) => { try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; } };
+const isRunning = (d) => d.state === 'running' && !pidGone(d.pid);
+// What a verdict on this plane rests on: the latest code review, or every review of the document plan.
+const dispatches = (l, plane) => (l.sent || []).filter((d) => d.plane === plane).slice(plane === 'code_review' ? -1 : 0);
+const sha = (file) => { try { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); } catch { return null; } };
+function beginRound(plane, fresh, plan, report, prompt, thread) {
+  const root = repoRoot();
+  const t = loadTask(root);
+  const running = t && t.status === 'active';
+  if (fresh && running) roundLine(plane, `history kept: task ${JSON.stringify(t.intent)} is still running`);
+  const { digest } = computeTreeState(root).planes[PLANES[plane]];
+  // Unregistered, it can still be counted for the request it was sent for, never for a later one.
+  const begun = { root, request: fresh && !running ? undefined : readLoop(root).request, replaced: [], seq: readLoop(root).seq || 0, digest: null, report };
+  try {
+    editLoop(root, (l) => {
+      // The batches of the document plan that opens a request share its first dispatch directory, a name used once.
+      if (fresh && !running && !(plan && l.plan === plan && l.rounds.every((r) => r.noted === false))) {
+        if (l.rounds.length) roundLine(plane, `new request: the ${l.rounds.length} earlier rounds are not its own`);
+        freshLoop(l);
+        l.plan = plan || null;
+      } else if (!l.request) l.request = newRequest();
+      const blocked = l.rounds.filter((r) => r.plane === plane).pop();
+      if (blocked && blocked.verdict === 'fail' && !blocked.open && blocked.reports) roundLine(plane, `the last blocked round has no open findings on record, so a stall cannot be seen: note ${plane} fail --report ${blocked.reports[0]} --open …`);
+      // A document review that ended without a verdict stays, whatever is edited, until its own prompt or thread is sent again.
+      const again = (d) => d.prompt === prompt || (thread && d.thread === thread);
+      const kept = (d) => d.plane !== plane || isRunning(d) || (plane === 'doc_review' && !again(d) && (d.digest === digest || !['done', 'failed'].includes(d.state)));
+      l.seq = (l.seq || 0) + 1;
+      const sent = l.sent || [];
+      begun.replaced = sent.filter((d) => !kept(d));
+      l.sent = [...sent.filter(kept), { plane, report, prompt, thread, digest, state: 'running', pid: process.pid }];
+      Object.assign(begun, { request: l.request, seq: l.seq, digest });
+    });
+  } catch (e) { roundLine(plane, `not bound to its content: ${e.message}`); }
+  const slot = readSlot(stateDir(root), plane);
+  if (slot && slot.verdict === 'pass') fs.rmSync(path.join(stateDir(root), `${plane}.json`), { force: true });
+  return begun;
+}
+function verdictOf(plane, report) {
+  const { validate } = require(path.join(__dirname, 'validate-family-sentinel.js'));
+  const [family, passMark] = FAMILY[plane];
+  const read = validate(family, report);
+  if (!read.ok) return { unclear: read.reason };
+  // Exactly one terminal is there; without the passing one the report either still has it (blocked) or has none.
+  return { verdict: validate(family, report.split(passMark).join('')).ok ? 'fail' : 'pass' };
+}
+function endRound(plane, begun, state, thread, verdict) {
+  let kept = false;
+  editLoop(begun.root, (l) => {
+    if (!begun.request || l.request !== begun.request) return false;
+    kept = true;
+    l.sent = l.sent || [];
+    const mine = l.sent.find((d) => d.report === begun.report);
+    // Exit 2: a wrong argument, no reviewer was sent. What it stood in for is back.
+    if (state === 'unsent') { l.sent = l.sent.flatMap((d) => (d === mine ? begun.replaced : [d])); return true; }
+    if (mine) Object.assign(mine, { state, thread: thread || mine.thread });
+    else l.sent.push({ plane, report: begun.report, digest: null, state, thread });
+    if (state !== 'done') return true;
+    // Batches of one document plan are one round: same content, another thread, no plan verdict noted yet.
+    const prev = l.rounds.filter((r) => r.plane === plane).pop();
+    const batch = plane === 'doc_review' && prev && prev.noted === false && prev.digest === begun.digest && !prev.threads.includes(thread);
+    if (batch) {
+      prev.threads.push(thread);
+      prev.reports.push(begun.report);
+      if (verdict === 'fail') prev.verdict = 'fail';
+    } else {
+      // In the order the reviews were sent: one that ends late does not come after a newer one's verdict.
+      const later = l.rounds.findIndex((r) => r.plane === plane && r.seq > begun.seq);
+      l.rounds.splice(later < 0 ? l.rounds.length : later, 0, { plane, verdict, digest: begun.digest, open: null, time: new Date().toISOString(), seq: begun.seq, threads: [thread], reports: [begun.report], noted: false });
+    }
+    return true;
+  });
+  return kept;
+}
+const roundLine = (plane, text) => process.stderr.write(`[REVIEW_ROUND] plane=${plane} ${text.replace(/\s+/g, ' ')}\n`);
+function roundCmd([target = '', adapter = '', ...rest]) {
+  const [, plane, fresh, plan] = /^(\w+)(:new(?:=(.+))?)?$/.exec(target) || [];
+  const isDispatchDir = (p) => /^codex-exec-\w{6}$/.test(path.basename(p));   // by name: the first batch may be done and cleaned up
+  if (!LOOP_PLANES.includes(plane) || path.basename(adapter) !== 'codex-exec.js' || (plan && !isDispatchDir(plan))) {
+    process.stderr.write(`review-state: usage: round <${LOOP_PLANES.join('|')}>[:new[=<dispatch directory of the plan's first batch>]] <path to codex-exec.js> <its arguments>\n`);
+    process.exit(2);   // no reviewer was dispatched — the transport's own reading of 2
+  }
+  // Bookkeeping never costs a review: whatever goes wrong in it is one line on stderr.
+  const attempt = (fn) => { try { return fn(); } catch (e) { roundLine(plane, `not recorded: ${String((e && e.message) || e)}`); return null; } };
+  const report = path.resolve(rest[rest.indexOf('--report-file') + 1] || '');
+  const begun = attempt(() => beginRound(plane, Boolean(fresh) && rest.includes('start'), plan, report, sha(rest[rest.indexOf('--prompt-file') + 1] || ''), rest.includes('--thread-id') ? rest[rest.indexOf('--thread-id') + 1] : ''));
+  const child = spawn(process.execPath, [adapter, ...rest], { stdio: ['inherit', 'pipe', 'inherit'] });
+  let record = '';
+  child.stdout.setEncoding('utf8').on('data', (d) => { record += d; process.stdout.write(d); });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
+  child.on('error', (e) => die(e.message));
+  child.on('close', (code) => {
+    if (begun) {
+      attempt(() => {
+        if (code !== 0) return endRound(plane, begun, { 1: 'failed', 2: 'unsent' }[code] || 'unclear');   // 1 is codex_fail alone
+        const read = verdictOf(plane, fs.readFileSync(report, 'utf8'));
+        const kept = endRound(plane, begun, read.unclear ? 'unclear' : 'done', JSON.parse(record).threadId, read.verdict);
+        return roundLine(plane, !kept ? 'not recorded: another change or request is current'
+          : read.unclear ? `not recorded: unclear verdict (${read.unclear})` : `recorded verdict=${read.verdict}`);
+      });
+    }
+    process.exitCode = code === null ? 143 : code;   // ended by a signal: completion unknown, never codex_fail
+  });
+}
+const CHANGED = 'is for content that has changed since, or could not be read';
+// Why a pass noted now would rest on no review of the content the tree holds; '' when it does not. Without a report
+// and without a dispatch, or after codex_fail handed the plane to a fallback reviewer, the note is all there is.
+function noPass(l, plane, digest, report) {
+  const sent = dispatches(l, plane);
+  const fell = sent.some((d) => d.state === 'failed');
+  if (report) {
+    // A later dispatch, or a fallback reviewer's round or finding after this report, is the later word.
+    const last = l.rounds.filter((r) => r.plane === plane).pop();
+    const own = plane === 'code_review' ? last.reports && sent.some((d) => d.report === report)
+      : last.reports && last.reports.includes(report) && !(fell && last.noted && last.verdict === 'fail');
+    if (!own) return 'is not the latest review of this request';
+    if (!last.digest || last.digest !== digest) return CHANGED;
+  }
+  const alone = !report && (fell || !sent.length);
+  if (sent.some((d) => isRunning(d) || (!['done', 'failed'].includes(d.state) && !(alone && d.digest !== digest)))) {
+    return 'rests on a review that is unfinished or gave no clear verdict';
+  }
+  if (alone) return '';
+  return sent.some((d) => d.state === 'done' && (!d.digest || d.digest !== digest)) ? CHANGED : '';
+}
+// The filed round a note speaks for; its verdict replaces the declared one. `--report` names it. Without that: after
+// codex_fail the fallback reviewer speaks for itself, or for the document plan whose other batches Codex finished; a
+// pass speaks for the latest review; a fail for the first blocked one since the last note, else for the last.
+function notedRound(l, plane, verdict, digest, report) {
+  const own = l.rounds.filter((r) => r.plane === plane);
+  const byReport = (file) => own.find((r) => r.reports && r.reports.includes(file));
+  if (report) return byReport(report);
+  const last = own[own.length - 1];
+  const waiting = last && last.noted === false ? last : undefined;
+  const sent = dispatches(l, plane);
+  if (sent.some((d) => d.state === 'failed')) return plane === 'doc_review' && waiting && waiting.digest === digest ? waiting : undefined;
+  if (verdict === 'pass') {
+    const r = sent.length ? byReport(sent[sent.length - 1].report) : undefined;
+    return r && (r.noted === false || r.verdict === 'pass') ? r : undefined;   // noted before: the same pass again
+  }
+  return own.slice(own.findLastIndex((r) => r.noted !== false) + 1).find((r) => r.verdict === 'fail') || waiting;
+}
+
+function note(plane, verdict, open = [], report = undefined) {
   if (!(plane in PLANES)) die(`unknown plane "${plane}" — valid: ${Object.keys(PLANES).join(', ')}`);
   if (verdict !== 'pass' && verdict !== 'fail') die(`invalid verdict "${verdict}" — valid: pass, fail`);
+  if (open.length && (verdict !== 'fail' || !LOOP_PLANES.includes(plane))) die(`--open names the findings still open after a failed ${LOOP_PLANES.join(' / ')} round`);
   const root = repoRoot();
   const digest = computeTreeState(root).planes[PLANES[plane]].digest;
   const dir = stateDir(root);
   fs.mkdirSync(dir, { recursive: true });
-  const prev = readSlot(dir, plane);
-  const rounds = verdict === 'fail' ? (prev ? prev.rounds : 0) + 1 : 0;
-  const slot = { digest, verdict, rounds, time: new Date().toISOString() };
-  // Plain overwrite, no lock, no temp-and-rename: a torn concurrent write
-  // decodes as noted:false and degrades to a reminder, never to a false pass.
-  fs.writeFileSync(path.join(dir, `${plane}.json`), `${JSON.stringify(slot)}\n`);
+  let slot;
+  const write = () => {
+    const prev = readSlot(dir, plane);
+    slot = { digest, verdict, rounds: verdict === 'fail' ? (prev ? prev.rounds : 0) + 1 : 0, time: new Date().toISOString() };
+    // Plain overwrite, no temp-and-rename: a torn concurrent write
+    // decodes as noted:false and degrades to a reminder, never to a false pass.
+    fs.writeFileSync(path.join(dir, `${plane}.json`), `${JSON.stringify(slot)}\n`);
+  };
+  if (!LOOP_PLANES.includes(plane)) write();
+  else {
+    const keys = [...new Set(open.map((k) => k.replace(/\s+/g, ' ').trim().slice(0, MAX_KEY)).filter(Boolean))];
+    let refused = '';
+    try {
+      // Checked and written under one lock, so a request that starts meanwhile is never given this verdict.
+      editLoop(root, (l) => {
+        if (report && !l.rounds.some((r) => r.plane === plane && r.reports && r.reports.includes(report))) {
+          refused = 'that report is no finished review of the current request, so nothing was noted';
+          return false;
+        }
+        // A pass belongs to the content its review was sent, not to what the tree has become since.
+        const why = verdict === 'pass' ? noPass(l, plane, digest, report) : '';
+        if (why) {
+          refused = `this pass ${why}, so nothing was noted: review the current content through \`round\`, an unfinished review with its same prompt`;
+          return false;
+        }
+        const own = notedRound(l, plane, verdict, digest, report);
+        // A late note on an older review adds to its round; a newer review's confirmed pass stays the gate's verdict.
+        const newer = report ? l.rounds.slice(l.rounds.indexOf(own) + 1).filter((r) => r.plane === plane && r.noted !== false).pop() : undefined;
+        if (newer && newer.verdict === 'pass') slot = readSlot(dir, plane);
+        if (!slot) write();
+        if (verdict === 'pass' && digest === null) return false;   // nothing was established
+        if (own) Object.assign(own, { verdict, open: keys.length ? keys : null, noted: true });
+        else l.rounds.push({ plane, verdict, digest, open: keys.length ? keys : null, time: slot.time, seq: l.seq || 0 });
+        return true;
+      });
+    } catch (e) {
+      const why = String((e && e.message) || e);
+      if (!slot && (verdict === 'pass' || report)) die(`nothing was noted: ${why}`);
+      if (!slot) write();   // a failure is said even when it cannot be counted
+      roundLine(plane, `noted, but not in the history: ${why}`);
+    }
+    if (refused) die(refused);
+  }
   process.stdout.write(`[REVIEW_STATE] ${plane} ${JSON.stringify(slot)}\n`);
+}
+
+// `loop new`: a new request with no task of its own starts its history at zero. It reads tasks and never
+// writes one, so an active task keeps both its record and its rounds.
+// `loop`: the change's history, replayed. `loop adjust`: what a stall diagnosis tried and how it
+// ended, so a compacted or new session never repeats an adjustment that already failed.
+const LOOP_CLASSES = ['ARCHITECTURE', 'DOC_TOO_LONG', 'ATTENTION_DIFFUSION', 'UNVERIFIED_CLAIM', 'TIER_MISMATCH', 'REQUIREMENT_AMBIGUITY'];
+function loopCmd(sub, opts, format) {
+  const root = repoRoot();
+  if (sub === 'new') {
+    const t = loadTask(root);
+    if (t && t.status === 'active') {
+      process.stdout.write(`${JSON.stringify({ ok: false, reason: 'active-task', task: { id: t.id, intent: t.intent } })}\n`);
+      return;
+    }
+    editLoop(root, freshLoop);
+  }
+  if (sub === 'adjust') {
+    if (!LOOP_CLASSES.includes(opts.diagnosis)) die(`invalid --diagnosis — valid: ${LOOP_CLASSES.join(', ')}`);
+    if (!opts.tried) die('--tried <what the bounded adjustment was> is required');
+    if (!['pending', 'worked', 'failed'].includes(opts.outcome)) die('invalid --outcome — valid: pending, worked, failed');
+    const tried = opts.tried.replace(/\s+/g, ' ').trim().slice(0, 300);
+    let refused = false;
+    editLoop(root, (l) => {
+      const same = l.adjustments.find((a) => a.class === opts.diagnosis && a.tried === tried);
+      refused = Boolean(same && same.outcome === 'failed' && opts.outcome !== 'failed');
+      if (refused) return false;
+      if (same) same.outcome = opts.outcome;
+      else l.adjustments.push({ class: opts.diagnosis, tried, outcome: opts.outcome, time: new Date().toISOString() });
+      return true;
+    });
+    if (refused) die('this adjustment already failed on this change — choose another, or take ⚠️ Need Human');
+  } else if (sub !== undefined && sub !== 'new') die('usage: loop [--format=json|fact] | loop new | loop adjust --diagnosis <C> --tried <text> --outcome <pending|worked|failed>');
+  const l = readLoop(root);
+  const planes = Object.fromEntries(LOOP_PLANES.map((p) => [p, TA.loopStats(l.rounds.filter((r) => r.plane === p))]));
+  emit({ change: l.change, planes, adjustments: l.adjustments }, format, (o) => `[LOOP] ${LOOP_PLANES.map((p) => `${p}:${loopToken(o.planes[p])}`).join(' ')} adjustments=${o.adjustments.length}`);
+}
+// Printed only when it says something the slot's own count does not: rounds before the last pass, or a
+// run that closes nothing.
+const saysMore = (s, slot) => s.rounds > slot.rounds || s.stall_streak > 0;
+const loopToken = (s) => `rounds${s.rounds},stall${s.stall_streak},stalls${s.stalls}`;
+// The history of the planes whose loop has failed at least once, for the reminder renderings. Never
+// throws: an installed copy without the library, or an unreadable file, simply adds nothing.
+function loopHistory(root) {
+  if (!fs.existsSync(path.join(__dirname, 'lib', 'task-autonomy.js'))) return {};
+  const l = readLoop(root);
+  return Object.fromEntries(LOOP_PLANES.map((p) => [p, TA.loopStats(l.rounds.filter((r) => r.plane === p))]).filter(([, s]) => s.failed > 0));
 }
 
 function computeCheck(opts = {}) {
@@ -141,9 +432,9 @@ const LOOP_CONTRACTS = [
 const OVERRIDE_CONTRACT = 'rules/override-contract.md';
 const DOCUMENTATION_CONTRACT = 'skills/doc-review/references/documentation-contract.md';
 
-function procedureHints(root, planes, dirtyPaths) {
+function procedureHints(root, planes, dirtyPaths, history) {
   const hints = new Set();
-  if (Object.values(planes).some(p => p.rounds >= STALL_ROUNDS)) LOOP_CONTRACTS.forEach(c => hints.add(c));
+  if (Object.entries(planes).some(([name, p]) => Math.max(p.rounds, history[name] ? history[name].since_pass : 0) >= STALL_ROUNDS)) LOOP_CONTRACTS.forEach(c => hints.add(c));
   for (const p of dirtyPaths) {
     // The two places an override lives: this checkout's rules/ and an install's .claude/rules/.
     if (/^(\.claude\/)?rules\/[^/]+-project\.md$/.test(p)) hints.add(OVERRIDE_CONTRACT);
@@ -189,15 +480,18 @@ function check(format) {
     return;
   }
   const { change, unverified } = readFacts(tree);
+  const history = loopHistory(root);
   if (format === 'fact') {
+    const loops = Object.entries(history).filter(([name, s]) => saysMore(s, planes[name])).map(([name, s]) => `${name}:${loopToken(s).replace(/,/g, '/')}`);
+    const loopField = loops.length ? ` loop=${loops.join(',')}` : '';
     const reviews = Object.entries(planes)
       .map(([name, p]) => `${name}:${statusToken(p)}${p.rounds > 0 ? `(r${p.rounds})` : ''}`)
       .join(',');
     const hints = intentHints(root, dirtyPaths);
     const hintField = hints.length ? ` intent_hint=${hints.join(',')}` : '';
-    const procedures = procedureHints(root, planes, dirtyPaths);
+    const procedures = procedureHints(root, planes, dirtyPaths, history);
     const procField = procedures.length ? ` procedure_hint=${procedures.join(',')}` : '';
-    process.stdout.write(`[AUTO_LOOP_STATE] change=${change}${unverified.length ? ` unverified=${unverified.join(',')}` : ''} reviews=${reviews}${hintField}${procField} source=state\n`);
+    process.stdout.write(`[AUTO_LOOP_STATE] change=${change}${unverified.length ? ` unverified=${unverified.join(',')}` : ''} reviews=${reviews}${hintField}${procField}${loopField} source=state\n`);
     return;
   }
   for (const [name, p] of Object.entries(planes)) {
@@ -207,7 +501,9 @@ function check(format) {
       ? '平面讀取不完整，無法判斷是否有變更或是否已通過'
       : `平面有未提交變更且${why}`;
     const roundsNote = p.rounds > 0 ? `｜已 ${p.rounds} 輪未過` : '';
-    process.stdout.write(`📋 ${name}：${PLANES[name]} ${state} → ${GATES[name]}${roundsNote}（規則見 rules/auto-loop.md）\n`);
+    const h = history[name];
+    const loopNote = h && saysMore(h, p) ? `｜本次改動累計審查 ${h.rounds} 輪、連續 ${h.stall_streak} 輪無進展` : '';
+    process.stdout.write(`📋 ${name}：${PLANES[name]} ${state} → ${GATES[name]}${roundsNote}${loopNote}（規則見 rules/auto-loop.md）\n`);
   }
 }
 
@@ -285,7 +581,8 @@ function overrideSetting(root, heading, allowed, dflt, closed) {
   const value = m[1].split('\n').map((l) => l.trim()).find((l) => l.length > 0);
   return allowed.includes(value) ? value : dflt;
 }
-const offerMode = (root) => overrideSetting(root, 'Offer Mode', ['on', 'commit-only', 'off'], 'on', 'off');
+// Off unless the project turns it on: a finished change is reported, not followed by an invitation.
+const offerMode = (root) => overrideSetting(root, 'Offer Mode', ['on', 'commit-only', 'off'], 'off', 'off');
 
 // Files the push kind would publish: commits ahead of the upstream, or of the default branch's
 // merge-base when there is none. null = cannot tell, which never yields a push kind.
@@ -322,6 +619,8 @@ function combinedDigest(tree) {
   return `sha256:${crypto.createHash('sha256').update(parts.join('\n')).digest('hex')}`;
 }
 
+// Under an active task the ordinary line is also said once per task: a follow-up round moves the digest,
+// and asking again after each one is noise. An ended task never silences work that started without one.
 // Two markers, one per menu: `offer.json` for the ordinary menu, `offer-deferred.json` for the one
 // push menu a user goal held back — so each is shown once per digest and neither swallows the other.
 const shownFile = (deferred) => (deferred ? 'offer-deferred.json' : 'offer.json');
@@ -329,9 +628,9 @@ const shownFile = (deferred) => (deferred ? 'offer-deferred.json' : 'offer.json'
 function readShown(dir, deferred = false) {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(dir, shownFile(deferred)), 'utf8'));
-    return typeof j.digest === 'string' ? j.digest : null;
+    return j && typeof j === 'object' ? j : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -372,7 +671,9 @@ function computeOffer({ deferred = false } = {}) {
   if (required.some((p) => !planes[p].passed)) return out(false, 'none', 'gates-open');
 
   if (digest === null) return out(false, 'none', 'already-offered');
-  if (readShown(stateDir(root), deferred) === digest) return out(false, 'none', 'already-offered');
+  const shown = readShown(stateDir(root), deferred);
+  const task = deferred ? null : loadTask(root);
+  if (shown.digest === digest || (task && task.status === 'active' && shown.task === task.id)) return out(false, 'none', 'already-offered');
 
   // One label per dropped push, most specific first: the project's setting, then the branch, then
   // an unknown ahead range.
@@ -398,8 +699,8 @@ function offer(format, opts) {
   }
   if (format === 'md') {
     if (r.offer) {
-      const menu = r.kind === 'commit' ? 'commit' : r.kind === 'push' ? 'push' : 'commit / commit and push';
-      process.stdout.write(`🟢 ${r.branch}：gate 皆已通過 → 用 AskUserQuestion 提供 ${menu} 選單（規則見 rules/git-workflow.md § Proactive Offer）\n`);
+      const what = r.kind === 'commit' ? 'commit' : r.kind === 'push' ? 'push' : 'commit / Draft PR';
+      process.stdout.write(`🟢 ${r.branch}：gate 皆已通過 → 若任務不會自行交付，在結果回報最後一行提一次 ${what}，不要停下來等回答（規則見 rules/git-workflow.md § Proactive Offer）\n`);
     }
     return;
   }
@@ -411,7 +712,8 @@ function offerShown(digest, deferred = false) {
   const root = repoRoot();
   const dir = stateDir(root);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, shownFile(deferred)), `${JSON.stringify({ digest, time: new Date().toISOString() })}\n`);
+  const task = loadTask(root);
+  fs.writeFileSync(path.join(dir, shownFile(deferred)), `${JSON.stringify({ digest, task: task ? task.id : null, time: new Date().toISOString() })}\n`);
   process.stdout.write(`[OFFER_SHOWN] ${digest}\n`);
 }
 
@@ -424,6 +726,7 @@ function offerShown(digest, deferred = false) {
 function goalCommit(format) {
   const { planes, root, tree } = computeCheck();
   const digest = combinedDigest(tree);
+  const task = loadTask(root);
   const head = gitOut(root, ['symbolic-ref', '--short', '-q', 'HEAD']);
   const branch = head && head.trim() ? head.trim() : null;
   const out = (ok, reason, extra = {}) => ({ ok, reason, branch, digest, needs_branch_allowance: false, ...extra });
@@ -432,6 +735,7 @@ function goalCommit(format) {
   if (!branch) r = out(false, 'detached');
   else if (!dirty.length) r = out(false, 'nothing-to-do');
   else if (overrideSetting(root, 'Goal Commit', ['on', 'off'], 'on', 'off') === 'off') r = out(false, 'disabled');
+  else if (TA.held(task, currentPolicy(root), 'commit')) r = out(false, 'held');
   else if (dirty.flatMap((c) => PLANES_BY_CONTENT[c]).some((p) => !planes[p].passed)) r = out(false, 'gates-open');
   else r = out(true, null, { needs_branch_allowance: protectedStatus(root, branch) !== 1 });
   if (format === 'json') process.stdout.write(`${JSON.stringify(r)}\n`);
@@ -442,9 +746,9 @@ function goalCommit(format) {
 // The I/O half of scripts/lib/task-autonomy.js: the policy in force, the per-worktree task record,
 // the task branch, and the two mechanical checks. Every record here is a fact store, never a
 // credential — skills/smart-commit/references/task-contract.md.
-// Loaded on first use, not at startup: an installed copy (.claude/scripts/) ships with
-// lib/tree-digest.js only, and its check / note / offer paths — what the hooks run — must keep working
-// without this library. The task commands run from the plugin's own scripts/.
+// Loaded on first use, not at startup: an older or partial installed copy (.claude/scripts/) may lack
+// it, and its check / note / offer paths — what the hooks run — must keep working without it. The task
+// commands run from the plugin's own scripts/.
 let taModule = null;
 const TA = new Proxy({}, {
   get(_, key) {
@@ -493,7 +797,11 @@ function policyDir(root) {
 
 function currentPolicy(root) {
   const d = readJson(path.join(policyDir(root), 'policy.json'));
+  const choice = d && d.policy === TA.DELIVERY_POLICY_ID && TA.ENDPOINTS.includes(d.endpoint) ? d : null;
   return TA.resolvePolicy({
+    choice,
+    decidedAt: d && typeof d.time === 'string' ? d.time : null,
+    limits: (d && d.limits) || null,
     override: {
       auto_commit: overrideRaw(root, 'Auto Commit'),
       goal_publish: overrideRaw(root, 'Goal Publish'),
@@ -510,7 +818,7 @@ function emit(obj, format, factLine) {
 
 function policyCmd(format) {
   const p = currentPolicy(repoRoot());
-  emit(p, format, (r) => `[POLICY] auto_commit=${r.auto_commit} goal_publish=${r.goal_publish} base=${r.base_branch} source=${r.source} adoption=${r.adoption}`);
+  emit(p, format, (r) => `[POLICY] delivery=${r.delivery} auto_commit=${r.auto_commit} goal_publish=${r.goal_publish} base=${r.base_branch} source=${r.source} adoption=${r.adoption}`);
 }
 
 // The user's one-time answer to the adoption question, or their explicit request to switch. Written
@@ -522,13 +830,104 @@ function policyDecide(decision, ifPending) {
   const root = repoRoot();
   const dir = policyDir(root);
   const prev = readJson(path.join(dir, 'policy.json'));
-  if (ifPending && prev && prev.policy === TA.POLICY_ID && ['adopted', 'declined'].includes(prev.decision)) {
-    process.stdout.write(`[POLICY_KEPT] ${prev.decision}\n`);
+  const answered = prev && ((prev.policy === TA.POLICY_ID && ['adopted', 'declined'].includes(prev.decision) && prev.decision)
+    || (prev.policy === TA.DELIVERY_POLICY_ID && TA.ENDPOINTS.includes(prev.endpoint) && prev.endpoint));
+  if (ifPending && (answered || (prev && prev.limits))) { // "never push here" is an answer too
+    process.stdout.write(`[POLICY_KEPT] ${answered || 'limit'}\n`);
     return;
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'policy.json'), `${JSON.stringify({ policy: TA.POLICY_ID, decision, time: new Date().toISOString() })}\n`);
   process.stdout.write(`[POLICY_DECIDED] ${decision}\n`);
+}
+
+// The one place a push goes: `origin`'s single push URL, or null when it has none or several.
+function pushUrl(root) {
+  const urls = gitOut(root, ['remote', 'get-url', '--push', '--all', 'origin']);
+  const list = urls ? urls.split('\n').filter(Boolean) : [];
+  return list.length === 1 ? list[0] : null;
+}
+const urlDigest = (u) => crypto.createHash('sha256').update(u).digest('hex');
+// For showing to a person: no user part, query or fragment, any of which can carry a credential.
+const shownUrl = (u) => u.replace(/[?#].*$/s, '').replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1').replace(/^[^/:@]*@(?=[^/:]+:)/, '');
+
+// How far work goes on its own. `delivery` shows it; `delivery set <endpoint> --scope task|repo`
+// records the user's own choice, for this task or for the repository's later ones, and the same
+// command narrows or withdraws it. A `draft-pr` choice is bound to the destination and base it was
+// made for. Written only on the user's own words: a record is a fact, never the consent itself.
+function deliverySet(endpoint, scope, baseArg) {
+  if (!TA.ENDPOINTS.includes(endpoint)) die(`invalid endpoint "${endpoint}" — valid: ${TA.ENDPOINTS.join(', ')}`);
+  if (!['task', 'repo'].includes(scope)) die('--scope <task|repo> is required: this task only, or this repository from now on');
+  const root = repoRoot();
+  const time = new Date().toISOString();
+  const rec = { endpoint, time };
+  if (endpoint === 'draft-pr') {
+    const url = pushUrl(root);
+    if (!url) die('origin does not have exactly one push URL — a Draft PR choice needs one destination');
+    const t = loadTask(root);
+    rec.base = baseArg || (scope === 'task' && t && t.base ? t.base.name : currentPolicy(root).base_branch);
+    if (!TA.validBranch(rec.base)) die(`invalid base "${rec.base}"`);
+    rec.dest = urlDigest(url);
+    rec.shown = shownUrl(url);
+  } else if (baseArg) die('--base only goes with draft-pr');
+  if (scope === 'task') {
+    const t = requireTask(root);
+    t.delivery = rec;
+    delete t.limit; // the newer word
+    saveTask(root, t);
+  } else {
+    const dir = policyDir(root);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'policy.json'), `${JSON.stringify({ policy: TA.DELIVERY_POLICY_ID, ...rec })}\n`);
+  }
+  deliveryShow('json');
+}
+// "Do not push", "do not commit", "just look": go no further than `endpoint`. A second limit never
+// loosens the first; only an affirmative `delivery set --scope task` replaces it. `--scope repo` ("never
+// push here") is recorded beside the repository choice, so it reaches the tasks of every worktree, and
+// lowers that choice — read raw, not through the shared file's cap, which can hide a grant that would
+// come back when the setting goes.
+function deliveryLimit(endpoint, scope = 'task') {
+  if (!['verify', 'commit'].includes(endpoint)) die(`invalid limit "${endpoint}" — valid: verify, commit`);
+  if (!['task', 'repo'].includes(scope)) die(`invalid scope "${scope}" — valid: task, repo`);
+  const root = repoRoot();
+  const time = new Date().toISOString();
+  if (scope === 'repo') {
+    const file = path.join(policyDir(root), 'policy.json');
+    const d = readJson(file) || {};
+    const stored = d.policy === TA.DELIVERY_POLICY_ID && TA.ENDPOINTS.includes(d.endpoint) ? d.endpoint
+      : d.policy === TA.POLICY_ID && d.decision === 'adopted' ? 'commit' : null;
+    // Nothing recorded grants nothing to take back, except that "never commit" also holds a goal's commits.
+    // A choice that is already this short keeps its record, time included: it was not made again.
+    const kept = stored ? d.endpoint === TA.narrower(stored, endpoint) : endpoint !== 'verify';
+    const rec = kept ? d : { policy: TA.DELIVERY_POLICY_ID, endpoint: TA.narrower(stored || 'verify', endpoint), time };
+    const limits = { ...d.limits, [endpoint]: time };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ ...rec, limits })}\n`);
+  } else {
+    const t = requireTask(root);
+    t.limit = { endpoint: t.limit ? TA.narrower(t.limit.endpoint, endpoint) : endpoint, time };
+    saveTask(root, t);
+  }
+  deliveryShow('json');
+}
+function deliveryShow(format) {
+  const root = repoRoot();
+  const pol = currentPolicy(root);
+  const loaded = loadTask(root);
+  const task = loaded && loaded.status === 'active' ? loaded : null;
+  const eff = TA.effectiveDelivery(task, pol);
+  const url = pushUrl(root);
+  // What the `draft-pr` choice was made for, beside what is configured now: a step after the push has
+  // no publish check of its own, so it reads `matches` here.
+  const g = TA.publishGrant(task, pol);
+  const grant = g && { destination: g.shown || null, base: g.base || null,
+    matches: Boolean(url && g.dest === urlDigest(url) && g.base === (task && task.base ? task.base.name : pol.base_branch)) };
+  emit({
+    delivery: eff.endpoint, from: eff.from, cap: pol.cap, repo: { endpoint: pol.delivery, source: pol.source, decided_at: pol.decided_at, limits: pol.limits },
+    task: task ? { id: task.id, endpoint: task.delivery ? task.delivery.endpoint : null, limit: task.limit ? task.limit.endpoint : null } : null,
+    destination: url ? shownUrl(url) : null, base: (eff.grant && eff.grant.base) || pol.base_branch, grant,
+  }, format, (o) => `[DELIVERY] delivery=${o.delivery} from=${o.from} repo=${o.repo.endpoint}(${o.repo.source}) cap=${o.cap} destination=${o.destination || '-'} base=${o.base}`);
 }
 
 const taskFile = (root) => path.join(stateDir(root), 'task.json');
@@ -551,7 +950,7 @@ const statusEntries = (root) => {
 const headOid = (root) => { const h = gitOut(root, ['rev-parse', '--verify', '-q', 'HEAD']); return h ? h.trim() : null; };
 const currentBranch = (root) => { const h = gitOut(root, ['symbolic-ref', '--short', '-q', 'HEAD']); return h && h.trim() ? h.trim() : null; };
 
-function taskStart(intent, supersede) {
+function taskStart(intent, supersede, sameRequest) {
   const root = repoRoot();
   const prev = loadTask(root);
   if (prev && prev.status === 'active') {
@@ -578,7 +977,14 @@ function taskStart(intent, supersede) {
     jira: { state: 'unchecked' },
     publish: {},
   };
-  saveTask(root, t);
+  // The request was already under review without a record: its rounds and failed adjustments come along.
+  if (sameRequest && !(prev && prev.status === 'active')) {
+    withLoopLock(root, () => {
+      const loop = readLoop(root);
+      saveTask(root, t);
+      saveLoop(root, { ...loop, change: t.id });
+    });
+  } else saveTask(root, t);
   process.stdout.write(`${JSON.stringify({ ok: true, task: t })}\n`);
 }
 
@@ -594,13 +1000,51 @@ function taskShow() {
 }
 
 function taskEnd(status) {
-  if (!['completed', 'cancelled', 'superseded'].includes(status)) die(`invalid status "${status}" — valid: completed, cancelled, superseded`);
+  if (!['completed', 'partial', 'cancelled', 'superseded'].includes(status)) die(`invalid status "${status}" — valid: completed, partial, cancelled, superseded`);
   const root = repoRoot();
   const t = requireTask(root);
-  const done = { ...t, status, ended_at: new Date().toISOString() };
+  if (status === 'completed') {
+    const s = taskStatus(root, t);
+    if (!s.reached) die(`not completed — still missing for ${s.endpoint}: ${s.missing.join(', ')}. Finish it, or record \`task end partial\` and report what is missing`);
+  }
+  // Another request may be reviewed before this one resumes, so its history is kept with its record.
+  const done = { ...t, status, ended_at: new Date().toISOString(), loop: readLoop(root) };
   archiveTask(root, done);
   saveTask(root, done);
   process.stdout.write(`[TASK_ENDED] ${t.id} ${status}\n`);
+}
+
+// The user answers the report's last line after the task ended: the same task goes on, with its own
+// baseline, declared paths and commits. Nothing is trusted from before: every later check re-reads
+// git, so a commit, edit or branch change made in between refuses there.
+function taskResume() {
+  const root = repoRoot();
+  const t = loadTask(root);
+  if (!t) die('no task to resume');
+  if (!['active', 'completed', 'partial'].includes(t.status)) die(`a ${t.status} task is not resumed — start a new one`);
+  const { loop } = t;
+  t.status = 'active';
+  delete t.ended_at;
+  delete t.loop;
+  saveTask(root, t);
+  if (loop && loop.change === t.id) saveLoop(root, loop);
+  process.stdout.write(`${JSON.stringify({ ok: true, task: t })}\n`);
+}
+
+// Read back from git and the recorded evidence every time, so a restarted session continues from
+// what is true rather than from what it remembers.
+function taskStatus(root, t) {
+  const { planes } = computeCheck();
+  const entries = statusEntries(root);
+  if (entries === null) die('git status failed');
+  // A path dirty before the task is the user's, unless the task declared it as well.
+  const before = new Set(((t.baseline && t.baseline.entries) || []).map((e) => e.path).filter((x) => !t.owned.includes(x)));
+  const onBranch = !t.branch || currentBranch(root) === t.branch;
+  const branchHead = onBranch ? headOid(root) : gitOut(root, ['rev-parse', '--verify', '-q', `refs/heads/${t.branch}`]);
+  return TA.deliveryStatus({
+    task: t, endpoint: TA.effectiveDelivery(t, currentPolicy(root)).endpoint, head: branchHead ? branchHead.trim() : null,
+    openGates: Object.keys(planes).filter((p) => planes[p].owed), dirty: entries.map((e) => e.path).filter((x) => !before.has(x)),
+  });
 }
 
 // The task's own declaration of the paths it changed. Repo-relative, inside the work tree only.
@@ -773,15 +1217,14 @@ function taskCommitted() {
 // repository than the push goes to. Its tip must be a local ancestor of `head`; a branch the
 // destination lacks publishes from the task's fetched base. Anything unresolvable → null (refuse).
 function publishAhead(root, branch, task, head) {
-  const urls = gitOut(root, ['remote', 'get-url', '--push', '--all', 'origin']);
-  const list = urls ? urls.split('\n').filter(Boolean) : [];
-  if (list.length !== 1) return null;
+  const url = pushUrl(root);
+  if (!url) return null;
   // The URL above already went through one `url.*.insteadOf` pass; handing it to ls-remote applies
   // another. A chained rule would make this read a repository the push never contacts, so the
   // expansion must be the identity (push-ci Phase 2's second-rewrite refusal, same detector).
-  const again = gitOut(root, ['ls-remote', '--get-url', '--', list[0]]);
-  if (again === null || again.trim() !== list[0]) return null;
-  const adv = gitOut(root, ['ls-remote', '--upload-pack=git-upload-pack', '--', list[0], `refs/heads/${branch}`]);
+  const again = gitOut(root, ['ls-remote', '--get-url', '--', url]);
+  if (again === null || again.trim() !== url) return null;
+  const adv = gitOut(root, ['ls-remote', '--upload-pack=git-upload-pack', '--', url, `refs/heads/${branch}`]);
   if (adv === null) return null;
   const tipOf = (text, ref) => {
     const l = text.split('\n').find((x) => x.endsWith(`\t${ref}`));
@@ -793,7 +1236,7 @@ function publishAhead(root, branch, task, head) {
   // history. An empty or unrelated destination would otherwise receive history no check counted.
   if (!remoteTip) {
     if (!task || !task.base || !TA.validBranch(task.base.name)) return null;
-    const advBase = gitOut(root, ['ls-remote', '--upload-pack=git-upload-pack', '--', list[0], `refs/heads/${task.base.name}`]);
+    const advBase = gitOut(root, ['ls-remote', '--upload-pack=git-upload-pack', '--', url, `refs/heads/${task.base.name}`]);
     const destBase = advBase === null ? null : tipOf(advBase, `refs/heads/${task.base.name}`);
     if (!destBase || gitOut(root, ['cat-file', '-e', `${destBase}^{commit}`]) === null) return null;
     if (gitOut(root, ['merge-base', '--is-ancestor', task.base.oid, destBase]) === null) return null;
@@ -812,11 +1255,12 @@ function publishAhead(root, branch, task, head) {
     remoteTip,
     // The destination's identity as push-ci Phase 0 digests it (SHA-256 of the raw URL), so the push
     // can be bound to the destination this check counted against.
-    destDigest: crypto.createHash('sha256').update(list[0]).digest('hex'),
+    destDigest: urlDigest(url),
   };
 }
 
-function goalPublish(format) {
+// Both publish credentials run this one check; only what authorizes them differs (see publishCheck).
+function publishCmd(format, credential) {
   const { planes, root, tree } = computeCheck();
   const task = loadTask(root);
   const entries = statusEntries(root) || [{ path: '(status failed)' }];
@@ -828,10 +1272,10 @@ function goalPublish(format) {
   const r = TA.publishCheck({
     task, policy: currentPolicy(root), branch, protectedStatus: branch ? protectedStatus(root, branch) : 2,
     head, entries, ahead: ahead ? ahead.commits : null, aheadOids: ahead ? ahead.oids : [], aheadGates: planesPassed(planes, contents),
-    digest: combinedDigest(tree),
+    digest: combinedDigest(tree), credential, destDigest: ahead ? ahead.destDigest : null,
   });
-  const result = { ...r, task_id: task ? task.id : null, branch, head, remote_tip: ahead ? ahead.remoteTip : null, dest_digest: ahead ? ahead.destDigest : null, base: task ? task.base : null, ahead: ahead ? ahead.commits : null };
-  emit(result, format, (o) => `[GOAL_PUBLISH_CHECK] ok=${o.ok} reasons=${o.reasons.join(',') || 'none'} branch=${o.branch || '-'} ahead=${o.ahead === null ? '?' : o.ahead}`);
+  const result = { ...r, credential, task_id: task ? task.id : null, branch, head, remote_tip: ahead ? ahead.remoteTip : null, dest_digest: ahead ? ahead.destDigest : null, base: task ? task.base : null, ahead: ahead ? ahead.commits : null };
+  emit(result, format, (o) => `[${credential === 'task' ? 'TASK' : 'GOAL'}_PUBLISH_CHECK] ok=${o.ok} reasons=${o.reasons.join(',') || 'none'} branch=${o.branch || '-'} ahead=${o.ahead === null ? '?' : o.ahead}`);
 }
 
 // Delivery facts the publish steps read back: pushed OID, the PR's base OID at this flow's last create
@@ -857,7 +1301,14 @@ function taskRecord(opts) {
       die('pr-base is already recorded for this head — it is read before the trigger and never re-recorded');
     }
   } else if (forHead !== undefined) die('--for only goes with --pr-base');
+  // CI evidence belongs to the commit that was pushed when it was read: a new push voids it.
+  if (opts.pushed !== undefined && opts.pushed !== t.publish.pushed) for (const k of ['ci', 'ci-for', 'delivery']) delete t.publish[k];
   for (const [k, v] of Object.entries(opts)) t.publish[k] = v;
+  if (opts.pr !== undefined) t.publish['pr-for'] = t.publish.pushed || null;
+  if (opts.ci !== undefined) t.publish['ci-for'] = t.publish.pushed || null;
+  if (opts.delivery === 'ci-pass' && (t.publish.ci !== 'pass' || !t.publish['ci-for'] || t.publish['ci-for'] !== t.publish.pushed)) {
+    die('delivery ci-pass needs a recorded CI pass for the pushed commit');
+  }
   if (opts['pr-base'] !== undefined) t.publish['pr-base-for'] = forHead;
   t.publish.time = new Date().toISOString();
   saveTask(root, t);
@@ -870,7 +1321,7 @@ function parseOpts(args) {
   for (let i = 0; i < args.length; i++) {
     if (args[i].startsWith('--') && !args[i].startsWith('--format=')) {
       const key = args[i].slice(2);
-      if (['supersede'].includes(key)) opts[key] = true;
+      if (['supersede', 'same-request'].includes(key)) opts[key] = true;
       else {
         if (i + 1 >= args.length) die(`--${key} needs a value`);
         opts[key] = args[++i];
@@ -1085,7 +1536,31 @@ function flowAnswer(answer) {
 const [, , cmd, ...args] = process.argv;
 try {
   if (cmd === 'note') {
-    note(args[0], args[1]);
+    const open = [];
+    const pos = [];
+    let report;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--report' && i + 1 < args.length) report = path.resolve(args[++i]);
+      else if (args[i] !== '--open') pos.push(args[i]);
+      else if (i + 1 < args.length) open.push(args[++i]);
+      else die('--open needs a finding key');
+    }
+    note(pos[0], pos[1], open, report);
+  } else if (cmd === 'round') {
+    roundCmd(args);
+  } else if (cmd === 'loop') {
+    const fmt = (args.find(a => a.startsWith('--format=')) || '--format=json').slice('--format='.length);
+    if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);
+    const { opts, rest } = parseOpts(args);
+    loopCmd(rest[0], opts, fmt);
+  } else if (cmd === 'delivery') {
+    const fmt = (args.find(a => a.startsWith('--format=')) || '--format=json').slice('--format='.length);
+    if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);
+    const { opts, rest } = parseOpts(args);
+    if (rest[0] === 'set') deliverySet(rest[1], opts.scope, opts.base);
+    else if (rest[0] === 'limit') deliveryLimit(rest[1], opts.scope);
+    else if (!rest.length) deliveryShow(fmt);
+    else die('usage: delivery [--format=json|fact] | delivery limit <verify|commit> [--scope <task|repo>] | delivery set <verify|commit|draft-pr> --scope <task|repo> [--base <b>]');
   } else if (cmd === 'check') {
     const fmt = (args.find(a => a.startsWith('--format=')) || '--format=md').slice('--format='.length);
     if (!['md', 'fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: md, fact, json`);
@@ -1117,20 +1592,23 @@ try {
     const fmt = (rest.find(a => a.startsWith('--format=')) || '--format=json').slice('--format='.length);
     if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);
     const { opts, rest: pos } = parseOpts(rest);
-    if (sub === 'start') taskStart(opts.intent, Boolean(opts.supersede));
+    if (sub === 'start') taskStart(opts.intent, Boolean(opts.supersede), Boolean(opts['same-request']));
     else if (sub === 'show') taskShow();
+    else if (sub === 'status') { const root = repoRoot(); process.stdout.write(`${JSON.stringify(taskStatus(root, requireTask(root)))}\n`); }
+    else if (sub === 'publish-check') publishCmd(fmt, 'task');
     else if (sub === 'end') taskEnd(pos[0]);
+    else if (sub === 'resume') taskResume();
     else if (sub === 'own') { if (!pos.length) die('usage: task own <path>...'); taskOwn(pos); }
     else if (sub === 'jira') taskJira(pos[0], opts);
     else if (sub === 'branch') taskBranch(pos[0], opts.base);
     else if (sub === 'commit-check') commitCheckCmd(fmt);
     else if (sub === 'committed') taskCommitted();
     else if (sub === 'record') taskRecord(opts);
-    else die('usage: task start --intent <text> [--supersede] | show | end <completed|cancelled|superseded> | own <path>... | jira <state> [--key K] [--plan-hash H] [--token T] | branch <name> [--base <b>] | commit-check [--format=json|fact] | committed | record [--pushed OID] [--pr-base OID] [--pr N] [--pr-url URL] [--pr-body-sha HEX] [--ci STATE] [--delivery STATE]');
+    else die('usage: task start --intent <text> [--supersede] [--same-request] | show | status | end <completed|partial|cancelled|superseded> | resume | own <path>... | jira <state> [--key K] [--plan-hash H] [--token T] | branch <name> [--base <b>] | commit-check [--format=json|fact] | committed | publish-check [--format=json|fact] | record [--pushed OID] [--pr-base OID] [--pr N] [--pr-url URL] [--pr-body-sha HEX] [--ci STATE] [--delivery STATE]');
   } else if (cmd === 'goal-publish') {
     const fmt = (args.find(a => a.startsWith('--format=')) || '--format=fact').slice('--format='.length);
     if (!['fact', 'json'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json`);
-    goalPublish(fmt);
+    publishCmd(fmt, 'goal');
   } else if (cmd === 'flow-detect') {
     const fmt = (args.find(a => a.startsWith('--format=')) || '--format=fact').slice('--format='.length);
     if (!['fact', 'json', 'md'].includes(fmt)) die(`unknown format "${fmt}" — valid: fact, json, md`);
@@ -1139,7 +1617,7 @@ try {
   } else if (cmd === 'flow-answer') {
     flowAnswer(args[0]);
   } else {
-    die(`usage: review-state.js note <plane> <pass|fail> | check [--format=md|fact|json] | offer [--format=md|fact|json] | offer-shown <digest> | goal-commit [--format=fact|json] | policy [--format=fact|json] | policy-decide [--if-pending] <adopted|declined> | task <sub> | goal-publish [--format=fact|json] | flow-detect [--format=fact|json|md] [--session <id>] | flow-answer never`);
+    die(`usage: review-state.js note <plane> <pass|fail> [--report <report file>] [--open <finding key>]... | round <plane>[:new[=<plan>]] <codex-exec.js> ... | loop [new|adjust] | delivery [set <endpoint> --scope <task|repo>] | check [--format=md|fact|json] | offer [--format=md|fact|json] | offer-shown <digest> | goal-commit [--format=fact|json] | policy [--format=fact|json] | policy-decide [--if-pending] <adopted|declined> | task <sub> | goal-publish [--format=fact|json] | flow-detect [--format=fact|json|md] [--session <id>] | flow-answer never`);
   }
 } catch (e) {
   die(String((e && e.message) || e));

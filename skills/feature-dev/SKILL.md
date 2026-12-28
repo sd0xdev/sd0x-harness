@@ -23,7 +23,7 @@ allowed-tools: Read, Grep, Glob, Edit, Write, Bash, Skill, AskUserQuestion
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-This skill implements features but does **not** commit. `/precommit` is a quality gate only. To commit, offer the menu per `rules/git-workflow.md` § Proactive Offer — a commit option on any real branch, a push option only where `review-state.js offer` allows one — and invoke `/smart-commit --execute` on selection; never print the command for the user to copy.
+This skill implements features but does **not** commit. Once its gates pass, an ordinary task is done. When the user asked for a commit, a push or a Draft PR, named a ticket or limited the task, or `review-state.js delivery --format=fact` (the plugin's own `scripts/` copy) shows `commit` or `draft-pr` as `delivery=` or `repo=`, Read `@skills/smart-commit/references/task-contract.md` before the first edit and go on to the endpoint `delivery=` then gives for this request, never past a running task's limit: the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
 
 <budget:token_budget>200000</budget:token_budget>
 
@@ -51,6 +51,9 @@ composition where it reduces coupling) are questions, not quotas: never add an a
 demonstrate design. `/codex-architect` is for genuinely hard trade-offs (cross-module boundaries,
 new public APIs, durable abstractions), not every feature.
 
+**A fact is not a decision.** What the receiving side already fixed — a format another system reads, a rule
+the business follows — is found or asked for, never designed or defaulted below.
+
 **Hard decisions: when to decide.** Only for a decision that is genuinely hard — a trivial feature
 skips this paragraph and records nothing. Weigh two things: the **cost of changing course** later
 (who depends on the choice, and what a reversal would break) and the **value of waiting** (what
@@ -73,83 +76,14 @@ once. Only when `state` is `installed/enabled`, offer to draft a task proposal f
 every review and precommit obligation in this skill is unchanged, and its evidence is context
 beside a verdict, never the verdict.
 
-## Commands
+## Tests
 
-| Phase | Command | Description |
-|-------|---------|-------------|
-| Design | `/codex-architect` | Get architecture advice |
-| Implement | `/codex-implement` | Codex writes code |
-| Test: Run | `/verify` | Run tests (lint → typecheck → unit → integration) |
-| Test: Review | `/codex-test-review` | **Mandatory** — review test sufficiency (5 dimensions) |
-| Test: Generate | `/codex-test-gen` | Generate unit tests for gaps |
-| Test: Integration | `/post-dev-test` | Write missing integration/e2e tests |
-| Review | `/codex-review-fast` | Code review (auto-loop) |
-| Precommit | `/precommit` | lint + build + test (auto-loop canonical path) |
-| Doc Sync | `/update-docs` | Sync docs with code |
-| Doc Sync | `/create-request --update` | Update request progress |
-| Refactor | `/simplify` | Final refactoring |
-
-## Test + Review Phase (Detail)
-
-This is the core of feature-dev — ensuring sufficient test coverage before code review.
-
-### Step 1: Run existing tests
-
-```
-/verify → all tests pass?
-  Yes → Step 2
-  No → fix failures → re-run /verify
-```
-
-### Step 2: Test adequacy review (mandatory for code changes)
-
-```
-/codex-test-review → ✅ Tests sufficient?
-  Yes → Step 3
-  No → close gaps (Step 2a) → /codex-test-review --continue
-```
-
-### Step 2a: Gap closure
-
-| Gap Type | Remediation Command |
-|----------|-------------------|
-| Unit test missing/insufficient | `/codex-test-gen` → write tests → `/verify` |
-| Integration/E2E missing | `/post-dev-test` → write tests → `/verify` |
-
-### Step 3: Code review (auto-loop)
-
-```
-/codex-review-fast → ✅ Ready?
-  Yes → Precommit Gate
-  No → fix issues → re-run /codex-review-fast (auto-loop)
-```
-
-### Freshness rule
-
-If code changes after the latest `✅ Tests sufficient` gate (e.g., fixes from code review), rerun `/verify` then `/codex-test-review --continue` before proceeding to precommit gate.
-
-## Testing Requirements
-
-Follow `@rules/testing.md` for conventions (AAA, naming, evidence model).
-Follow `@rules/testing-project.md` for project-specific overrides (directories, runner, adequacy mode).
-
-| Change Type | Test Requirements |
-|-------------|-------------------|
-| New Service/Provider | Must have corresponding unit test |
-| Modify existing logic | Existing tests pass + new logic tested |
-| Bug fix | Must add regression test |
-| New API endpoint | Integration test required |
-| Cross-service change | E2E test required |
-
-## Test File Mapping
-
-Use project convention from `@rules/testing-project.md`. If no override is defined, follow ecosystem defaults:
-
-| Source Pattern | Test Pattern |
-|---------------|-------------|
-| `src/<module>/` | `test/unit/<module>/` or `test/<module>/` |
-| `scripts/<name>.sh` | `test/scripts/<name>.test.js` |
-| `skills/<name>/SKILL.md` | `test/skills/<name>.test.js` |
+`/verify` runs them. A code change also needs `/codex-test-review` to find them sufficient. When the code
+changes after they passed, run both again before `/precommit`. `/codex-test-gen` and `/post-dev-test` can fill a gap. New or changed
+logic has a unit test, a bug fix a regression test, a new API endpoint an integration test, a cross-service
+change an E2E test, and a page that behaves differently the kept test in
+`@skills/test-review/references/testing-contract.md` § Behaviour people see on a page. Conventions:
+`@rules/testing.md`; the project's directories and runner: `@rules/testing-project.md`.
 
 ## Output
 
@@ -163,41 +97,28 @@ Use project convention from `@rules/testing-project.md`. If no override is defin
 - [ ] All tests pass (`/verify`)
 - [ ] Test adequacy reviewed (`/codex-test-review`)
 - [ ] Code review passed (`/codex-review-fast` ✅ Ready)
-- [ ] Precommit passed (`/precommit` ✅ All Pass)
-- [ ] No `git add/commit/push` executed
+- [ ] Precommit passed (`/precommit` ✅ All Pass), then the Adequacy Gate where a request doc maps
+- [ ] No `git add/commit/push` run by this skill itself; the task continued to its delivery endpoint
 
 ## Doc Sync (after precommit Pass)
 
-**⚠️ Auto-triggered by @rules/auto-loop.md — behavior-layer rule, not hook-enforced.**
-
-Only when change maps to a feature under `docs/features/`. Target detection uses 3-level fallback — see `/update-docs` for algorithm details.
+Only when change maps to a feature under `docs/features/`. `/update-docs` finds the target.
 
 ```
 precommit Pass
-  → Locate feature docs (see /update-docs 3-level fallback)
-  → /update-docs docs/features/<feature>/2-tech-spec.md      (current-authority doc)
+  → /codex-test-review --ac-trace <request-path>   (Adequacy Gate; only when a request doc with acceptance criteria maps to the change)
+  → Locate feature docs (see /update-docs)
+  → /update-docs docs/features/<feature>/4-implementation.md (current-authority doc; a design record gets a dated note)
   → /create-request --update docs/features/<feature>/requests/<date>-<title>.md   (record: status + outcome only)
-  → /codex-review-doc            (ONE dispatch for every doc touched above)
+  → /codex-review-doc            (ONE review plan for every doc touched above, one dispatch per batch)
   → Safety valve: new code diff? → back to review loop (see /update-docs)
 ```
 
-**Sync the current-authority doc; append to the record.** The tech spec states what is true now, so
-code landing makes it stale and it is rewritten. A request ticket, review log or ADR states what was
-decided or done at a point in time — it is updated with status and outcome, never rewritten to match
+**Sync the current-authority doc; append to the record.** A current-authority doc states what is true now, so
+code landing makes it stale and it is rewritten. A record states what was decided or done at a point in time —
+it is updated with status, outcome or a dated note, never rewritten to match
 today's code, because rewriting it destroys the record. `scripts/lib/doc-metadata.js` decides which a
-file is; `/codex-review-doc` reviews each under the profile that classification earns.
-
-One `/codex-review-doc` for all of them, not one per file: the changed docs are a single review plan
-(`skills/doc-review/SKILL.md` § Workflow). Per-file dispatch is what multiplied a three-file doc sync
-into three whole-document reviews.
-
-## Review Loop
-
-**MUST re-review after fix until PASS** (per @rules/auto-loop.md)
-
-```
-Review → Issues found → Fix → Re-review → ... → ✅ Pass → Next step
-```
+file is (by default `4-implementation.md` is current and a tech spec, ticket, review log or ADR is a record; the file's own declaration wins); `/codex-review-doc` reviews each under the profile that classification earns.
 
 ## Examples
 
@@ -211,14 +132,4 @@ Input: Add an export endpoint; unsure about the response schema and about how to
 Action: Response schema is an external contract → settle it first (/codex-architect). Job storage is
         private and reversible → start with the simplest table behind the repository interface, revisit
         when queue depth stays above 10,000 jobs for a day. Then implement → /verify → ... → /precommit
-```
-
-```
-Input: This code needs refactoring
-Action: /simplify → /verify → /codex-test-review → /codex-review-fast → /precommit
-```
-
-```
-Input: Feature dev, continue (resuming work)
-Action: Check git status → identify remaining tasks → continue from current phase
 ```

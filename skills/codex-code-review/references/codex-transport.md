@@ -207,13 +207,42 @@ reply asks for; every other caller resumes with `--class review`. Naming one cla
 silently downgraded write-capable continuations to `read-only`.
 
 `resume` continues the thread the previous dispatch returned. Keep the term `threadId` in skills and
-reports; it is what `--continue <threadId>` has always meant. Nothing persists it — the orchestrator
-remembers it in conversation, and `review-state.js` deliberately carries no thread id.
+reports; it is what `--continue <threadId>` has always meant. The orchestrator
+remembers it in conversation; the round history (§ Gate rounds) keeps it only to tell document batches apart.
 
 Rotation is unchanged and stays behaviour-layer: at the R-a threshold or on judged context overrun
 (`review-common.md` § Review Loop — Thread Rotation), the next dispatch is a **`start`** on a new
 thread with the family's first-dispatch template, and `[THREAD_ROTATED]` is recorded. The adapter
 knows nothing about rounds or rotation.
+
+## Gate rounds
+
+A code or document **gate** review is started and resumed through the plugin's own state script, which runs the
+dispatch above unchanged and files the finished round in the review-loop history:
+
+```bash
+node <plugin root>/scripts/review-state.js round code_review:new <locator> --protocol 1 start …   # the request's first gate review; `start` without `:new` for a rotated thread
+node <plugin root>/scripts/review-state.js round code_review <locator> --protocol 1 resume …      # later ones on the same thread
+```
+
+`doc_review` likewise. `:new` belongs on the `start` of a request's very first gate review, code or document. It
+starts both planes at zero, and a review still out for the request before is not counted. Where that first review is
+a document plan of several batches, each batch's `start` writes `doc_review:new=<alloc dir of the first batch>`, the
+same one for all. The other plane's first review, a rotated thread and every `resume` leave `:new` out; a later `start` with it
+drops this request's rounds. A running task keeps its history either way. Where a fallback reviewer gives the request's very
+first review and no dispatch went through this prefix, run `review-state.js loop new` once before its note instead. Everything else, background launch and
+exit codes included, is as stated here.
+
+`[REVIEW_ROUND]` lines on stderr say what was filed, or why nothing was. Only a finished review with exactly one verdict
+of its own family counts, for the request it was started for; anything else files nothing and never costs the review. One
+whose content could not be read or registered still counts and gives no pass. A round is history, not a gate: § Completion state machine still reads the verdict from the report, and a
+filed pass ends no run of failures until `review-state.js note` confirms it. `note … --report <report file>` names the
+Codex review it speaks for; a fallback reviewer has no such file, so leave it out there. A note refuses a pass while the
+latest code dispatch, or any batch of the document plan, is unfinished, unclear, or was sent other content than the work
+tree now holds; it does not see a change to the index alone. A batch that ended without a verdict is sent again with the same prompt text or on its own thread, which is how it is
+recognised. A new dispatch withdraws the plane's earlier pass, on unchanged content too. A fallback reviewer's verdict, and a dispatch without this prefix on a plane that has
+none with it, are counted by the note alone and bound to the content at that moment: check that nothing changed since
+that review began.
 
 ## Cleanup
 
@@ -233,7 +262,7 @@ not, since a directory left behind holds a report and an event log until then.
 | Outcome | Reading |
 |---------|---------|
 | Launched, not yet finished | `pending` — a launch is **not** a verdict. No gate verdict, no probe result, no `review-state.js` note exists yet |
-| Exit 0 | `codex_ok`. Requires **all** of: the child exited 0, a valid `threadId`, a non-empty report **that is still a regular file at exactly `0600`** (the adapter re-reads the mode it created the report with and refuses to call a widened or replaced report a success — § Files' last layer) — **and the whole prompt written without a write error** (the stdin stream reached `finish`). Not pedantry: a child that dies mid-write on a 2 MiB prompt still emits a valid thread event and writes a valid report, so without this conjunct the adapter reports a completed review of a prompt the reviewer only half received (measured; `test/scripts/codex-exec.test.js`). **Its limit, stated because the honest claim is narrower than it looks**: `finish` proves the bytes entered the pipe, never that the child read them. A prompt small enough to fit the pipe buffer is fully written even if the child reads one line and exits — that run exits 0 and nothing here can tell. Proving *consumption* needs an acknowledgement in the child's own protocol, which `codex exec` does not offer; the residual is accepted and characterized in that suite rather than papered over. One control record on stdout: `{"protocol":1,"threadId":…,"reportFile":…,"requestedProfile":…,"class":…}`; the report is at `reportFile` |
+| Exit 0 | `codex_ok`. Requires **all** of: the child exited 0, a valid `threadId`, a non-empty report **that is still a regular file at exactly `0600`** (the adapter checks the final file's type, size and mode, not whether it is the file it created — § Files' last layer) — **and the whole prompt written without a write error** (the stdin stream reached `finish`). Not pedantry: a child that dies mid-write on a 2 MiB prompt still emits a valid thread event and writes a valid report, so without this conjunct the adapter reports a completed review of a prompt the reviewer only half received (measured; `test/scripts/codex-exec.test.js`). **Its limit, stated because the honest claim is narrower than it looks**: `finish` proves the bytes entered the pipe, never that the child read them. A prompt small enough to fit the pipe buffer is fully written even if the child reads one line and exits — that run exits 0 and nothing here can tell. Proving *consumption* needs an acknowledgement in the child's own protocol, which `codex exec` does not offer; the residual is accepted and characterized in that suite rather than papered over. One control record on stdout: `{"protocol":1,"threadId":…,"reportFile":…,"requestedProfile":…,"class":…}`; the report is at `reportFile` |
 | Exit 1 | `codex_fail` — `[CODEX_EXEC_ERROR] reason=…` on stderr. **What follows depends on what the dispatch carries.** A gate family with a carrier (`code`, `doc`, `plan`, `test:*`) routes through `scripts/lib/review-dispatch.js` with `probe:'codex_fail'`, records `[REVIEWER_FALLBACK]`, and stays on the fallback path for the rest of this change — sticky means Codex is not re-probed, **not** that one carrier is fixed: a failed validation advances to the next carrier in the family's list. The next change probes afresh. **`necessity` is a gate with no carrier** — its Codex debate pipeline is constitutive, so `review-dispatch.js` defines none and it degrades terminally in place (`@rules/auto-loop.md` § Review Dispatch excludes it from fallback and rotation); an earlier draft of this row listed it with the others, which the dispatcher contradicts. A **non-gate conversation** dispatch — brainstorm, explain, implement, recap, verdict — has no contract in that table at all: it degrades in place, says so in its own output, and notes nothing. Sending one through `review-dispatch.js` is not a stricter reading, it is an unexecutable instruction |
 | Exit 2 | Configuration or usage — `[CODEX_EXEC_CONFIG]` / `[CODEX_EXEC_USAGE]` with a `code=`. Fix the setup; **no reviewer was dispatched**, so no fallback and no note |
 | Completion status unknown | The gate **stays open**. No fallback, no note, no verdict |
@@ -241,9 +270,8 @@ not, since a directory left behind holds a report and an event log until then.
 An `alloc` or `cleanup` failure is a lifecycle error surfaced to the operator: it never calls
 `review-dispatch.js`, never sets the probe, and never counts as a Codex outcome.
 
-A dispatch expected to approach the foreground tool ceiling — a `thorough` tier, a large diff — is
-launched with `Bash(run_in_background: true)` and awaited by its completion notification. The
-adapter owns no timeout and never retries.
+Every `start` and `resume` is launched with `Bash(run_in_background: true)` and awaited by its completion
+notification (§ Progress). The adapter owns no timeout and never retries.
 
 Remediation by diagnostic code:
 
@@ -268,7 +296,7 @@ exactly one control record on success:
 | Channel | Where | What it says |
 |---------|-------|--------------|
 | `events.jsonl` | `<alloc dir>`, `0600`, named in the § Alloc record | Every **non-empty** raw JSONL line, appended as it arrives (best-effort — below; a blank or whitespace-only line is dropped, exactly as the § 3.2 JSONL contract already reads the stream) — the diagnostic record; the adapter no longer holds the stream, only the one incomplete line until its newline arrives |
-| `progress.json` | `<alloc dir>`, `0600`, atomically rewritten on every event and every tick | `status` (`running` / `done` / `failed`), `threadId`, `elapsed_s`, `events`, `tool` (the open command or `null`), `tools_completed`, `last_event_s_ago`, `usage` (the last `turn.completed` payload verbatim, else `null` — never zero, never a percentage), `errors` (`item.type=error` items, counted and never acted on: exit decides), `updated` |
+| `progress.json` | `<alloc dir>`, `0600`, atomically rewritten on every event and every tick | `status` (`starting` / `running` / `done` / `failed`), `threadId`, `elapsed_s`, `events`, `tool` (the open command or `null`), `tools_completed`, `last_event_s_ago`, `usage` (the last `turn.completed` payload verbatim, else `null` — never zero, never a percentage), `errors` (`item.type=error` items, counted and never acted on: exit decides), `updated` |
 | stderr | the adapter's own, tagged `[CODEX_EXEC_PROGRESS]` | `started thread=… class=… profile=…` the moment `thread.started` arrives; every 60 s `t=MM:SS events=N tools_completed=N tool=<cmd\|none> last_event=<Ns ago\|none> tokens=<in:X/out:Y\|unreported>`, with ` — no event for Ns, check` appended after two silent ticks; `done elapsed=MM:SS report=<path>` on success |
 
 **Heartbeat is not progress**: a line every 60 s proves the adapter is alive, and only the
@@ -290,10 +318,7 @@ reader who finds `progress.json` behind the stderr lines, or `events.jsonl` shor
 best-effort channel degrading, not a verdict changing. Nor is memory use zero: the adapter no longer
 holds the *stream*, but it buffers the one incomplete line until its newline arrives.
 
-**Observing a background dispatch — the whole choreography, so it is executable rather than
-described.** A dispatch expected to run long is launched in the background and observed by **push,
-not poll**: a Claude-side fixed-interval read loop was considered and declined (sixteen tool calls
-of context per eight-minute review, to learn what one notification says). Three steps:
+**Waiting for a dispatch.** It runs in the background, and one notification says when it ended:
 
 1. **Launch** with `Bash(run_in_background: true)` and **redirect nothing**. stderr left attached
    is what the task's output panel shows, so the 60 s lines appear there live; stdout stays the one
@@ -310,86 +335,14 @@ of context per eight-minute review, to learn what one notification says). Three 
    adapter itself cannot tell the harness's task file from a caller's redirection (fd 1 and fd 2 are
    the same regular file either way, measured 2026-09-23). `alloc` and `cleanup` are not guarded, and
    a locator held in a variable an earlier tool call assigned is outside the guard's reach.
-2. **Observe** `progress.json` with the Monitor tool — a local read every 30 s, no model turn,
-   surfacing only **state changes**: `started` once the thread id is known, every fifth minute
-   of `elapsed_s`, the stall advisory when `last_event_s_ago` passes 120, and the terminal status.
-   That is about four notifications per ten-minute review, and the loop **exits on its own** when
-   `status` leaves `running` — or when the file has been unreadable for three polls, a full
-   60 s (below). The
-   Monitor is armed with **`persistent: true`** — the adapter owns
-   no total timeout, and a watcher that dies at the tool's default five minutes would go silent
-   before the example above ends — and its returned task id is kept for step 3:
-
-   ```bash
-   P='<progressFile from the alloc record of this dispatch, pasted literally>'; seen=; mark=0; stalled=0; miss=0
-   while :; do
-     if [ -f "$P" ] && r=$(node -e 'const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (j.protocol !== 1 || !["running", "done", "failed"].includes(j.status)) process.exit(1); console.log([j.status, j.threadId ?? "", j.elapsed_s ?? 0, j.last_event_s_ago ?? ""].join("|"))' "$P" 2>/dev/null) && [ -n "$r" ]; then
-       miss=0; IFS='|' read -r st id el age <<< "$r"
-       [ -z "$seen" ] && [ -n "$id" ] && { echo "started thread=$id"; seen=1; }
-       m=$(( ${el:-0} / 300 )); [ "$m" -gt "$mark" ] && { echo "t=$((m * 5))m elapsed, last event ${age:-?}s ago"; mark=$m; }
-       [ "${age:-0}" -ge 120 ] && [ "$stalled" = 0 ] && { echo "no event for ${age}s — check"; stalled=1; }
-       [ "${age:-0}" -lt 120 ] && stalled=0
-       case "$st" in done|failed) echo "$st after ${el}s"; exit 0 ;; esac
-     elif [ $((miss += 1)) -ge 3 ]; then
-       echo "progress unreadable for 60s — dispatch ended, cleaned up, or wrong path"; exit 0
-     fi
-     sleep 30
-   done
-   ```
-
-   **The watcher is bound to the file's readability, not to its own patience.** Three consecutive
-   polls without a `progress.json` that parses **and is a snapshot** — the first poll runs at
-   once and each later one after a 30 s sleep, so three misses is the 60 s the line claims (two
-   would have been 30 s: a review measured the first version cutting a slow preflight's grace in
-   half) — `protocol` 1 and a
-   `status` of `running`, `done` or `failed`; a stable `{}` or the preflight-written `starting`
-   record counts as a miss, so a wrong path that happens to hold JSON still ends the watcher (a
-   code review measured the unvalidated form polling `{}` forever) — end it with the line above,
-   which is what happens
-   after `cleanup` removes the file, when the path was pasted wrong, or when the dispatch failed at
-   preflight before writing it. Measured 2026-09-05 before this clause: seven watchers from
-   dispatches that had been cleaned up hours earlier were still polling, because the only exit was a
-   terminal `status` that a deleted file can never carry, and a context compaction had dropped the
-   task ids a **TaskStop** would have needed. Silence from a watcher must mean *running*, and only a
-   watcher that dies on its own can keep that promise.
-
-   **`P` is written literally, never as `$DIR/progress.json`.** The Monitor command runs in a shell
-   of its own, and a shell variable assigned in the alloc call does not exist there (the same rule
-   `skills/smart-commit/SKILL.md` § Step 5c states for its locator: each fence is one shell). An
-   unbound `$DIR` resolves to `/progress.json`, and a persistent watcher on that path emits nothing
-   forever — a doc review measured exactly that. The alloc record carries `progressFile` so the
-   caller has the exact string to paste; nothing derives it. **Paste it as a shell single-quoted
-   literal, and an apostrophe inside it is written `'\''`** — the rule
-   `skills/smart-commit/SKILL.md` § Step 3 already states for its `--scope` path, for the same
-   reason: the temp root is environment-chosen, a directory name may contain a quote, and a raw
-   paste then hands the Monitor an unbalanced command that never starts (a code review measured
-   it). The parsing is **structural, through `node`** — the runtime every dispatcher already
-   requires for the adapter itself — and not a `sed` over the text: `progress.json` carries the
-   child-sent `usage` object verbatim after the top-level fields, so a greedy text match on
-   `"status":` reads a key nested inside that object when the child puts one there, and a forged
-   `status:"failed"` in `usage` would have stopped the watcher while the child was still running
-   (a code review measured it). Reading the parsed object's top-level fields cannot be steered by
-   anything nested. No partial read is possible either: the rename is what makes the file whole or
-   absent. Between
-   notifications the operator can talk; asked for the current state, read `progress.json` once and
-   answer from it. A progress line, whatever it reports, is never a verdict, a probe result or a
-   `review-state.js` note: those exist only after completion status is known.
-3. **Terminate** on the background task's completion notification — that, not the Monitor, is
-   what says the run ended and with which exit code. Read the report, then `cleanup`: it removes
-   `progress.json`, and the watcher ends itself within three polls of that (the clause above), so
-   nothing is left to stop. **TaskStop** with the id kept at step 2 is the way to silence it
-   *sooner* than that minute — an option, no longer an obligation the choreography depends on,
-   which is the point: an obligation that lives only in the conversation does not survive a
-   compaction, and the seven orphans above were what its failure looked like.
-
-**Who may observe this way.** The Monitor tool delivers its notifications to the session that
-armed it: a skill that runs in the **parent** session (the `codex-code-review` family declares no
-`context` key) can prescribe this recipe and must then grant `Monitor` in its `allowed-tools` —
-`skills/watch-ci/SKILL.md` is the precedent, and `test/skills/watch-ci.test.js` pins both halves
-for it. A skill that runs under `context: fork` (`doc-review`, `test-review`) cannot receive
-those notifications and does **not** prescribe the recipe: it launches the same way and awaits the
-completion notification alone, with `progress.json` there to read on demand. § Permission carries
-the grant rule.
+2. **Wait** for the background task's completion notification. Go on with work that does not depend on the
+   review; do not poll or arm a watcher. When the user asks, or the run
+   is taking far longer than its earlier rounds, read `progressFile` once: `status`, `elapsed_s`,
+   `last_event_s_ago`, `tool`. A long silence is a reason to look again later, not proof of a hang; a run that
+   is really stuck is a blocker to report, and ending it leaves the gate **open** (completion status unknown).
+   A progress line, whatever it reports, is never a verdict, a probe result or a
+   `review-state.js` note.
+3. **Finish** on that notification, which carries the exit code: read the report, then `cleanup`.
 
 `CODEX_EXEC_TICK_MS` shortens the cadence for the fixture tests, whose runs finish in milliseconds.
 It is a test seam, not a configuration knob — § Profile is the one knob (INV-006), because it changes
@@ -427,12 +380,3 @@ and it receives nothing extra with which to perform one. `Bash(node:*)` is no di
 equivalent in effective authority to `Bash(bash:*)`, so the real boundary is the adapter's pinned
 safety flags and its class sandbox, never the grant string.
 `test/rules/codex-transport-guards.test.js` Guard 4 pins the router pair in both directions.
-
-**`Monitor` is a separate grant with a separate condition** (§ Progress). A skill whose workflow
-prescribes the Monitor recipe declares `Monitor` in `allowed-tools`, and so does every thin entry
-point through which that workflow is reached, because the entry point's frontmatter is the
-effective permission boundary when it is the one invoked — today that is `codex-code-review` and
-`codex-review`, `codex-review-fast`, `codex-review-branch`. A skill that runs under
-`context: fork` never declares it: the notifications could not reach the conversation, so the
-grant would authorize a step the skill cannot perform. `test/skills/codex-transport.test.js` pins
-the four grants and the absence of a `context` key beside them.

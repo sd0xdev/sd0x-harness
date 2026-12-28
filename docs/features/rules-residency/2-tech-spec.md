@@ -108,19 +108,20 @@ plugin-managed `rules/*.md` (every `*-project.md` excluded — see item 7):
 |---|---|
 | First or rotated Codex dispatch | independent-dispatch contract |
 | First review report, or any blocking verdict | review-loop contract |
-| Finding/edit outside frozen baseline; uncertain scope | scope contract |
+| Finding/edit outside frozen baseline; uncertain scope; deferring or excepting a blocking finding | scope contract |
 | Repeated failed rounds; no-progress evidence | stall-diagnosis contract |
 | Git mutation intent | push/git authorization contract |
-| Test or AC work | testing contract |
+| Test or AC work; a page behaves differently | testing contract |
 | Splitting a feature document; claiming a line-budget exemption the resident list does not settle; relying on a comment-block exemption or changing the comment-block checker | documentation contract (pruning and merging need only the resident core) |
+| Before the first edit of a task that goes on to a commit, push or Draft PR, names a ticket, or that the user limits; an automatic commit | task contract |
 | Interpreting, auditing or editing a `*-project.md` override | override resolution contract (`rules/override-contract.md`) |
 
 Each row names its canonical file in the residency manifest. The instruction is an actual Read of
 that file as the first step, and a failed Read stops the governed action (FR-6) — the shape
 `rules/codex-invocation.md` already uses for the Codex prompt contract ([0-feasibility-study.md](./0-feasibility-study.md)
 § 7, Q1-C). Skills make the same Read their first step, pinned by routing tests. The table ships
-as § Contract Triggers in `CLAUDE.template.md` and this repository's `CLAUDE.md`, followed by the
-placement rule (§ 3.5). Its `skills/…` paths exist only inside the plugin install, so they resolve
+as § Contract Triggers in `CLAUDE.template.md` and this repository's `CLAUDE.md`; only the latter
+follows it with the placement rule (§ 3.5). Its `skills/…` paths exist only inside the plugin install, so they resolve
 against the plugin root that the `namespace-hint` SessionStart hook prints as `Plugin root:` (matcher
 `startup|clear|compact`; a resumed transcript already carries the line). Where no such line is in
 context, the template names a fallback: the directory holding `skills/push-ci/SKILL.md` under
@@ -172,12 +173,13 @@ Anchor rule and a behavioural Read, and an independent carrier only where the op
 | Content | Destination |
 |---|---|
 | Review fallback, rotation, stall/cap diagnostics | `skills/codex-code-review/references/` |
-| Override resolution tables (`auto-loop.md` § Override Contract, `testing.md` and `git-workflow.md` § Project Customization) | `rules/override-contract.md`, one canonical path-scoped rule (`paths: [".claude/rules/*-project.md"]`) that `/install-rules` installs beside the user-owned files. Each parent keeps its heading as a live stub with the compact core — Anchor-first; the closed list of 16 shipped settings and the one section replacement; an exact parent heading is a replacement; an unknown heading fails closed to Default and is reported; user files are never edited — and a Read pointer, so links from installed `*-project.md` files keep resolving |
+| Override resolution tables (`auto-loop.md` § Override Contract, `testing.md` and `git-workflow.md` § Project Customization) | `rules/override-contract.md`, one canonical path-scoped rule (`paths: [".claude/rules/*-project.md"]`) that `/install-rules` installs beside the user-owned files. Each parent keeps its heading as a live stub with the compact core — Anchor-first; the closed list of shipped settings and the one section replacement (`rules/override-contract.md` counts them); an exact parent heading is a replacement; an unknown heading fails closed to Default and is reported; user files are never edited — and a Read pointer, so links from installed `*-project.md` files keep resolving |
 | Push authorization topology (the 7,493-char line + Efficacy narrative) and the § Proactive Offer / Goal mode procedure | `skills/push-ci/references/authorization-contract.md`, loaded by every git-mutating skill (§ 6) |
 | Scope field normalization, gate derivation, breaker counters, dispositions | `skills/codex-code-review/references/scope-contract.md` |
 | Evidence priority, exception gates and caps, Adequacy Gate sentinels, pre-PR execution (non-anchor rows) | `skills/test-review/references/testing-contract.md`, read first by `/test-review` and before `/pre-pr-audit`'s exception checks. The test pyramid (a `testing-project.md` section-replacement target), the conventions (cited throughout the repo) and the three Anchor domain rows stay in `rules/testing.md` |
 | Split procedure, functional-document exemption rationale, comment-block counting, exemptions and checker wiring | `skills/doc-review/references/documentation-contract.md`, read first by `/doc-review`. The numbering tables, the size-limit core with its prune/merge/split order, and the comment thresholds stay in `rules/docs-numbering.md` and `rules/docs-writing.md` |
-| Context thresholds, lesson-log format | on-demand references |
+| Context thresholds | Removed 2026-12-27: the harness compacts by itself |
+| Lesson-log format | Stays resident, in short form, in `rules/self-improvement.md` |
 | Historical rationale and measurements | `docs/features/…` records |
 
 Not moved: anything inside a `*-project.md`, including its comments and customization guidance.
@@ -199,7 +201,7 @@ scope contract; duplicate anchor restatements in `CLAUDE.md` reduced to the sing
   both, and a path-scoped override is in none of the three
   ([1-requirements.md](./1-requirements.md) § 7). The 50,000 target is the maintainer's
   2026-09-25 decision (requirements § 9).
-- **Placement rule** (resident, one paragraph): new policy lands on-demand by default; promotion
+- **Placement rule** (one paragraph, resident in this repository's `CLAUDE.md` only since 2026-12-27: it speaks to whoever maintains the plugin): new policy lands on-demand by default; promotion
   to residency requires either pre-activation necessity (needed before task type is knowable) or
   an irreversible/security/attribution/secret/gate-supremacy failure mode that cannot wait for a
   reference load. Over-budget additions must displace or compress. A genuinely new Anchor takes a

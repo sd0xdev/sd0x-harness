@@ -31,7 +31,7 @@ const STEERING = /prefer\s+`?(independent|affected)|should be (independent|affec
 
 test('step 1 when collecting metadata → the baseline is frozen once and BASE_BRANCH resolution is total', () => {
   assert.match(skill, /\*\*Scope baseline \(frozen here\)\.\*\*/, 'Step 1 must own the freeze');
-  assert.match(skill, /git ls-files --others --exclude-standard/, 'untracked files join the baseline');
+  assert.match(skill, /\| Fast \/ Full \| The uncommitted paths \|/, 'staged, unstaged and untracked files join the baseline');
   // The branch baseline is still measured from the merge base — but the ref never reaches a shell.
   // It is resolved once, single-quoted, verified to be an object id, and only that id travels
   // (review 2026-09-04: a valid ref may contain `;` or backticks, and placeholders bind textually,
@@ -40,7 +40,7 @@ test('step 1 when collecting metadata → the baseline is frozen once and BASE_B
     'the base is resolved from a single-quoted ref, not an interpolated one');
   assert.match(skill, /\*\*verify the result is 40 hex characters\*\*/i,
     'and the result is verified to be an object id before use');
-  assert.match(skill, /git diff --name-only \$MERGE_BASE/,
+  assert.match(skill, /git diff --name-only --no-renames \$MERGE_BASE HEAD/,
     'branch baseline diffs against that resolved merge base');
   assert.doesNotMatch(skill, /merge-base \$\{BASE_BRANCH\}|merge-base "\$\{BASE_BRANCH\}"/,
     'no site may recompute the base from the raw ref');

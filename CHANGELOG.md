@@ -11,6 +11,68 @@ the steps a consumer has to take — so the release workflow appends a version's
 file, when it has one, to that version's GitHub release body
 (`.github/scripts/changelog-section.js`). The file also ships in the npm package.
 
+## 5.6.0 — ordinary tasks deliver themselves
+
+Ask for a change in plain words and it runs to its end without a `/goal`, a start command or a commit
+menu. Where it ends is yours to choose, for one task or for the repository's tasks from now on; just
+say it:
+
+| Endpoint | The task ends when | Pushes to your Git remote |
+|----------|--------------------|---------------------|
+| Local verification (nothing chosen) | The change is in your work tree and every required check has passed | No |
+| Local commit | It is also committed on a task branch | No |
+| Draft PR and CI | It is also pushed, in one Draft PR, and CI has passed for that commit | Yes |
+
+**Before you choose Draft PR**: it sends the changes and their commit history to your remote, where people with
+access can read them, and it can trigger CI, automations and notifications that cost money. It never pushes a
+protected branch, force-pushes, marks a PR ready, merges, releases or deploys. Ask what is set, narrow
+it or withdraw it at any time; "just look", "do not commit" and "do not push" apply at once. What was
+already pushed stays pushed.
+
+| Situation | Before | From 5.6.0 |
+|-----------|--------|------------|
+| An ordinary task with nothing chosen | One question about automatic commits, then a commit menu | No question, and no start notice on a clean work tree. Work ends checked in your work tree, and the report says so. An offer to commit or open a PR is off by default; `on` or `commit-only` under `## Offer Mode` brings it back, where the branch allows it |
+| Pushing and opening a Draft PR unasked | Only under a `/goal` you set | Also for an ordinary task, once **you** chose Draft PR |
+| "Commit it" after a task | A second approval of the commit plan | The plan is printed and run. Protected branches, force pushes and judgement calls still ask |
+| Jira | Asked once per task when connected | Never raised. A key you give names the branch; an issue is created only when you ask, after you approve the preview |
+| Work tree already dirty | A question about where to work | Works in place, leaves your earlier changes alone, commits nothing on its own |
+| What an ordinary task reads first | The task contract, before every first edit, and a longer project file | Neither the contract nor a task record, unless the task goes on to a commit, a push or a Draft PR, names a ticket, or you limit it. Ask for a Draft PR only after an ordinary task has ended, and the push asks for your approval once. The project template is shorter, and the rules on context and lessons keep only what binds |
+| While a review runs | A watcher reported each change of state | Claude waits for it to finish and looks into it when you ask or it seems stuck. What it tells you on the way is its own judgement; failures, skipped checks, risks and decisions are always reported |
+| A staged change your work tree has since undone or replaced | Left out of a code or security review, or its staged text not shown, though the next `git commit` would record it | Listed, and both versions are read. Tests still run on the work tree only, and a pass is not withdrawn when only the index changes afterwards |
+| A task's end | Declared | Checked: `completed` needs the evidence for its endpoint; a Draft PR task without passing CI for its commit ends `partial` |
+| Something only you know, such as what another system accepts | Could be settled by a common choice and handed over as finished | Looked up first, then asked once, together, while the rest goes on. A guess goes out only when no answer can be had, marked not confirmed |
+| Review rounds after a compaction or a new reviewer thread | Counted from memory | Each finished Codex gate review files its own round, the batches of one document plan together one (a fallback reviewer's is counted when its verdict is noted), kept per change by `review-state.js loop`, stalls and failed adjustments included |
+| A change to what people do on a page | Any test counted | Needs a re-runnable test that drives the page, with one failure and the recovery; if nothing can drive it, the gap is stated |
+
+Unchanged: `/goal`, every review and check, the round caps, and the other approvals.
+
+### Upgrading from an earlier 5.x
+
+1. Update the plugin, then run `/install-rules --all`. Tasks run their delivery commands from the plugin itself, so an
+   old or partial script copy in the project does not stop them. A commit is the exception: it needs four scripts in the
+   project's `.claude/scripts/`. A full `/project-setup` now installs them; if you have not run it from this version, run
+   `/install-scripts --skill smart-commit`, which skips what you already have, and commit the result. No git hook is installed. The plugin's hooks read the review state with the plugin's own script; other skills can still use those copies first, and `/install-scripts` keeps any copy that differs. Preview with `/install-scripts --all
+   --dry-run`, back up what you edited, then run `/install-scripts --all --force`, which replaces without
+   merging. `node .claude/scripts/review-state.js delivery --format=json` must answer; an old copy does
+   not know the command. Then compare your `.claude/CLAUDE.md` with the plugin's `CLAUDE.template.md` by hand,
+   keeping your own edits: the installer does not touch it beyond rule references. Development Rule 4 now lists
+   "Task publish" beside "Goal publish", and § Contract Triggers reads the task contract only before a task that goes on to a commit, push or Draft PR, names a ticket, or that you
+   limit; the second paragraph now lets Claude ask you for a fact only you have. With the old Rule 4,
+   the Draft PR endpoint contradicts your project's own instructions. The template also lost its test tables, skill
+   discovery, footguns and the repeated notes on what is yours to decide. You can delete the same sections from
+   your copy, but keep anything your team added.
+2. **Nothing is widened for you.** If you had adopted automatic commits, ordinary tasks still commit
+   locally and still never push; Goal publish still needs your `/goal`. Once you choose an endpoint for the repository,
+   a `/goal` goes no further than it. If you declined or never
+   answered, tasks end in your work tree.
+3. `off` on its own line under `## Auto Commit` or `## Goal Publish` in `git-workflow-project.md` still
+   limits everyone, and now also limits ordinary tasks. `on` and `draft` there grant nothing by themselves.
+4. Ask "what is set here?" to see your choice. Say "stop committing here" to go back to local
+   verification, or "never push here" to stop automatic pushes while keeping any local commits you had
+   already allowed. The choice is kept per user, outside the repository. 5.5 and earlier do not read it:
+   they ask again, and a `/goal` there may commit even where you had said not to. If you go back and want
+   that held, put `off` under `## Goal Commit` in `git-workflow-project.md`.
+
 ## 5.5.0 — fewer rules to read on ordinary work
 
 Claude makes more ordinary decisions itself, and long contracts are read only when they apply. What

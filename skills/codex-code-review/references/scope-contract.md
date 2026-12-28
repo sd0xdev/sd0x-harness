@@ -29,8 +29,8 @@ frozen list; no path may recompute it.
 
 | Variant | Baseline set |
 |---------|-------------|
-| `/codex-review-fast`, `/codex-review` | `git diff --name-only HEAD` ∪ untracked (`git ls-files --others --exclude-standard`) |
-| `/codex-review-branch` (incl. `--dual`) | `git diff --name-only $MERGE_BASE` ∪ the same uncommitted + untracked set — the id `codex-code-review` § Resolving the Branch base resolves once |
+| `/codex-review-fast`, `/codex-review` | The uncommitted paths, as `codex-code-review` § Step 1 collects them: staged, unstaged and untracked |
+| `/codex-review-branch` (incl. `--dual`) | `git diff --name-only --no-renames $MERGE_BASE HEAD` ∪ the same uncommitted paths — the id `codex-code-review` § Resolving the Branch base resolves once |
 
 `${BASE_BRANCH}` resolution: explicit argument first; else `git symbolic-ref --short
 refs/remotes/origin/HEAD`; else `origin/main` — each candidate verified with `git rev-parse
@@ -154,7 +154,7 @@ at depth.
 
 Emitted at column 0
 with the field order fixed, greppable in reports and transcripts — **no TTL, no hook parsing, no
-persistence**. The durable record is the review report and the conversation; every same-task
+persistence**. The durable record is the review report and the conversation; a same-thread
 re-review prompt carries the currently valid dispositions, and `/codex-review-branch` re-finds
 what is still true when it reviews at depth. Records must never contain secrets, tokens, or
 passwords (Anchor Register #2).
@@ -196,7 +196,7 @@ not inherit the old authorization.
 **Creating a disposition does not close the standing verdict.** The earlier `⛔ Blocked` report
 and its fail note remain the current gate record (the gate verdict is the reviewer's report —
 @rules/auto-loop.md); the model must not re-read an old Blocked as Ready or note a pass directly.
-It must re-run review (`--continue` or an explicit re-dispatch) carrying the disposition list, and
+It must re-run review: `--continue` carries the disposition list, a rotated or fallback dispatch does not and is reconciled after its report, and
 only a fresh reviewer verdict deriving to `Ready × NONE` may be noted as pass.
 
 ## Helper-Sweep Ban (precise)
@@ -227,7 +227,7 @@ files); it has **no reclassifying force** over findings already on the table:
 
 | Remaining finding | Disposition |
 |-------------------|-------------|
-| Independently out-of-scope (complete negative evidence) | `[OUT_OF_SCOPE_DEFERRED]`, per the behavior table |
+| Independently out-of-scope (complete negative evidence) | Per the behavior table: non-critical is `[OUT_OF_SCOPE_DEFERRED]`; critical without a valid `[USER_SKIPPED]` keeps the gate `⛔ Blocked` — human exit E1 |
 | in-scope (incl. `uncertain`) ∧ **owed**: `fix_obligation=mandatory` ∧ ≥ blocking | **Must not be deferred**: the gate stays `⛔ Blocked` — human exit E2; the trigger itself is the signal that the fix footprint no longer matches the task (often `ARCHITECTURE`, but E2 stands on its own enumeration and needs no prior classification) |
 | in-scope ∧ ≥ blocking ∧ `fix_obligation=deferred` | `[OPPORTUNISTIC_DEFERRED]` with `reason=breaker`; **does not block** and does not reach E2 — a proven candidate the change never owed is not evidence that the fix footprint outgrew the task, which is the only thing E2 decides |
 | in-scope ∧ sub-threshold | Stays in the report; owes nothing further |
@@ -274,8 +274,8 @@ source independently proves it) and the prompt field contract live in
   `deferred` candidate remaining is **not** an E2 trigger: the change never owed it, so it is no
   evidence the footprint outgrew the task.
 
-These two, together with the exits `rules/auto-loop.md` enumerates, form the closed list of human
-exits (root `CLAUDE.md` states the union).
+These two, the exits `rules/auto-loop.md` enumerates and the question for what only the user can say
+form the closed list of human exits (root `CLAUDE.md` states the union).
 
 ## Anchor Compatibility (inherited Register hits — resolution step 0)
 

@@ -27,7 +27,7 @@ const frontmatter = (file) => {
 const agents = readdirSync(AGENT_DIR).filter((f) => f.endsWith('.md')).sort();
 
 test('A1: every agent declares the project default model and effort', () => {
-  // rules/auto-loop.md § Review Dispatch states the default; this is what keeps the file and
+  // CLAUDE.md § Development Rules states the default; this is what keeps the file and
   // the rule from drifting apart. Reviewing is the workload that pays for depth, and an agent
   // that quietly ran at a lower tier would still emit a report that reads like a real review.
   assert.ok(agents.length >= 15, `expected the agent set, found ${agents.length}`);
@@ -65,12 +65,12 @@ test('A1c: the parser reads declarations, not the agent body', () => {
   assert.ok(!m[1].includes('sonnet'), 'and must not be inside the frontmatter slice at all');
 });
 
-test('A1d: rules/auto-loop.md states the same default this test enforces', () => {
+test('A1d: CLAUDE.md states the same default this test enforces', () => {
   // A test and a rule that disagree is worse than either alone: the rule is what a model
   // reads, the test is what fails. Both directions are asserted so neither can drift alone.
-  const rule = readFileSync(resolve(__dirname, '../../rules/auto-loop.md'), 'utf8');
+  const rule = readFileSync(resolve(__dirname, '../../CLAUDE.md'), 'utf8');
   assert.match(rule, /`model: opus` and `effort: high`/,
-    'rules/auto-loop.md § Review Dispatch must state the agent default verbatim');
+    'CLAUDE.md § Development Rules must state the agent default verbatim');
   assert.match(rule, /test\/agents\/frontmatter\.test\.js/,
     'and must name this file as what pins it');
   // Negative control: the search must be able to fail.

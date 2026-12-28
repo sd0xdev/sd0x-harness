@@ -8,6 +8,24 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd)}"
 echo "Plugin root: $PLUGIN_ROOT"
 echo "Contract paths (skills/…) named in CLAUDE.md and .claude/rules/ resolve under it"
+# Printed here because a project that only loads the plugin has no CLAUDE.md or rules to say it.
+echo "Give people a result they can understand and use right away. You choose how, not what it must do"
+echo "Look it up. If only the user knows, ask once, early, and keep working. No guess or default will do"
+echo "A page that behaves differently keeps a re-runnable test: main path, one failure, recovery"
+# The task contract is for work that goes on to a commit or a PR. A recorded choice sends every task
+# there; without one, or with an unreadable one, only a request that says so.
+FACT=$(node "$PLUGIN_ROOT/scripts/review-state.js" delivery --format=fact 2>/dev/null) || FACT=""
+DELIVERY=$(printf '%s' "$FACT" | sed -n 's/^\[DELIVERY\] delivery=\([a-z-]*\) .*/\1/p')
+# A running task the user kept short says nothing about the next one: that starts from the repository's choice.
+case "$DELIVERY" in
+  verify)
+    DELIVERY=$(printf '%s' "$FACT" | sed -n 's/^\[DELIVERY\] .* repo=\([a-z-]*\)(.*/\1, once the running task ends/p') ;;
+esac
+case "$DELIVERY" in
+  commit*|draft-pr*) echo "Delivery: $DELIVERY" ;;
+  *) echo "Only if the user asks for a commit, push or Draft PR, names a ticket or limits the task:" ;;
+esac
+echo "  before the first edit Read skills/smart-commit/references/task-contract.md"
 
 # The runner is printed as a runnable, single-quoted path: a project that installed the plugin has no
 # scripts/run-skill.sh of its own, and an install path may hold a space or a quote.

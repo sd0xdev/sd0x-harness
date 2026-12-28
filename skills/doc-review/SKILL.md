@@ -61,8 +61,7 @@ drops is a file nothing reviewed. A path staged in one version and left in anoth
 
 The scripts this workflow names are the plugin's own, whatever the project keeps under `scripts/`: run
 them from the plugin root (`"${CLAUDE_PLUGIN_ROOT}/scripts/…"`; `scripts/…` only in the plugin's source
-checkout without the plugin loaded), with `--root` at the project. Two differ: the Step 5 checker takes
-its installed copy first, then the plugin's, and `scripts/lib/review-dispatch.js` (Step 4) is a module —
+checkout without the plugin loaded), with `--root` at the project. One differs: `scripts/lib/review-dispatch.js` (Step 4) is a module —
 `require` it from the plugin root and call `decide(...)`; run as a command it prints nothing.
 
 ```bash
@@ -90,7 +89,7 @@ fallback dispatch below names `scripts/lib/review-dispatch.js` and `scripts/vali
 as steps of this workflow, and a named step should not stall on a permission prompt mid-review. The
 earlier deliberate omission protected against *unnamed* `node` invocations riding a review's grant;
 the boundary is now behavioural — this workflow invokes `node` only for the scripts its steps name
-(the link check, the profile resolver, the dispatch decision, the sentinel validator, the state note).
+(the link check, the profile resolver, the reviewer dispatch, the dispatch decision, the sentinel validator, the state script).
 **Advisory input, not a gate**: it always exits 0, and its output is fed to the reviewer as
 *findings already established* so the LLM does not spend a pass rediscovering them. `markdownlint`
 does not resolve links, so nothing else answers this.
@@ -124,17 +123,17 @@ Three things this step decides, and none of them is negotiable afterwards:
   earn one is never assembled, so there is no mismatch to detect afterwards and nothing to poison.
 - **Escalation is one-way and per file.** One file escalating raises that file's questions and the
   batch's shared dimensions; it never withdraws another file's `record-diff` exemption.
-- **An over-budget plan splits loudly.** Say which batches were produced and why, then dispatch each.
+- **An over-budget plan splits.** Dispatch every batch.
   Never claim one dispatch you did not make, and never drop a file to fit.
 
 ### Step 4: Codex Review, One Dispatch Per Batch
 
-**First review**: dispatch per `@skills/codex-code-review/references/codex-transport.md` § Start with the doc review prompt. See `references/codex-prompt-doc.md`.
+**First review**: dispatch per `@skills/codex-code-review/references/codex-transport.md` § Start and § Gate rounds (`doc_review`, `:new` only on the request's first gate review) with the doc review prompt. See `references/codex-prompt-doc.md`.
 
 
 **Save the returned `threadId`** — one per batch.
 
-**Loop review**: dispatch per § Resume with the re-review template. See `references/review-loop-doc.md` — its Loop Rules carry the thread-rotation clause (central contract).
+**Loop review**: dispatch per § Resume and § Gate rounds with the re-review template. See `references/review-loop-doc.md` — its Loop Rules carry the thread-rotation clause (central contract).
 
 **`codex_fail` → fallback carries the gate** (adapter **exit 1** only — `@skills/codex-code-review/references/codex-transport.md` § Completion state machine: a pending or unknown completion keeps the gate **open** with no fallback, exit 2 is a configuration error, and an `alloc`/`cleanup` failure is a lifecycle error) (`@rules/auto-loop.md` § Review Dispatch): decide via `scripts/lib/review-dispatch.js` (`contract:'doc'`), record `[REVIEWER_FALLBACK] plane=doc_review from=codex to=contract-neutral-reviewer reason=<…> | <ISO8601>` (sticky for this change), dispatch `contract-neutral-reviewer` via Task with `references/codex-prompt-doc.md` as the governing template — batch manifest, profiles and frozen file list included (P3 = one retry on a fresh instance) — and validate the raw report with `node scripts/validate-family-sentinel.js doc` before adopting the verdict (exactly one of `✅ Mergeable` / `⛔ Needs revision`, no foreign terminal). Fallback agents are stateless, so each loop round is a fresh dispatch. Carriers exhausted → no gate sentinel, behaviour-layer `⚠️ Need Human`, nothing noted.
 
@@ -143,7 +142,7 @@ file list, each file's profile, and what that profile says to read.
 
 ### Step 5: Consolidate Output
 
-Organize results into rating table + severity-grouped findings + gate. One gate for the plan: a batch
+The reports hold the ratings and findings. One gate for the plan: a batch
 that comes back `⛔ Needs revision` blocks the plan.
 
 **The conjunction is behaviour-layer, and the state slot cannot hold it.** The reminder state
@@ -151,16 +150,18 @@ that comes back `⛔ Needs revision` blocks the plan.
 write wins, whatever an earlier batch said. Hold the conjunction yourself: fix and re-dispatch
 every blocked batch (`references/review-loop-doc.md` § Loop Rules), and call the plan Mergeable
 only when the **latest** dispatch of every batch passed — never because the final dispatch
-happened to. Then self-note the plan's verdict once, not per batch:
+happened to. Then self-note the plan's verdict once, not per batch — run the **one** `note` line that applies:
 
 ```bash
-CHECKER=".claude/scripts/review-state.js"                                            # installed copy
-[ -f "$CHECKER" ] || CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"          # the plugin's own
+CHECKER="${CLAUDE_PLUGIN_ROOT}/scripts/review-state.js"                               # the plugin's own
+[ -f "$CHECKER" ] || CHECKER=".claude/scripts/review-state.js"                        # installed copy
 [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"                                # source checkout, plugin not loaded
-node "$CHECKER" note doc_review pass   # every batch's latest dispatch passed
-node "$CHECKER" note doc_review fail   # any batch still blocked — increments the rounds count
+node "$CHECKER" note doc_review pass --report <report file>   # every batch's latest dispatch passed
+node "$CHECKER" note doc_review fail --report <report file> --open '<file>|<canonical issue>'   # any batch still blocked — one --open per finding that still blocks
 ```
 
+`--report` is any report of the plan's latest round (`@skills/codex-code-review/references/codex-transport.md` § Gate rounds);
+leave it out when every batch ran on a fallback reviewer.
 The note is the declared-provenance record the reminder hooks read; it is advisory and binds to the
 current tree digest (a later doc edit re-opens the plane by construction). Record a verdict only after the gate has run and its result has been established for
 the current change. If recording fails, the report still stands; reminders, Git offers, and automatic
@@ -186,7 +187,7 @@ Resolved by `scripts/resolve-review-profile.js`, never chosen by hand at dispatc
 | `record-diff` | Design / work / history record | Changed hunks | Is the edit internally coherent and correctly marked as a record? **No code-alignment obligation** |
 | `executable` | Instruction surfaces (`skills/**`, `rules/**`) | Changed sections + the file's own contract | Does the instruction still execute? Any conflicting directive? |
 
-New (untracked) files are read whole under any profile — every line is new.
+New files (untracked, or staged and not in `HEAD`) are read whole under any profile — every line is new.
 
 The profile narrows what the reviewer **reads**, never **whether** review runs, and no resolver
 outcome auto-passes anything (Anchor Register #5, #6). Contract and escalation table:
@@ -248,13 +249,13 @@ What counts as 🔴 is pinned in `references/codex-prompt-doc.md § Severity Cal
 
 ```
 Input: /codex-review-doc docs/features/xxx/2-tech-spec.md
-Action: Link check → resolve profile → Codex doc prompt scoped to the changed sections → Rating table + Findings + Gate
+Action: Link check → resolve profile → Codex doc prompt scoped to the changed sections → Findings + Gate
 
 Input: /codex-review-doc
-Action: Collect every changed .md → link check → one plan, one batch, one dispatch → Rating table + Gate
+Action: Collect every changed .md → link check → one plan, one batch, one dispatch → Findings + Gate
 
 Input: /codex-review-doc (a 25-file feature folder)
-Action: Resolver splits the plan loudly into batches, each within budget → one dispatch per batch → one consolidated gate
+Action: Resolver splits the plan into batches, each within budget → one dispatch per batch → one consolidated gate
 
 Input: Review this tech spec for me
 Action: /review-spec → Check completeness/feasibility/risks → Output Gate

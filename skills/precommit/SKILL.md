@@ -69,7 +69,8 @@ For Node.js projects, auto-detect package manager from lockfile.
 | build | `build` | Skip with note |
 | test | `test:ci` → `test` → `test:fast` → `test:unit` | Skip with note |
 
-After lint:fix completes, run `git diff --name-only` to capture auto-fixed files.
+After lint:fix completes, run `git diff --name-only` for the files with unstaged changes after it. The list includes
+edits made before, so it does not say which files lint:fix changed.
 
 **After a conclusive fallback run, self-note the outcome** — the runner cannot see a run it did not
 perform, and the `rounds` count stays path-independent (a failure is a failure whichever engine ran
@@ -77,8 +78,8 @@ it):
 
 ```bash
 CHECKER=".claude/scripts/review-state.js"; [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"
-node "$CHECKER" note precommit pass   # every executed check passed
-node "$CHECKER" note precommit fail   # the checks ran and at least one failed
+node "$CHECKER" note precommit pass   # at least one check ran, all that ran passed, no required tool was unavailable
+node "$CHECKER" note precommit fail   # a check failed, or checks ran while a required tool was unavailable
 ```
 
 An **inconclusive** run (the checks could not execute at all) notes nothing — exactly like the
@@ -87,25 +88,11 @@ advisory; a failed note is reported and never fails the run.
 
 ## Output
 
+The runner's report is the evidence, so there is no table to copy out. Tell the user the outcome, and always name
+a check that failed, was skipped or could not run. When `lint:fix` ran, say which files have unstaged changes after it,
+and that the list does not tell its changes from earlier ones. A run made by hand (Step 2)
+ends with the same line the runner prints:
+
 ```markdown
-## Precommit (full)
-
-## Results
-
-| Step | Status | Notes |
-|------|--------|-------|
-| lint:fix | ✅/❌/⏭️/⛔ | ⏭️ = repo opted out (skip); ⛔ = required tool unavailable (blocks PASS) |
-| build | ✅/❌/⏭️/⛔ | same legend |
-| test | ✅/❌/⏭️/⛔ | same legend |
-
-## Changed Files (after lint:fix)
-
-- <files or "(none)">
-
-## Overall: ✅ PASS / ❌ FAIL / ⚠️ NO CHECKS RUN (no project validation executed AND no policy step failed — validation steps all skipped/unavailable, policy steps skipped or passed; fall through to Step 2, needs human if nothing runnable exists)
-
-## Checklist
-
-- [ ] All available checks pass
-- [ ] git status reviewed
+## Overall: ✅ PASS / ❌ FAIL / ⚠️ NO CHECKS RUN
 ```

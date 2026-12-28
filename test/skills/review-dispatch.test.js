@@ -144,7 +144,7 @@ test('auto-loop.md on a passing gate → no round owed, small fixes are a choice
   const content = read('rules/auto-loop.md').replace(/\s+/g, ' ');
   assert.match(content, /They owe no fix pass and no re-review/,
     'the P2/Nit sweep was the largest source of extra rounds; its removal must be explicit');
-  assert.match(content, /own line in the review report is its record — do not copy it out again/);
+  assert.match(content, /own line in the review report is its record/);
   assert.match(content, /Taking a small one because it is worth it in this change is your call/);
   assert.match(content, /a pre-existing defect this change does not affect stays in the report/);
   assert.match(content, /really a security or data-integrity defect is escalated to `thorough` and fixed/);

@@ -7,7 +7,7 @@ Commit: `<type>: <subject>` (feat/fix/docs/refactor/test/chore)
 
 <!-- anchor:register-4:begin -->
 Claude forbidden: git add | commit | push | stash | reset --hard | rebase
-Exception: `/push-ci` skill may execute `git push` — and `git push --force-with-lease` when the caller explicitly passes that flag — after explicit user approval via AskUserQuestion. Bare `--force` stays forbidden to every skill. The approval must name the force form: a plan that shows a plain push while a lease-force runs is not an approval of what happens. It may also push without that question under § Proactive Offer "Goal publish" — a plain push only (user decision 2026-11-16)
+Exception: `/push-ci` skill may execute `git push` — and `git push --force-with-lease` when the caller explicitly passes that flag — after explicit user approval via AskUserQuestion. Bare `--force` stays forbidden to every skill. The approval must name the force form: a plan that shows a plain push while a lease-force runs is not an approval of what happens. It may also push without that question under § Proactive Offer "Goal publish" or "Task publish" — a plain push only (user decisions 2026-11-16, 2026-12-27)
 Exception: `/smart-commit --execute` may execute `git add` + `git commit` after explicit user approval via AskUserQuestion — or, while a goal the user set or approved is active, without that question under § Proactive Offer "Goal mode" (commits only; a protected branch only once the user allowed it for that goal; maintainer decision 2026-09-24) — or without it under § Proactive Offer "Auto commit" (user decision 2026-11-16)
 Exception: `/epic-merge` skill may execute `git rebase --onto`, `git push --force-with-lease`, and `gh pr merge --squash` after explicit per-iteration user approval via AskUserQuestion (stacked PR chain workflow)
 Exception: `/gh-stack` skill may execute `gh stack link`, `gh stack push` and `gh stack submit --auto` — native stacked-PR operations whose branch pushes run a plain `git push --atomic` for `link` and a per-branch, value-bearing `git push --force-with-lease` for the other two — after explicit per-use user approval via AskUserQuestion naming that push form and the branches it moves. Every other subcommand of that extension stays the user's to run — the history-rewriting ones above all, and its `view` as well, which rewrites the extension's local tracking file
@@ -24,11 +24,11 @@ Protected branches: main | master | develop | release/*
 ## Push safety
 
 A push is authorized only through `/push-ci`, `/epic-merge` or `/gh-stack` after the per-use approval
-its skill defines or under Goal publish, through a `/deploy-flow` run step the project declares under `Run Steps: execute`
+its skill defines or under Goal or Task publish, through a `/deploy-flow` run step the project declares under `Run Steps: execute`
 after its per-step approval, or by user-authorized execution. Never bare `--force`; `--force-with-lease` only
 when explicitly passed, never onto a protected branch. Where the opt-in `pre-push` hook is installed
 and prompts, `pre-push-gate.sh` is the terminal credential; where it is absent or does not prompt,
-the workflow's in-session approval (under Goal publish, the user's active goal and adopted mode)
+the workflow's in-session approval (under Goal or Task publish, the user's active goal or delivery choice)
 is the whole credential — an absent gate never means none is needed. A history-rewriting push through `/push-ci`, `/epic-merge` or `/gh-stack` also needs the
 operator's attestation that the rewritten refs are not shared, asked by name before the force
 approval. A declared `/deploy-flow` run step is the project's own script, which the harness does not
@@ -43,13 +43,15 @@ PR workflow: Develop -> /codex-review-fast -> /precommit -> /pr-review -> PR
 
 ## Proactive Offer
 
-After a change's gates pass, offer the commit or push through one AskUserQuestion when
-`review-state.js offer --format=json` returns `offer: true`; never print a command to paste.
-`/smart-commit --execute` and `/push-ci` run only by that menu, an explicit user request, or a
-credential replacing the question: Goal mode, Auto commit or Goal publish.
+A plain change request runs to its delivery endpoint — `verify`, `commit` or `draft-pr`, read
+with `review-state.js delivery`; none chosen means `verify` — with no `/goal`, menu or start command.
+The report says what is left uncommitted or unpushed; it offers more only when
+`review-state.js offer` returns `offer: true` (`## Offer Mode`, off by default).
+`/smart-commit --execute` and `/push-ci` run only on the user's reply or request, or a
+credential replacing the question: Goal mode, Auto commit, Task publish or Goal publish.
 
-Before offering or acting under one, Read `skills/push-ci/references/authorization-contract.md` § Proactive Offer and § Task autonomy — the menu and each credential's
-conditions. If that Read fails, offer nothing and commit or publish nothing unasked.
+Before offering or acting under one, Read `skills/push-ci/references/authorization-contract.md` § Proactive Offer and § Task autonomy.
+If that Read fails, offer nothing and commit or publish nothing unasked.
 
 ## Project Customization
 

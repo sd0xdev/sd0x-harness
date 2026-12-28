@@ -29,7 +29,7 @@ finding you would have made in the file it omitted is the one this review exists
 changes yourself:
 
 1. Check change status: `git status`
-2. Read the diff: `git diff HEAD`, and `git diff HEAD -- <file-path>` per file
+2. Read the uncommitted change in both parts: `git diff --cached` (staged) and `git diff` (not staged); add `-- <file-path>` for one file. A file in both is two texts, and `git commit` records the staged one (`git show :<file-path>`): judge that text too, even when the work tree looks right, and say which text a finding is in. A change that is simply not staged yet is no finding for that
 3. Enumerate untracked files and read each one: `git ls-files --others --exclude-standard`
 4. Read each changed file to the end: `cat <file-path>` (chunk with `sed -n '1,200p'`, … when long)
 

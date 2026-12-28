@@ -119,6 +119,7 @@ const ALLOWED_CLAUDE_READERS = new Set([
   // scan set, and asserts nothing about command registration.
   'test/rules/contract-routing.test.js',
 
+  'test/agents/frontmatter.test.js',              // pins the agent model/effort default in Development Rules #6; asserts no command registration
   'test/skills/claude-health.test.js',             // pins claude-health S2.5, whose check #3 names `.claude/CLAUDE.md` as a detection input (R8)
   'test/skills/claude-md-coverage.test.js',        // this file — terminal-gate routing below
   'test/skills/context-management-rule.test.js',   // pins @rules/context-management.md references

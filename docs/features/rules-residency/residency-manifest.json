@@ -25,8 +25,8 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 10857,
-      "lines": 142
+      "chars": 6265,
+      "lines": 91
     },
     {
       "file": "rules/discretion.md",
@@ -39,7 +39,7 @@
       "carrier": [
         "test/rules/discretion-tiers.test.js"
       ],
-      "chars": 9310,
+      "chars": 9429,
       "lines": 78
     },
     {
@@ -60,8 +60,8 @@
         "scripts/validate-family-sentinel.js",
         "scripts/lib/review-dispatch.js"
       ],
-      "chars": 10672,
-      "lines": 85
+      "chars": 10153,
+      "lines": 83
     },
     {
       "file": "rules/git-workflow.md",
@@ -78,8 +78,8 @@
         "scripts/commit-msg-guard.sh",
         "skills/smart-commit/scripts/smart-commit-execute.sh"
       ],
-      "chars": 6709,
-      "lines": 59
+      "chars": 6896,
+      "lines": 61
     },
     {
       "file": "rules/security.md",
@@ -137,8 +137,8 @@
         "skills/orchestrate/SKILL.md"
       ],
       "carrier": [],
-      "chars": 1951,
-      "lines": 35
+      "chars": 1208,
+      "lines": 20
     },
     {
       "file": "rules/self-improvement.md",
@@ -147,8 +147,8 @@
       "justification": "A correction can arrive in any session, and the redaction rule (Register #2) must bind the first record written.",
       "detail": [],
       "carrier": [],
-      "chars": 2353,
-      "lines": 42
+      "chars": 1054,
+      "lines": 27
     },
     {
       "file": "rules/auto-loop-project.md",
@@ -175,7 +175,7 @@
       "carrier": [
         "scripts/review-state.js"
       ],
-      "chars": 4821,
+      "chars": 4891,
       "lines": 114
     }
   ]

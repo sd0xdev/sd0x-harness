@@ -107,6 +107,25 @@ sandbox と approval policy はディスパッチごとにアダプタ自身が�
 
 </details>
 
+## タスクを任せる
+
+変えたいことをそのまま伝えてください。`/goal` や開始コマンドは不要です。Claude が変更し、実際に動かして確かめ、独立したレビューを受けて指摘を直し、あなたが選んだところで止まります：
+
+| 伝え方 | タスクの終点 |
+|--------|--------------|
+| （何も言わず、以前の選択もない） | チェック済みのまま作業ツリーに残す（コミットしない） |
+| 「今後は終わったらコミットして」 | ローカルのタスクブランチにコミット |
+| 「今後は終わったら Draft PR を開いて」 | push し、Draft PR を 1 つ開き、そのコミットの CI 合格を確認 |
+
+「今後は」を「今回は」に変えると 1 つのタスクだけに適用されます。以前の選択や、5.6 より前に有効にした自動コミットは、変更するまで続きます。「push しないで」「見るだけ」はすぐに効き、現在の設定の確認や取り消しもいつでもできます。
+
+**それでもあなたに戻ってくること：**
+
+- **あなたしか知らないこと。** 相手のシステムが受け付けるファイル形式などです。依頼に書いておけば、Claude は質問せずに済みます。
+- **元からあった変更。** タスクの開始前から作業ツリーに変更がある場合は、自動でコミットしません。
+- **完了できなかった Draft PR。** push するのはこれを選んだときだけです。変更とコミット履歴をリモートに送り、CI の費用や通知を発生させることがあります。push が拒否されたとき（Claude Code 自身の権限設定で止められた場合など）や、CI の合格を確認できないときは、未完了として報告します。自分の変更が CI を失敗させた場合は、まず修正を試み、同じ PR に push し直します。
+- **元に戻しにくい操作。** 保護ブランチへの push、強制 push、マージ、リリース、デプロイは行いません。これらには別途あなたの承認が必要です。
+
 ## 使用に適したケース
 
 | 適している | 不向き |
@@ -118,27 +137,28 @@ sandbox と approval policy はディスパッチごとにアダプタ自身が�
 
 ### プラグインなしとの比較
 
-3 つのタスクを各構成 1 回ずつ、Claude Opus 5.6 と非常に詳しい仕様で実行しました。比較は 2026-12-27 に完了し、18 件の成果物のうち 6 件は前回のものです。「PM 形式の依頼」では、リスク、進捗報告、証拠、該当するレビュー手順も求めました。
+**この 3 つの小さな作業で、5.6.0 は追加の返信を一度も必要としませんでした。12 件中 11 件がすべての検査を満たし、12 件すべてに再実行できるブラウザテストが残りました。全 36 件のページは、プラグインの有無にかかわらず主な用途を果たしました。プラグインを使うと独立したレビューが加わり、所要時間は 2 倍以上になります。**
 
-| 依頼方法 | 構成 | 品質／100 | 追加の境界値チェック | 残したページテスト | そのまま納品可能 | 開発時間の合計 |
-|---|---|---:|---:|---:|---:|---:|
-| 直接依頼 | プラグインなし | 97.29 | 16/18 | 0/3 | 3/3 | 1,785 秒 |
-| 直接依頼 | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449 秒 |
-| 直接依頼 | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267 秒 |
-| PM 形式の依頼 | プラグインなし | 96.95 | 16/18 | 0/3 | 3/3 | 2,615 秒 |
-| PM 形式の依頼 | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338 秒 |
-| PM 形式の依頼 | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836 秒 |
+| 構成 | 全チェックに合格した件数 | ユーザーに必要だった返信 | 再実行できるブラウザテスト | 1 件あたりの所要時間（分） |
+|---|---:|---:|---:|---:|
+| 直接依頼 · プラグインなし | 6/6 | 0 回 | 0/6 | 3.1 |
+| 直接依頼 · 5.5.0 | 6/6 | 2 回 | 0/6 | 7.3 |
+| 直接依頼 · 5.6.0 | 6/6 | 0 回 | 6/6 | 6.7 |
+| PM あり · プラグインなし | 6/6 | 0 回 | 0/6 | 3.5 |
+| PM あり · 5.5.0 | 6/6 | 0 回 | 0/6 | 7.2 |
+| PM あり · 5.6.0 | 5/6 | 0 回 | 6/6 | 8.0 |
 
-\* うち 1 件は最初の受け入れで完全には採点できませんでした。この平均には、18 件すべてに行ったより厳しい再検証の結果を使っています。再検証では、この 1 件の Chrome テスト 2 件がスキップされました。品質スコアは完成品の実行速度とメモリ使用量を含みます。それらを除くと、6 構成とも約 99.49 です。ページテストの列は、プロジェクトに残したテストを数えています。再検証では、PM 形式の 5.4.0 でも Chrome テスト 13 件がスキップされました。
+「直接依頼」は、あなたが Claude に依頼する形です。「PM あり」は、調整役の Codex が質問に対応し、成果物を確認して受け入れる形です。返信として数えたのは、それがないと作業を進められないものだけです。進捗の報告や任意の提案は情報であり、対応は必要ありません。
 
-- **プラグインなしで十分なのは？** 仕様が明確で、結果を自分で確認し、見落としがあっても簡単に直せる場合です。通常の機能の仕上がりはほぼ同じで、時間は短く済みました。
-- **レビューに費用をかける価値があるのは？** 珍しいが正しい入力が重要な場合や、ほかの人がコードを保守する場合です。プラグインありの構成は追加の境界値チェックをすべて通過し、なしの 2 構成はそれぞれ 2 件を落としました。5.5.0 の開発時間は約 1.8 倍でした。
-- **自分で PM をすれば、差はもう小さい？** 今回、詳しい仕様から作った通常の機能は近い仕上がりでした。しかし同じ PM 形式の依頼でも、境界値チェックと残したページテストには差があり、差は注意力だけだとは言えません。人間の PM との比較も、注意力の測定も行っていません。プラグインがリマインドや追跡の一部を引き受ける可能性はありますが、どれだけ節約できるかは分かりません。
-- **悪くなった点は？** 直接依頼の 5.5.0 は、モデルによる別のブラインド評価で最下位でした。100 点満点で 78.7、プラグインなしは 82.3、5.4.0 は 83.3 です。たとえばあるタスクでは、長い車名があると狭い画面でページ全体が横にスクロールしました。5.4.0 は 1 つのタスクを、コードレビューが通らないまま納品しました。
+- **返信**：5.5.0 で増えた 2 回は、作業が終わった後に出たコミットの選択メニューへの回答です。必要な情報が欠けていたときは、どの構成でも返信が 1 回必要で、違いはその時期でした。別の作業では、模擬の店が受け付けるファイル形式を伝えていませんでした。5.6.0 は 2 回とも先に質問し、ファイルは取り込めました。PM ありのプラグインなしと 5.5.0 は質問せずに納品し、取り込みに失敗してやり直しになりました。
+- **品質**：検査を 1 つ満たさなかったのは、PM ありの 5.6.0 のページ 1 件で、時間の単位を示していませんでした。使いやすさについて、Fable 5.2 は 5.6.0 を 5.5.0 と比べ、直接依頼では 100 点満点で約 6 点高く、PM ありでは約 6 点低く評価しました。同じバージョンで作り直しただけでも評価は同じくらい動いたため、改善したとも、何が原因だったとも言えません。
+- **コスト**：増えた時間にはレビューが含まれます。レビューは 5.6.0 の 12 件のうち 8 件を、納品前に修正へ差し戻しました。それで防げた不具合の数は測定していません。
 
-今回の PM はローカルの仕組みです。似た進め方を試すなら [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) があります。1 つの Codex 会話で、複数の Claude Code セッションの目標と受け入れを管理します。任意のツールで、今回測定した対象ではありません。対象プロジェクトごとに本プラグインの完全なインストールが必要です（[説明](#オプションcodex-dev-team)）。
+3 種類のページ機能を 2 回ずつ、1 行につき 6 件で、すべて Claude Opus 5.6 が作りました。5.6.0 の測定に使ったのはコミット `4f34699` です。5.6.0 の 14 件（店の作業を含む）は新しく作り、比較対象の 28 件には、以前の測定で得た結果を使っています。小規模な社内テストで、ユーザー役は担当者が決められた台本に沿って務め、実際の人の所要時間は測定していません。評価も 1 つのモデルの意見なので、結果は異なることがあります。[全件の結果、評価、メッセージ、方法、制約](docs/benchmark-v5-6.md)（英語）。
 
-各 1 回の実行では因果関係を示せず、同じ結果も保証できません。[詳しい結果、方法、制約](docs/benchmark-v5-5.md)（英語）· [以前の 5.4.0 レポート](docs/benchmark-v5.md)（英語。両構成とも PM が作業を割り当て）。
+**以前の比較**（今回とは合算しません。いずれも英語）：[1 文での依頼、5.5.0](docs/benchmark-one-line.md) · [非常に詳しい仕様、5.4.0 と 5.5.0](docs/benchmark-v5-5.md) · [最初の回、5.4.0](docs/benchmark-v5.md)
+
+今回の PM はテスト用マシンの Codex で、公開されている [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) ではありません。似た分担を試すなら、このスキルをおすすめします。任意のツールで、今回は測定していません（[説明](#オプションcodex-dev-team)）。
 
 ## なぜ v5 なのか
 
@@ -151,7 +171,7 @@ sandbox と approval policy はディスパッチごとにアダプタ自身が�
 | **Claude** | 作業を計画してまとめ、レビューの時期と深さを決めます。状況に応じて既定のルールから外れることもあり、重要な場合は説明します |
 | **Codex** | 独立してレビューします。自分でプロジェクトを読み、Claude の結論は渡されません |
 | **プラグイン** | 今のファイルの内容に対して残っているチェックを追跡し、プロジェクト設定では緩められない短いルール一覧を守ります。任意で使える git フックが 2 つあり、commit と push のときに確認します。`commit-msg` は `/codex-setup init` でインストールし、`pre-push` は別途有効にします |
-| **あなた** | push、commit、merge。あなたが設定した目標やポリシーで commit や通常の push を事前に許可している場合を除き、毎回承認します。作業を止めてあなたに委ねると定められた場面も含みます |
+| **あなた** | push、commit、merge。あなたが設定した目標やポリシー、選んだタスクの終点で commit や通常の push を事前に許可している場合を除き、毎回承認します。作業を止めてあなたに委ねると定められた場面も含みます |
 
 緩められないこれらのルールを **Anchor** と呼びます。対象はセキュリティ、機密情報、データ整合性、破壊的な git 操作、必須のチェックです。一覧は `rules/discretion.md` にあり、項目を削除するとテストが失敗します。
 
@@ -172,20 +192,9 @@ sandbox と approval policy はディスパッチごとにアダプタ自身が�
 
 </details>
 
-### 5.5 の新機能：通常の作業で読むルールを削減
-
-元に戻せる低リスクの選択は、確認も逸脱記録もなしに Claude が決めます。重要な逸脱は引き続き説明します。長い contract は該当するときだけ読みます。通常の経路で読むと定められた指示テキスト（文字数）：
-
-| 通常の経路、初回ラウンド | 5.4.0 | 5.5.0 | 変化 |
-|---|---:|---:|---:|
-| `/codex-review-fast`：スコープ外・スコープ不明・延期の項目なし | 161,202 | 127,550 | −20.9% |
-| `/codex-review-doc`：分割や例外の判断なし | 83,931 | 75,124 | −10.5% |
-
-これは読むテキストの量であり、速度や品質を示すものではありません。
-
 ## アップグレード
 
-**以前の 5.x からのアップグレード**：プラグインを更新し、`/install-rules --all` を実行します。編集していないルールは更新され、自分だけが編集したルールは保持され、両方で変更されたルールは確認を求められます。`*-project.md` が書き換えられることはありません。詳細は [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)（英語）にあります。
+**以前の 5.x からのアップグレード**：プラグインを更新し、`/install-rules --all` を実行します。編集していないルールは更新され、自分だけが編集したルールは保持され、両方で変更されたルールは確認を求められます。`*-project.md` が書き換えられることはありません。詳細は [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves)（英語）にあります。
 
 **プロジェクトの `.claude/scripts/` や `.claude/hooks/` にスクリプトやフックのコピーがある場合**、`/install-rules` では更新されません。まずプレビューし（何も書き込みません）、バックアップしてから、置き換えると決めたものだけを上書きします：
 
@@ -196,21 +205,23 @@ sandbox と approval policy はディスパッチごとにアダプタ自身が�
 
 **実際に実行する前に**：`--force` は内容が異なるスクリプトをそのまま置き換え、あなたの変更は統合しません。付けても付けなくても、どちらのインストーラも廃止済みファイルを整理し、設定ファイルからその登録を外します。編集したフックでも同じです。
 
+**タスクに自動でコミットさせたい場合だけ**：コミットには、プロジェクト内に 4 つのスクリプトが必要です。通常の置き場所は `.claude/scripts/` です。5.6 の完全な `/project-setup` なら一緒に入ります。以前にセットアップした場合やプラグインだけを入れた場合など、足りないものがあれば、まず `/install-scripts --skill smart-commit --dry-run` でプレビューし、次に `--dry-run` を外して実行します。内容が異なるスクリプトは残され、一覧に表示されます。まとめて `--force` を付けず 1 つずつ対処し、結果を単独でコミットしてください。Git hook はインストールされません。終わった作業をコミットせずに残すなら、この手順は不要です。
+
 <details>
 <summary>手順の全体：プレビュー、バックアップ、上書き、確認</summary>
 
-**プロジェクト内のスクリプトと hook**：`/project-setup`、`/install-scripts`、`/install-hooks` は `.claude/scripts/` と `.claude/hooks/` にコピーを置き、skill はプラグイン本体のものよりスクリプトのコピーを優先して使います。`/install-rules` はこれらを更新せず、`/install-scripts --all` も内容が異なるファイルをスキップします。コピーがある場合：
+**プロジェクト内のスクリプトと hook**：`/project-setup`、`/install-scripts`、`/install-hooks` は `.claude/scripts/` と `.claude/hooks/` にコピーを置き、多くの skill はこのスクリプトのコピーを優先して使います。タスクの引き渡しとレビューの記録には、プラグイン本体のスクリプトを使います。`/install-rules` はこれらを更新せず、`/install-scripts --all` も内容が異なるファイルをスキップします。コピーがある場合：
 
 1. **プレビューする。** `/install-scripts --all --dry-run` の対象はコアスクリプトだけです。skill のスクリプトを個別に入れていた場合は、skill ごとに `/install-scripts --skill <name> --dry-run` も実行します。フックは `/install-hooks --all --dry-run` です。プレビューでは何も書き込まれません。
 2. **バックアップする。** `.claude/scripts/`、`.claude/hooks/`、`.claude/settings.json`、`.claude/settings.local.json` を、リポジトリの外の非公開の場所にコピーします。コミットだけに頼らないでください。`.claude/settings.local.json` は個人設定でバージョン管理に入れるものではなく、無視対象のファイルもコミットには含まれません。
 3. **置き換えると決めたものだけ上書きする。** `--force` は内容が異なるスクリプトをそのまま置き換え、あなたの変更は統合しません。1 つだけなら `/install-scripts <script> --force`、コアスクリプトすべてなら `/install-scripts --all --force`、skill のスクリプトなら `/install-scripts --skill <name> --force` を使います。`/install-hooks --all` は、内容が異なるフックを 1 つずつ確認します。
-4. **確認する。** もう一度プレビューします。異なると表示されるのは、残すと決めたファイルだけのはずです。`node .claude/scripts/review-state.js task show` は手早い追加確認になりますが、分かるのはこのスクリプト 1 つが `task` コマンドに対応していることだけです。
+4. **確認する。** もう一度プレビューします。異なると表示されるのは、残すと決めたファイルだけのはずです。`node .claude/scripts/review-state.js delivery --format=json` は手早い追加確認になりますが、分かるのはこのスクリプト 1 つが 5.6 の `delivery` コマンドに対応していることだけです。
 
 どちらのインストーラも、実際に実行すると、`--force` の有無にかかわらず、最初に決まった一覧にある廃止済みファイルを整理します。設定ファイルからそれらの登録を外し、これは編集したフックでも同じです。古い `STOP_GUARD_MODE` 設定も削除します。廃止済みのスクリプトやフックを削除するのは、インストール記録で未変更と確認できた場合だけで、それ以外のファイルは残します。インストール記録がある場合は、古いフックが作った状態ファイルも削除します。一覧にない古いファイルは探しません。
 
 </details>
 
-**あなたの `.claude/CLAUDE.md`**：インストーラが更新するのはルールの参照だけです。残りはプラグインの `CLAUDE.template.md` と見比べてください。まず § Contract Triggers を確認します。この表は以降の 5.x で項目が追加されています。
+**あなたの `.claude/CLAUDE.md`**：インストーラが更新するのはルールの参照だけです。残りはプラグインの `CLAUDE.template.md` と見比べてください。まず § Contract Triggers と Development Rules のルール 4 を確認します。どちらも以降の 5.x で変わっており、古いルール 4 のままでは、Draft PR の選択がプロジェクト自身の指示と矛盾します。
 
 <a id="なぜ-v4-なのか"></a><a id="44-の新機能"></a>
 
@@ -236,7 +247,7 @@ flowchart LR
 
 フックは**命令ではなくファクト**を報告します：リマインダーと `[AUTO_LOOP_STATE]` のファクト行（変更クラス、プレーンごとの verdict 状態）を出力し、判断はモデルが持ちます。何が blocking かは tier が決めます（`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2）。その閾値を下回る findings は記録され、追加のラウンドを開かずにループは先へ進みます。レビューを重ねても finding が閉じなくなると、ループは自己診断と 1 回の限定的な調整を行います。定められた場合はあなたに判断を委ねます。[ティア別レビュー](#機能スポットライトティア別レビュー)を参照してください。
 
-強制モードは存在しません：レビュー層のフックはすべて exit 0 で終了するリマインダーです。verdict を確立するのはレビュアーのレポートです。コードと文書の verdict は、モデルが `node .claude/scripts/review-state.js note <plane> <pass|fail>` で記録します。これは `/project-setup` がインストールするコピーです。`/precommit` の結果は `/precommit` 自身が記録します。リマインダーが消えるのは、現在のファイル内容に対して `pass` を記録したときだけです。`fail` を記録しても残り、その後に編集すると再び表示されます。note されなかった verdict も有効なままで、リマインダーが鳴り続けるだけです。リマインダーを黙らせる正直な方法は、ゲートを実行して結果を note することです。レビュー層の外のガードは効力を保ちます：pre-edit-guard は機密パスへの編集を引き続きブロックし（`jq` がある場合。無いとガードは作動しない）、インストール済みの git レベルのガードはハードなままです（commit-msg-guard は `/codex-setup init` でインストール、pre-push-gate はオプトイン）。
+強制モードは存在しません：レビュー層のフックはすべて exit 0 で終了するリマインダーです。verdict を確立するのはレビュアーのレポートです。コードと文書の verdict は、モデルがプラグイン本体の `review-state.js note <plane> <pass|fail>` で記録します。`/precommit` の結果は `/precommit` 自身が記録します。リマインダーが消えるのは、現在のファイル内容に対して `pass` を記録したときだけです。`fail` を記録しても残り、その後に編集すると再び表示されます。note されなかった verdict も有効なままで、リマインダーが鳴り続けるだけです。リマインダーを黙らせる正直な方法は、ゲートを実行して結果を note することです。レビュー層の外のガードは効力を保ちます：pre-edit-guard は機密パスへの編集を引き続きブロックし（`jq` がある場合。無いとガードは作動しない）、インストール済みの git レベルのガードはハードなままです（commit-msg-guard は `/codex-setup init` でインストール、pre-push-gate はオプトイン）。
 
 2 人目のレビューアーは `/codex-review-branch --dual` から利用でき、デフォルトでは無効です。フックと依存関係の詳細は [docs/hooks.md](docs/hooks.md) を参照してください。
 
@@ -368,7 +379,7 @@ flowchart TD
 
 **80 点で合格です。** tier の blocking 閾値を下回る findings はレビューレポートに残り、ループはそのまま `/precommit` へ進みます — 修正パスも追加のレビューラウンドも必須ではありません。対応する価値のある小さな指摘を直すかどうかはモデルが判断し、編集すれば通常どおり再レビューします。これらは次に `/codex-review-branch` で深くレビューする際に拾われます。
 
-上のラウンド上限は意図的に緩く設定されています。**上限は収束しているループと空転しているループを区別できない**からです — どちらも同じ数字で止まります。区別できるのは証拠です：finding を 1 つも閉じられないレビューラウンドが 3 回続くこと — モデルがレビューレポートから数え、通常は上限到達よりはるかに早く現れます — が下記の診断を起動します。上限は暴走用のバックストップとして残されています。
+上のラウンド上限は意図的に緩く設定されています。**上限は収束しているループと空転しているループを区別できない**からです — どちらも同じ数字で止まります。区別できるのは証拠です：finding を 1 つも閉じられないレビューラウンドが 3 回続くこと — 未解決のものをモデルが示し、`review-state.js loop` が数え、通常は上限到達よりはるかに早く現れます — が下記の診断を起動します。上限は暴走用のバックストップとして残されています。
 
 ラウンド上限は既定値で、プロジェクトの `## Max Rounds`（3〜50）で変更できます。ストールのたび、ラウンド 10 の一度きりのチェックポイント、最初の上限到達のときに、モデルは原因を診断して限定的な調整を 1 回行います。**次の場合はあなたに判断を委ねます**：同じ変更で 4 回目のストールまたは 2 回目の上限到達、セキュリティやデータ整合性の変更が上記のいずれかに達したとき、原因がアーキテクチャまたは曖昧な要件にあるとき。アーキテクチャレベルの変更、機能の削除、あなたからの停止要求は、いつでもあなたに委ねます。詳細は [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md) にあります。
 
@@ -390,7 +401,7 @@ flowchart TD
 
 ### 極小の Context 使用量
 
-新規インストールをプロジェクト値で描画した場合、プラグイン管理の起動時の中核は 5.5.0 で **49,922 文字／591 行** と計測され、`test/rules/residency-budget.test.js` が 50,000／600 以下に保ちます。何が含まれるかは [なぜ v5 なのか](#なぜ-v5-なのか) を参照してください。パス指定ルール、contract、スキル本体、エージェントは使われたときにだけ読み込まれます。
+新規インストールをプロジェクト値で描画した場合、プラグイン管理の起動時の中核は 5.6.0 で **43,075 文字／510 行** と計測され、`test/rules/residency-budget.test.js` が 50,000／600 以下に保ちます。何が含まれるかは [なぜ v5 なのか](#なぜ-v5-なのか) を参照してください。パス指定ルール、contract、スキル本体、エージェントは使われたときにだけ読み込まれます。
 
 自分のプロジェクト（あなたの `CLAUDE.md`、オーバーライド、プラグインの占める分の合計）を計測するには `/claude-health --scope budget` を実行してください。Claude Code の起動時の計上方法（2.1.281 で計測）を文字数で再現します。比較する上限はモデルに依存する推定値であり、実際のトークン数ではありません。
 
@@ -555,7 +566,7 @@ flowchart TD
 
 16 ルール + 7 フック。ルールは tier 付きの契約です：プラグイン管理の 13 のルールファイルのうち、`discretion.md` が残り 12 のすべての指示を Anchor / Default / Guidance のいずれかちょうど 1 つに解決し、ユーザー所有の 3 つのオーバーライドファイルは親ルールの下で Anchor-first に解決されます。プラグインルールのうち 9 つは起動時に、4 つは一致するファイルを読んだときに読み込まれます。詳細な手順は必要なときに読む contract にあります（[なぜ v5 なのか](#なぜ-v5-なのか)、[docs/rules.md](docs/rules.md)）。フック構成は 4 本の advisory リマインダーフックに、自動フォーマッタ 1 本とブロックするガード 2 本を加えたものです。リマインダーの役割はフックごとに異なります：Stop と post-compact フックは digest 束縛の状態（`review-state.js`）から未完了ゲートのリマインダーを描画し、prompt フックは `[AUTO_LOOP_STATE]` の事実行を、post-skill フックは固定のゲート順序行を出力し、post-compact フックはさらに git ベースラインを再注入します。レビュー層は何もブロックしません — pre-edit-guard は機密パスへの編集を引き続きブロックし（セキュリティガード、`jq` 必須 — 無いと作動しない）、pre-bash-codex-launch-guard は進捗をタスクパネルから逸らす Codex dispatch の起動をブロックし、ハードなゲートは git レベルにあります（commit-msg-guard は `/codex-setup init` でインストール、pre-push-gate はオプトイン）。
 
-**プラグインが実行するもの・接続する先。** レビュー系スキルは [Codex CLI](https://github.com/openai/codex) を呼び出し、あなた自身の Codex 設定のもとで、各レビュープロンプトと、Codex が読み取り専用 sandbox で読んだリポジトリのファイルを OpenAI に送信します。Git・CI 系スキルは `gh` を呼び出し、pull request、CI run、`gh stack` 拡張のために GitHub に接続します。push はあなたが毎回承認した後、またはあなたが設定した goal に Goal publish が適用される場合にだけ実行されます。`/deep-research` などのリサーチ系スキルは Web ページを取得します。Hooks はプラグイン同梱の shell / Node スクリプトをローカルで実行するだけで、post-edit フォーマッタが `prettier` を実行するのは、プロジェクトの `node_modules/.bin` にある場合か、プロジェクトに Prettier の設定ファイルがあり `PATH` 上に `prettier` がある場合だけです。ダウンロードを行う hook はありません。
+**プラグインが実行するもの・接続する先。** レビュー系スキルは [Codex CLI](https://github.com/openai/codex) を呼び出し、あなた自身の Codex 設定のもとで、各レビュープロンプトと、Codex が読み取り専用 sandbox で読んだリポジトリのファイルを OpenAI に送信します。Git・CI 系スキルは `gh` を呼び出し、pull request、CI run、`gh stack` 拡張のために GitHub に接続します。push が実行されるのは、あなたが毎回承認した後、あなたが設定した goal に Goal publish が適用される場合、またはタスクの終点として Draft PR を選んだ場合（Task publish）だけです。`/deep-research` などのリサーチ系スキルは Web ページを取得します。Hooks はプラグイン同梱の shell / Node スクリプトをローカルで実行するだけで、post-edit フォーマッタが `prettier` を実行するのは、プロジェクトの `node_modules/.bin` にある場合か、プロジェクトに Prettier の設定ファイルがあり `PATH` 上に `prettier` がある場合だけです。ダウンロードを行う hook はありません。
 
 **利用上限時の wrap-up。** Claude のサブスクリプションがタスク途中で利用上限に達すると、最近の Claude Code は区切りのよいところまで作業を終えるための小さな枠を Claude に与えることがあります。変更をきれいな状態で止める助けにはなりますが、ゲートを閉じるものではありません。未完了のレビューや `/precommit` は残ったままで、この枠の間は Stop hook のリマインダーが表示されないことがあります。作業完了とみなす前に `review-state.js check` か次の `[AUTO_LOOP_STATE]` 行を確認してください。これはホスト側の挙動で、ここでは文書化のみ行い、このリポジトリではテストしていません。
 
@@ -652,14 +663,14 @@ sd0x-dev-flow は reference implementation です。以下の各行は、harness
 | # | Harness のサブ問題 | sd0x-dev-flow の実装 | コード証拠 |
 |---|---------------------|------------------------------|---------------|
 | 1 | **Tool loop control** | Terminal completion invariant — 変更クラスが要求するすべてのゲートが最後の編集の後にパスしていなければならない。いつ・どのように実行するかはモデルが選ぶ | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | コードと文書の verdict はモデルが（`node .claude/scripts/review-state.js note <plane> <pass\|fail>`）、precommit の結果は runner が note し、いずれもツリーの digest に束縛される — 編集すると digest が変わるため、そのプレーンのリマインダーが再オープンする。ゲート sentinel（`✅ Ready` / `## Overall: ✅ PASS`）は動作レイヤーのシグナルのまま | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | コードと文書の verdict はモデルが（`review-state.js note <plane> <pass\|fail>`）、precommit の結果は runner が note し、いずれもツリーの digest に束縛される — 編集すると digest が変わるため、そのプレーンのリマインダーが再オープンする。ゲート sentinel（`✅ Ready` / `## Overall: ✅ PASS`）は動作レイヤーのシグナルのまま | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | SessionStart(compact) 後に git ベースライン（ブランチ + 未コミットファイル）と未完了ゲートのリマインダーを再注入 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 種類の hook event を 7 本のスクリプトへディスパッチ — 4 本の advisory リマインダーフック、1 本の自動フォーマッタ、2 本のブロックするガード（機密パスの編集、起動方法を誤った Codex dispatch）（SessionStart は追加で `scripts/namespace-hint.sh` を実行）: PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **ツール権限の事前承認** | Skill frontmatter の `allowed-tools` は確認なしで使えるツールを列挙するもので、他のツールを禁止しません — 例: `/ask` は Edit/Write を事前承認していない | 103 個の公開 skill のうち 95 個が `allowed-tools` を宣言 |
 | 6 | **Defense-in-depth safety** | インストール済みの git レベルのガードはハードなまま — commit-msg-guard は `/codex-setup init` でインストールした環境で有効になり（Claude プラグインと `/project-setup` ではインストールされません）、`/dev/tty` 経由の pre-push-gate はオプトインした場合に有効です。編集時の pre-edit-guard は機密パスへの編集を引き続きブロックし（セキュリティガードであり、ワークフロー強制ではない — `jq` が必要で、jq が無いとガードは作動しない）、Stop hook はリマインドする — 不可逆な操作をゲートする層は牙を残し、レビュー層は設計として advisory になった | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator split** | Codex が Claude の書いたコードをレビュー。リポジトリを自力で調査し、結論を渡されて追認することはない | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **Incremental progress tracking** | 証拠にもとづくストール規律：finding を 1 つも閉じないレビューラウンドが 3 回続くと — モデルがレビューレポートから数えます — 構造化されたストール分類と 1 回の限定的な調整を起動します。Tier ごとのラウンド予算（デフォルト 6 / 15 / 30、3〜50 でオーバーライド可）は暴走用のバックストップに退き、初回の上限到達でも同じ診断を行い、列挙された human exit を備える | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 詳細は `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop safety gates** | すべての `/push-ci` push の前に `AskUserQuestion` で承認 — Goal publish（あなたが設定した goal のための、採用済みの `goal_publish: draft` ポリシーとチェック合格のもとでの、保護されていないブランチへの通常の push）に該当する場合を除いて常に必要で、オプトインの `pre-push` フックが無い場合やフックが確認しない場合は、それが承認のすべてです。フックがある場合は 2 つのケースで `/dev/tty` から確認します：保護ブランチへの push と、他の人が持っている可能性のある ref を書き換える push（unshared の確認）。lease のない non-fast-forward push はそのどちらより前に拒否されます | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 8 | **Incremental progress tracking** | 証拠にもとづくストール規律：finding を 1 つも閉じないレビューラウンドが 3 回続くと — 未解決のものをモデルが示し、`review-state.js loop` が数えます — 構造化されたストール分類と 1 回の限定的な調整を起動します。Tier ごとのラウンド予算（デフォルト 6 / 15 / 30、3〜50 でオーバーライド可）は暴走用のバックストップに退き、初回の上限到達でも同じ診断を行い、列挙された human exit を備える | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 詳細は `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop safety gates** | すべての `/push-ci` push の前に `AskUserQuestion` で承認 — Goal publish または Task publish（いずれもチェック合格のもとでの、保護されていないブランチへの通常の push。前者は採用済みの `goal_publish: draft` ポリシーのもとであなたが設定した goal のため、後者は終点として Draft PR を選んだタスクのため）に該当する場合を除いて常に必要で、オプトインの `pre-push` フックが無い場合やフックが確認しない場合は、それが承認のすべてです。フックがある場合は 2 つのケースで `/dev/tty` から確認します：保護ブランチへの push と、他の人が持っている可能性のある ref を書き換える push（unshared の確認）。lease のない non-fast-forward push はそのどちらより前に拒否されます | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **Self-improvement loop** | 是正 → lesson として記録 → 3 回以上の再発で rule に昇格 | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | 実測された起動時の中核（Anchor Register、ゲート、tier、contract の索引）と、該当する状況で読み込む contract に置かれた詳細な手順。読み込みに失敗すると管轄する操作は停止します（[なぜ v5 なのか](#なぜ-v5-なのか)） | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md)（§ Contract Triggers） |
 

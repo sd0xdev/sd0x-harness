@@ -930,7 +930,7 @@ test('missing gh-stack degrades with an explicit message and fallback', () => {
   assert.match(phaseD, /gh-stack extension not installed — Multi-PR mode unless you install it/,
     'the user-facing message should be shipped');
   assert.match(phaseD, /Missing: github\/gh-stack/, 'the missing component should be named');
-  assert.match(phaseD, /declined or failed → \*\*Phase C\*\* \(Multi-PR mode\)/,
+  assert.match(phaseD, /"Continue without it" or a failed install → \*\*Phase C\*\* \(Multi-PR mode\)/,
     'a declined install must land on the fallback publisher');
   // Dry-run may not reach the install offer at all: the same section promises a preview leaves
   // nothing on disk, and an installed extension is something on disk.

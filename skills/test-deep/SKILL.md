@@ -8,13 +8,13 @@ allowed-tools: Read, Grep, Glob, Bash, Write, Agent, AskUserQuestion, Skill
 
 ## Supplementary Agent
 
-When test failures occur, dispatch background triage:
+When test failures occur, redact the output first (Phase 2, "Mandatory secret redaction"), then dispatch background triage:
 
 Agent({
   description: "Analyze test failure root cause and suggest fixes",
   subagent_type: "verify-app",
   prompt: `Analyze the following test failure:
-<failure output>
+<redacted failure output>
 Identify root cause and suggest minimal fix.`
 })
 
@@ -38,7 +38,7 @@ Identify root cause and suggest minimal fix.`
 ❌ git add | git commit | git push — per @rules/git-workflow.md
 ```
 
-This skill runs tests and may apply safe fixers, but does **not** commit. To commit, offer the menu per `rules/git-workflow.md` § Proactive Offer — a commit option on any real branch, a push option only where `review-state.js offer` allows one — and invoke `/smart-commit --execute` on selection; never print the command for the user to copy.
+This skill runs tests and may apply safe fixers but does **not** commit. Once its gates pass, an ordinary task is done. When the user asked for a commit, a push or a Draft PR, named a ticket or limited the task, or `review-state.js delivery --format=fact` (the plugin's own `scripts/` copy) shows `commit` or `draft-pr` as `delivery=` or `repo=`, Read `@skills/smart-commit/references/task-contract.md` before the first edit and go on to the endpoint `delivery=` then gives for this request, never past a running task's limit: the commit and any publish run through `/smart-commit --execute`, `/push-ci` and `/create-pr`, never from here.
 
 ## Workflow
 
@@ -46,8 +46,8 @@ This skill runs tests and may apply safe fixers, but does **not** commit. To com
 flowchart TD
     U[User: /test-deep] --> S[Phase 0: Test Selection]
     S --> |git diff mapping| T[Test Targets]
-    S --> |no mapping| F1[Framework --changedSince]
-    S --> |low confidence| F2[Full Suite]
+    S --> |sparse mapping| F1[Framework --changedSince]
+    S --> |no mapping or low confidence| F2[Full Suite]
     T --> L[Phase 1: Progressive Ladder]
     F1 --> L
     F2 --> L
@@ -167,7 +167,7 @@ Lookup fixer from catalog, check tier, execute or prompt. See `references/fixer-
 
 **Host extensions**: Project-specific fixers in `.claude/test-deep/fixers.md`. Schema validation at load — missing required fields or invalid tier → rejected with warning.
 
-**Fixer loop**: After safe/approved fixer runs, re-enter progressive ladder for failed tests only. Max 1 fixer retry per failure to prevent infinite loops.
+**Fixer loop**: After safe/approved fixer runs, re-run the failed tests, then run every selected layer the failure had skipped, in order. `✅ All Pass` needs all of them. Max 1 fixer retry per failure to prevent infinite loops.
 
 ## Session Artifacts
 

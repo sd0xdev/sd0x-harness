@@ -21,7 +21,7 @@ context: fork
 
 | Argument | Description |
 |----------|-------------|
-| `--scope hygiene` | Only run C1-C7 hygiene checks |
+| `--scope hygiene` | Only run C1-C6 hygiene checks |
 | `--scope sync` | Only run S1-S3 sync checks and the S4 plugin-copies inventory |
 | `--scope budget` | Only run the Instruction Budget Module (B1-B3) |
 | `--scope reminders` | Only run the Reminder Check (R1), on request — never part of `--scope all` |
@@ -35,10 +35,10 @@ context: fork
                │                                  │
        ┌───────┴───────┐                     P0/P1/P2
        ▼               ▼                    + fix commands
-  Hygiene (C1-C7)  Sync (S1-S3)
+  Hygiene (C1-C6)  Sync (S1-S3)
 ```
 
-### Hygiene Module — Checks (7 items)
+### Hygiene Module — Checks (6 items)
 
 | # | Check | Method | Criteria |
 |---|-------|--------|----------|
@@ -47,8 +47,7 @@ context: fork
 | 3 | .gitignore completeness | Read `.claude/.gitignore`, compare required items | Missing required → P2 |
 | 4 | Naming consistency | Scan all `skills/*/` for `reference` vs `references` | Inconsistent → P2 |
 | 5 | README count sync | Count actual vs README description | Mismatch → P2 |
-| 6 | Command-Skill pairing | Each core skill should have corresponding command | Missing → P1 |
-| 7 | Cache size | `du -sh .claude/cache/` | > 50M → P2 |
+| 6 | Cache size | `du -sh .claude/cache/` | > 50M → P2 |
 
 ### Check 1: Junk Files
 
@@ -102,18 +101,7 @@ ls .claude/hooks/*.sh 2>/dev/null | wc -l
 
 Extract counts from README.md, compare. Mismatch → **P2**
 
-### Check 6: Command-Skill Pairing
-
-Scan all `skills/*/SKILL.md`, exclude these types, then check for corresponding command:
-
-| Exclude Type | Examples | Reason |
-|--------------|----------|--------|
-| Domain KB | `portfolio`, `aum` | Referenced by other skills, no standalone entry |
-| External | `agent-browser` | Not maintained by this project |
-
-Remaining skills without command → **P1**
-
-### Check 7: Cache Size
+### Check 6: Cache Size
 
 ```bash
 du -sh .claude/cache/ 2>/dev/null
@@ -181,7 +169,7 @@ plugin_hash    = git hash-object --no-filters <plugin-path>  # source of truth
 | Rules | `.claude/rules/*.md` | `rules/*.md` | `auto-loop.md`, `codex-invocation.md`, `testing.md`, `security.md`, `git-workflow.md`, `logging.md`, `docs-writing.md`, `docs-numbering.md`, `self-improvement.md`, `context-management.md`, `discretion.md`, `scope-discipline.md`, `override-contract.md` |
 | Hooks | `.claude/hooks/*.sh` | `hooks/*.sh` | `pre-edit-guard.sh`, `pre-bash-codex-launch-guard.sh`, `post-edit-format.sh`, `post-skill-auto-loop.sh`, `post-compact-auto-loop.sh`, `stop-guard.sh`, `user-prompt-review-guard.sh` |
 | Retired rules | `.claude/rules/*.md` | — (no longer shipped) | Every name on `/install-rules`' Retired table — today `fix-all-issues.md`, `framework.md`. Classified `RETIRED` when the local file exists, `TOMBSTONED` when the manifest marks it deleted, and nothing when neither |
-| Scripts | `.claude/scripts/` | `scripts/` | `precommit-runner.js`, `verify-runner.js`, `review-state.js`, `dep-audit.sh`, `commit-msg-guard.sh`, `pre-push-gate.sh`, `protected-branches.sh`, `lib/utils.js`, `lib/tree-digest.js` |
+| Scripts | `.claude/scripts/` | `scripts/`; `smart-commit-*` from `skills/smart-commit/scripts/` | `precommit-runner.js`, `verify-runner.js`, `review-state.js`, `dep-audit.sh`, `commit-msg-guard.sh`, `pre-push-gate.sh`, `protected-branches.sh`, `smart-commit-execute.sh`, `smart-commit-dispatch.sh`, `smart-commit-inspect.sh`, `lib/utils.js`, `lib/tree-digest.js`, `lib/task-autonomy.js` |
 
 #### S2.5: Override Safeguard Checks
 
@@ -338,7 +326,7 @@ plugin's content are handled by owner:
 ```markdown
 # .claude/ Health Check Report
 
-## Hygiene Summary (C1-C7)
+## Hygiene Summary (C1-C6)
 
 | Item | Status | Notes |
 |------|--------|-------|
@@ -346,7 +334,6 @@ plugin's content are handled by owner:
 | .gitignore | ✅/⛔ | ... |
 | Naming consistency | ✅/⛔ | ... |
 | README count | ✅/⛔ | ... |
-| Command-Skill | ✅/⛔ | ... |
 | Cache size | ✅/⛔ | ... |
 
 ## Sync Summary (S1-S3)
@@ -414,12 +401,12 @@ Next step (manual): `/doctor prompt-audit` — findings on plugin-shipped conten
 
 ## Verification
 
-- [ ] Hygiene: All 7 checks executed (when scope includes hygiene)
+- [ ] Hygiene: All 6 checks executed (when scope includes hygiene)
 - [ ] Sync: S1-S3 checks executed (when scope includes sync)
 - [ ] Budget: B1-B3 reported, or the skip note printed (when scope is `budget` or `all`)
 - [ ] Each check has clear ✅/⛔ status
 - [ ] P1 issues have specific fix commands
-- [ ] S2 classification covers every file in the managed inventory above (29 today: 13 rules, 7 hooks, 9 scripts)
+- [ ] S2 classification covers every file in the managed inventory above (33 today: 13 rules, 7 hooks, 13 scripts)
 - [ ] Fix delegation uses targeted file names (not `--all`)
 
 ## References
@@ -430,7 +417,7 @@ Next step (manual): `/doctor prompt-audit` — findings on plugin-shipped conten
 
 ```
 Input: /claude-health
-Action: Scan hygiene (7 items) + sync (S1-S3) → Generate consolidated report
+Action: Scan hygiene (6 items) + sync (S1-S3) → Generate consolidated report
 
 Input: /claude-health --scope sync
 Action: Scan S1-S3 only → Report version drift + component status

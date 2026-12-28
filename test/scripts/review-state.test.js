@@ -551,9 +551,17 @@ function passAll(repo, home) {
   for (const p of ['code_review', 'precommit', 'doc_review']) note(repo, home, p, 'pass');
 }
 
+/** Commit an override that turns the offer on: it is off by default. */
+function offerOn(repo) {
+  writeOverride(repo, OFFER_ON);
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'offer on');
+  return repo;
+}
+
 /** A repo on `feat/offer` with an upstream on a bare remote, so ahead-of-upstream is measurable. */
 function makeRemoteRepo() {
-  const repo = makeRepo();
+  const repo = offerOn(makeRepo());
   const bare = tmp('rs-bare-');
   execFileSync('git', ['init', '-q', '--bare', bare]);
   git(repo, 'remote', 'add', 'origin', bare);
@@ -562,6 +570,7 @@ function makeRemoteRepo() {
   return repo;
 }
 
+const OFFER_ON = '# x\n\n## Offer Mode\n\non\n';
 function writeOverride(repo, body) {
   mkdirSync(join(repo, 'rules'), { recursive: true });
   writeFileSync(join(repo, 'rules', 'git-workflow-project.md'), body);
@@ -587,6 +596,23 @@ test('offer when every required gate passed on a feature branch → commit+push,
   const rearmed = offerJson(repo, home);
   assert.equal(rearmed.offer, true);
   assert.notEqual(rearmed.digest, first.digest);
+});
+
+test('offer shown under a task → silent for its later rounds, due again for the next task', () => {
+  const repo = makeRemoteRepo();
+  const home = tmp('rs-home-');
+  const round = (n) => { writeFileSync(join(repo, 'a.js'), `const a = ${n};\n`); passAll(repo, home); return offerJson(repo, home); };
+  run(repo, home, ['task', 'start', '--intent', 'first request']);
+  const first = round(2);
+  assert.equal(first.offer, true, JSON.stringify(first));
+  run(repo, home, ['offer-shown', first.digest]);
+  const later = round(3);
+  assert.notEqual(later.digest, first.digest);
+  assert.deepEqual([later.offer, later.reason], [false, 'already-offered']);
+  run(repo, home, ['task', 'end', 'partial']);
+  assert.equal(offerJson(repo, home).offer, true, 'an ended task does not silence what follows it');
+  run(repo, home, ['task', 'start', '--intent', 'second request']);
+  assert.equal(round(4).offer, true);
 });
 
 test('offer when a required plane is open → gates-open, and a doc-only change needs only doc_review', () => {
@@ -639,7 +665,7 @@ test('offer --deferred on a protected branch or with an open gate → still no p
 });
 
 test('offer on a protected branch → commit-only menu with push_dropped, push-only work → protected', () => {
-  const repo = makeRepo(); // default branch of `git init` in the fixture
+  const repo = offerOn(makeRepo()); // default branch of `git init` in the fixture
   git(repo, 'branch', '-M', 'main');
   const home = tmp('rs-home-');
   writeFileSync(join(repo, 'a.js'), 'const a = 2;\n');
@@ -676,7 +702,7 @@ test('offer when push-only work sits on a protected branch → protected, never 
 test('offer when the project override cannot be parsed → protected-unknown, never a push kind', () => {
   const repo = makeRemoteRepo();
   const home = tmp('rs-home-');
-  writeOverride(repo, '# x\n\n## Protected Branches\n\n- !main\n');
+  writeOverride(repo, `${OFFER_ON}\n## Protected Branches\n\n- !main\n`);
   git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'override');
   writeFileSync(join(repo, 'a.js'), 'const a = 7;\n');
   passAll(repo, home);
@@ -690,17 +716,18 @@ test('offer when the project override cannot be parsed → protected-unknown, ne
   assert.deepEqual([c.offer, c.kind, c.push_dropped], [true, 'commit', 'protected-unknown']);
 });
 
-test('offer under Offer Mode off → disabled; commit-only → commit menu; commented values are ignored', () => {
+test('offer with nothing set → disabled; on → offered; commit-only → commit only; commented values are ignored', () => {
   const repo = makeRemoteRepo();
   const home = tmp('rs-home-');
-  writeOverride(repo, '# x\n\n## Offer Mode\n\n<!-- off -->\n');
+  writeOverride(repo, '# x\n\n## Offer Mode\n\n<!-- on -->\n');
   git(repo, 'add', '-A'); git(repo, 'commit', '-q', '-m', 'override');
   writeFileSync(join(repo, 'a.js'), 'const a = 9;\n');
   passAll(repo, home);
-  assert.equal(offerJson(repo, home).offer, true, 'a commented value is not a setting');
-  writeOverride(repo, '# x\n\n## Offer Mode\n\noff\n');
+  assert.deepEqual([offerJson(repo, home).offer, offerJson(repo, home).reason], [false, 'disabled'], 'a commented value is not a setting, and unset is off');
+  assert.equal(run(repo, home, ['offer', '--format=md']).stdout, '');
+  writeOverride(repo, OFFER_ON);
   passAll(repo, home);
-  assert.deepEqual([offerJson(repo, home).offer, offerJson(repo, home).reason], [false, 'disabled']);
+  assert.equal(offerJson(repo, home).offer, true);
   writeOverride(repo, '# x\n\n## Offer Mode\n\ncommit-only\n');
   passAll(repo, home);
   const c = offerJson(repo, home);
@@ -716,7 +743,8 @@ test('offer and goal-commit when the selected override cannot be read → disabl
   const home = tmp('rs-home-');
   writeFileSync(join(repo, 'a.js'), 'const a = 41;\n');
   passAll(repo, home);
-  assert.equal(offerJson(repo, home).offer, true, 'no override file → the default applies');
+  assert.equal(offerJson(repo, home).offer, true, 'readable → its value applies');
+  rmSync(join(repo, 'rules', 'git-workflow-project.md'));
   mkdirSync(join(repo, 'rules', 'git-workflow-project.md'), { recursive: true });
   assert.deepEqual([offerJson(repo, home).offer, offerJson(repo, home).reason], [false, 'disabled']);
   assert.equal(goalJson(repo, home).reason, 'disabled');
@@ -770,7 +798,7 @@ test('offer on a detached HEAD → detached; offer-shown refuses a malformed dig
   assert.match(bad.stderr, /invalid digest/);
 });
 
-test('offer --format=md when offer is false → prints nothing; when true → one line naming the menu', () => {
+test('offer --format=md when offer is false → prints nothing; when true → one line that offers without stopping the work', () => {
   const repo = makeRemoteRepo();
   const home = tmp('rs-home-');
   assert.equal(run(repo, home, ['offer', '--format=md']).stdout, '');
@@ -778,7 +806,8 @@ test('offer --format=md when offer is false → prints nothing; when true → on
   passAll(repo, home);
   const md = run(repo, home, ['offer', '--format=md']).stdout;
   assert.equal(md.trim().split('\n').length, 1);
-  assert.match(md, /commit \/ commit and push/);
+  assert.match(md, /commit \/ Draft PR/);
+  assert.match(md, /不要停下來等回答/);
 });
 
 test('offer after a switch to a protected branch at the same digest → kind narrows, so a prior selection is void', () => {
@@ -799,7 +828,7 @@ test('offer after a switch to a protected branch at the same digest → kind nar
 test('offer when what a push would publish cannot be established → commit-only, flagged ahead-unknown', () => {
   // No upstream and no origin/HEAD: the ahead range is unknown, so an unreviewed commit could ride
   // along with a push. A dirty tree still earns a commit menu, never a push option.
-  const repo = makeRepo();
+  const repo = offerOn(makeRepo());
   git(repo, 'switch', '-q', '-c', 'feat/no-upstream');
   const home = tmp('rs-home-');
   writeFileSync(join(repo, 'a.js'), 'const a = 12;\n');

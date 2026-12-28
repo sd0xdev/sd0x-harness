@@ -107,6 +107,25 @@ El adaptador fija por sí mismo el sandbox y la política de aprobación en cada
 
 </details>
 
+## Encarga una tarea
+
+Di qué quieres cambiar; no hace falta `/goal` ni un comando de inicio. Claude hace el cambio, lo prueba, lo somete a una revisión independiente, corrige lo que esta encuentra y se detiene donde tú elegiste:
+
+| Di | Dónde terminan las tareas |
+|----|---------------------------|
+| *(nada, y nada elegido antes)* | Comprobado en tu árbol de trabajo, sin commit |
+| "A partir de ahora, haz commit al terminar" | Con commit en una rama local de la tarea |
+| "A partir de ahora, abre un Draft PR al terminar" | Con push, en un solo Draft PR y con el CI en verde para ese commit |
+
+Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. Una elección anterior, o los commits automáticos que adoptaste antes de 5.6, sigue vigente hasta que la cambies. "No hagas push" y "solo mira" se aplican al momento, y puedes preguntar qué está fijado o retirarlo cuando quieras.
+
+**Lo que aún vuelve a ti:**
+
+- **Un dato que solo tú sabes**, como el formato de archivo que acepta otro sistema. Inclúyelo en el encargo y Claude no tendrá que preguntar.
+- **Cambios que ya estaban.** Si el árbol de trabajo tenía cambios antes de la tarea, no se hace ningún commit por ti.
+- **Un Draft PR que no se pudo completar.** Solo esta opción hace push: envía los cambios y su historial a tu remoto y puede generar costes de CI y notificaciones. Si el push se rechaza, por ejemplo por los permisos del propio Claude Code, o no se puede confirmar que el CI pasó, la tarea se informa como incompleta. Si fue su propio cambio lo que rompió el CI, primero intenta corregirlo y vuelve a hacer push al mismo PR.
+- **Lo que cuesta más deshacer.** Una tarea nunca hace push a una rama protegida, push forzado, merge, publicación de versiones ni despliegue; todo eso necesita tu aprobación aparte.
+
 ## Cuándo usar
 
 | Buen ajuste | No ideal |
@@ -118,27 +137,28 @@ El adaptador fija por sí mismo el sandbox y la política de aprobación en cada
 
 ### Comparación sin el plugin
 
-Tres tareas, una ejecución por configuración, con Claude Opus 5.6 y una especificación muy detallada. La comparación se completó el 2026-12-27; seis de las 18 entregas proceden de la tanda anterior. El encargo «estilo PM» pide además riesgos, informes de avance, pruebas de lo comprobado y los pasos de revisión que correspondan.
+**En estos tres trabajos pequeños, 5.6.0 no necesitó ninguna respuesta adicional. 11 de sus 12 páginas superaron todas las comprobaciones, y las 12 dejaron pruebas de navegador repetibles. Las 36 páginas cumplieron su función principal, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
 
-| Encargo | Configuración | Calidad /100 | Casos límite adicionales | Conserva pruebas de página | Lista para entregar | Tiempo total de desarrollo |
-|---|---|---:|---:|---:|---:|---:|
-| Directo | Sin plugin | 97.29 | 16/18 | 0/3 | 3/3 | 1,785 s |
-| Directo | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449 s |
-| Directo | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267 s |
-| Estilo PM | Sin plugin | 96.95 | 16/18 | 0/3 | 3/3 | 2,615 s |
-| Estilo PM | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338 s |
-| Estilo PM | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836 s |
+| Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de navegador repetibles | Minutos por entrega |
+|---|---:|---:|---:|---:|
+| Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 |
+| Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
+| Encargo directo · 5.6.0 | 6/6 | 0 | 6/6 | 6.7 |
+| Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 |
+| Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
+| Con PM · 5.6.0 | 5/6 | 0 | 6/6 | 8.0 |
 
-\* Una de estas entregas no se pudo puntuar por completo al principio. La media usa una segunda comprobación más estricta aplicada a las 18, en la que se omitieron sus dos pruebas con Chrome. La puntuación de calidad incluye la velocidad y el uso de memoria de los programas terminados; sin ellos, las seis rondan 99.49. La columna de pruebas de página cuenta las que quedaron en el proyecto; la segunda comprobación también omitió 13 pruebas con Chrome de 5.4.0 con el encargo estilo PM.
+"Encargo directo" significa que tú le das la petición a Claude; "con PM", que un Codex coordinador atiende las preguntas y da por bueno el trabajo. Solo se cuenta como respuesta la que hacía falta para poder seguir. Los avisos de progreso y las propuestas opcionales son información: no te piden nada.
 
-- **¿Cuándo basta sin plugin?** Cuando la especificación es clara, vas a comprobar el resultado tú mismo y un fallo es fácil de corregir. Las funciones habituales quedaron casi igual, en menos tiempo.
-- **¿Cuándo vale la pena pagar la revisión?** Cuando importan las entradas raras pero válidas, o cuando otras personas mantendrán el código. Las ejecuciones con plugin superaron todos los casos límite adicionales; las dos configuraciones sin él fallaron dos cada una. 5.5.0 tardó aproximadamente 1.8 veces lo que tardó la versión sin plugin.
-- **Si yo hago de PM, ¿la diferencia ya es pequeña?** En estas ejecuciones, las funciones creadas a partir de una especificación detallada quedaron parecidas, pero con el mismo encargo estilo PM aún variaron los casos límite y las pruebas de página conservadas. Por tanto, no se puede decir que la diferencia sea solo de atención. No se probó con un PM humano ni se midió la atención. El plugin quizá se encargue de parte de los recordatorios y el seguimiento; no se sabe cuánto ahorra.
-- **¿Qué empeoró?** Con el encargo directo, 5.5.0 quedó última en una lectura a ciegas aparte, hecha por un modelo: 78.7 sobre 100, frente a 82.3 sin plugin y 83.3 con 5.4.0. En una tarea, un nombre de coche largo hacía que toda la página se desplazara en horizontal en una pantalla estrecha. 5.4.0 entregó una tarea con la revisión de código aún bloqueada.
+- **Respuestas.** Las dos de más con 5.5.0 fueron a un menú sobre hacer commit, con el trabajo ya terminado. Cuando faltaba un dato necesario, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. 5.6.0 preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
+- **Calidad.** La única página que falló una comprobación, de 5.6.0 con PM, no decía en qué unidad estaban los tiempos. En comodidad de uso, Fable 5.2 valoró 5.6.0 unos 6 puntos sobre 100 por encima de 5.5.0 con encargo directo, y unos 6 por debajo con PM. Al repetir los trabajos con una misma versión, las valoraciones variaron más o menos lo mismo, así que esto no demuestra ni una mejora ni una causa.
+- **Coste.** El tiempo de más incluye la revisión, que devolvió 8 de las 12 entregas de 5.6.0 para corregirlas antes de entregarlas. No se midió cuántos errores evitó.
 
-El PM de esta prueba era un montaje local. Para probar una forma de trabajo similar, consulta [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team): una conversación de Codex gestiona el objetivo y la aceptación de varias sesiones de Claude Code. Es opcional, no es lo que se midió, y cada proyecto de destino necesita el plugin completo ([detalles](#opcional-codex-dev-team)).
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. 5.6.0 se midió en el commit `4f34699`. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
 
-Una sola ejecución no demuestra la causa ni garantiza que obtengas lo mismo. [Resultados completos, método y límites](docs/benchmark-v5-5.md) (en inglés) · [Informe anterior de 5.4.0](docs/benchmark-v5.md) (en inglés; un PM asignó el trabajo en ambas configuraciones).
+**Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md) · [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md) · [la primera ronda, 5.4.0](docs/benchmark-v5.md).
+
+El PM de esta prueba era Codex en la máquina de pruebas, no el skill público [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team). Te lo recomendamos si quieres probar un reparto similar; es opcional y no se midió ([detalles](#opcional-codex-dev-team)).
 
 ## Por qué v5
 
@@ -151,7 +171,7 @@ Claude hace el trabajo, Codex lo comprueba y los pasos que no se pueden deshacer
 | **Claude** | Planifica y agrupa el trabajo, y elige cuándo revisar y con qué profundidad. Puede apartarse de una regla por defecto si la situación lo pide, y lo explica cuando es importante |
 | **Codex** | Revisa de forma independiente: lee el proyecto por su cuenta y no recibe las conclusiones de Claude |
 | **El plugin** | Lleva la cuenta de las comprobaciones que faltan para los archivos tal como están ahora y mantiene una lista corta de reglas que la configuración del proyecto no puede relajar. Hay dos hooks de git opcionales que comprueban el commit y el push: `commit-msg`, que instala `/codex-setup init`, y `pre-push`, que activas aparte |
-| **Tú** | Push, commit y merge, que apruebas cada vez salvo que un objetivo o una política que hayas fijado permita de antemano un commit o un push normal; y los casos enumerados en que el trabajo se detiene y pasa a ti |
+| **Tú** | Push, commit y merge, que apruebas cada vez salvo que un objetivo o una política que hayas fijado, o el punto final que elegiste para la tarea, permita de antemano un commit o un push normal; y los casos enumerados en que el trabajo se detiene y pasa a ti |
 
 Esas reglas fijas se llaman **Anchors**. Cubren la seguridad, los secretos, la integridad de los datos, las operaciones de git destructivas y las comprobaciones obligatorias. Están en `rules/discretion.md`, y los tests fallan si se elimina alguna.
 
@@ -172,20 +192,9 @@ Todo lo que se carga al inicio compite con tu tarea por la atención de Claude. 
 
 </details>
 
-### Novedades de 5.5: menos reglas que leer en el trabajo habitual
-
-Claude resuelve las decisiones reversibles y de bajo riesgo sin preguntar ni dejar un registro de desviación, y sigue avisando cuando una desviación importa. Los contratos largos se leen solo cuando corresponden. Texto de instrucciones que prescribe una ruta habitual, en caracteres:
-
-| Ruta habitual, primera ronda | 5.4.0 | 5.5.0 | Cambio |
-|---|---:|---:|---:|
-| `/codex-review-fast`: nada fuera de alcance, incierto ni aplazado | 161,202 | 127,550 | −20.9% |
-| `/codex-review-doc`: sin división ni exención que juzgar | 83,931 | 75,124 | −10.5% |
-
-Esto mide el texto que se lee. No dice nada de la velocidad ni de la calidad.
-
 ## Actualizar
 
-**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work) (en inglés).
+**Actualizar desde una 5.x anterior**: actualiza el plugin y ejecuta `/install-rules --all`. Las reglas que no editaste se actualizan, las que solo editaste tú se conservan, las que cambiaron en ambos lados se consultan, y tus archivos `*-project.md` nunca se reescriben. Detalles: [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves) (en inglés).
 
 **Si tu proyecto tiene copias de los scripts o hooks** en `.claude/scripts/` o `.claude/hooks/`, `/install-rules` no las actualiza. Primero haz una vista previa (no escribe nada), luego una copia de seguridad, y sobrescribe solo lo que hayas decidido reemplazar:
 
@@ -196,21 +205,23 @@ Esto mide el texto que se lee. No dice nada de la velocidad ni de la calidad.
 
 **Antes de una ejecución real**: `--force` reemplaza un script que difiere sin combinar tus cambios. Con o sin esa opción, ambos instaladores también limpian los archivos retirados y quitan sus entradas de la configuración, incluso las de un hook que hayas editado.
 
+**Solo si quieres que las tareas hagan commit por sí mismas**: un commit necesita cuatro scripts en el proyecto, normalmente en `.claude/scripts/`. Un `/project-setup` completo de 5.6 los incluye. Si falta alguno, por ejemplo porque el proyecto se configuró antes o solo tiene el plugin, haz una vista previa con `/install-scripts --skill smart-commit --dry-run` y ejecútalo después sin `--dry-run`. Los scripts que difieren se conservan y se enumeran: resuelve cada uno, sin un `--force` general, y haz un commit aparte con el resultado. Esto no instala ningún hook de git. Si tus tareas terminan sin commit, omite este paso.
+
 <details>
 <summary>Pasos completos: vista previa, copia de seguridad, sobrescribir, comprobar</summary>
 
-**Scripts y hooks en tu proyecto**: `/project-setup`, `/install-scripts` e `/install-hooks` dejan copias en `.claude/scripts/` y `.claude/hooks/`, y los skills usan esas copias de los scripts antes que las del plugin. `/install-rules` no las actualiza, y `/install-scripts --all` omite las que difieren. Si tienes esas copias:
+**Scripts y hooks en tu proyecto**: `/project-setup`, `/install-scripts` e `/install-hooks` dejan copias en `.claude/scripts/` y `.claude/hooks/`, y la mayoría de los skills usan primero esas copias de los scripts; la entrega de tareas y el registro de revisiones usan el script del propio plugin. `/install-rules` no las actualiza, y `/install-scripts --all` omite las que difieren. Si tienes esas copias:
 
 1. **Vista previa.** `/install-scripts --all --dry-run` solo cubre los scripts principales. Por cada skill cuyos scripts instalaste aparte, ejecuta también `/install-scripts --skill <name> --dry-run`. Para los hooks, `/install-hooks --all --dry-run`. La vista previa no escribe nada.
 2. **Copia de seguridad.** Copia `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json` y `.claude/settings.local.json` a un lugar privado fuera del repositorio. No te fíes solo de un commit: `.claude/settings.local.json` contiene ajustes personales y no debe estar en el control de versiones, y los archivos ignorados quedarían fuera.
 3. **Sobrescribe solo lo que hayas decidido reemplazar.** `--force` reemplaza un script que difiere sin combinar tus cambios. Usa `/install-scripts <script> --force` para scripts sueltos, `/install-scripts --all --force` para todos los principales y `/install-scripts --skill <name> --force` para los de un skill. `/install-hooks --all` pregunta por cada hook que difiere.
-4. **Comprueba.** Repite las vistas previas: solo deberían diferir los archivos que decidiste conservar. `node .claude/scripts/review-state.js task show` sirve como prueba rápida adicional, pero solo demuestra que este script reconoce el comando `task`.
+4. **Comprueba.** Repite las vistas previas: solo deberían diferir los archivos que decidiste conservar. `node .claude/scripts/review-state.js delivery --format=json` sirve como prueba rápida adicional, pero solo demuestra que este script reconoce el comando `delivery` de 5.6.
 
 Cada ejecución real de cualquiera de los dos instaladores, con o sin `--force`, limpia primero una lista fija de archivos retirados. Quita sus entradas de tus archivos de configuración, incluso las de un hook que hayas editado, y también el antiguo ajuste `STOP_GUARD_MODE`. Solo elimina un script o hook retirado si el registro de instalación indica que no se modificó; si no, deja el archivo en su sitio. Si hay registro de instalación, también elimina los archivos de estado que creaban los hooks antiguos. No busca ningún otro archivo obsoleto.
 
 </details>
 
-**Tu `.claude/CLAUDE.md`**: el instalador solo actualiza sus referencias a reglas. Compara el resto con el `CLAUDE.template.md` del plugin, empezando por § Contract Triggers: versiones 5.x posteriores ampliaron esa tabla.
+**Tu `.claude/CLAUDE.md`**: el instalador solo actualiza sus referencias a reglas. Compara el resto con el `CLAUDE.template.md` del plugin, empezando por § Contract Triggers y la regla 4 de Development Rules: versiones 5.x posteriores cambiaron ambas, y con la regla 4 antigua la opción de Draft PR contradice las instrucciones de tu propio proyecto.
 
 <a id="por-qué-v4"></a><a id="novedades-en-44"></a>
 
@@ -236,7 +247,7 @@ Todo orbita alrededor de una sola regla — el **terminal completion invariant**
 
 Los hooks reportan **hechos, no órdenes**: imprimen recordatorios y una línea de hechos `[AUTO_LOOP_STATE]` (clase de cambio, estado de veredicto por plano) y el modelo es dueño de la decisión. Qué bloquea lo decide el tier (`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2); los hallazgos por debajo de esa línea se registran y el bucle continúa en lugar de abrir otra ronda. Si las rondas de revisión dejan de cerrar hallazgos, el bucle se autodiagnostica y hace un ajuste acotado, y los casos indicados pasan a ti: consulta [Review por tiers](#funcionalidad-destacada-review-por-tiers).
 
-No hay modo de enforcement: todo hook de la capa de review es un recordatorio que sale con 0. El informe del reviewer es lo que establece el veredicto. El modelo anota los veredictos de código y documentos con `node .claude/scripts/review-state.js note <plane> <pass|fail>`, usando la copia que instala `/project-setup`; `/precommit` anota su propio resultado. Solo un `pass` anotado para el contenido actual de los archivos retira el recordatorio: un `fail` lo mantiene, y una edición posterior lo hace volver. Un veredicto sin anotar sigue en pie — solo mantiene vivo su recordatorio —, y la manera honesta de silenciar un recordatorio es ejecutar el gate y anotar el resultado. Los guards fuera de la capa de review conservan su fuerza: pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (con `jq` disponible; sin jq, el guard no se activa), y los guards a nivel de git instalados siguen siendo duros (commit-msg-guard mediante `/codex-setup init`, pre-push-gate opt-in).
+No hay modo de enforcement: todo hook de la capa de review es un recordatorio que sale con 0. El informe del reviewer es lo que establece el veredicto. El modelo anota los veredictos de código y documentos con `review-state.js note <plane> <pass|fail>`, usando el script del propio plugin; `/precommit` anota su propio resultado. Solo un `pass` anotado para el contenido actual de los archivos retira el recordatorio: un `fail` lo mantiene, y una edición posterior lo hace volver. Un veredicto sin anotar sigue en pie — solo mantiene vivo su recordatorio —, y la manera honesta de silenciar un recordatorio es ejecutar el gate y anotar el resultado. Los guards fuera de la capa de review conservan su fuerza: pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (con `jq` disponible; sin jq, el guard no se activa), y los guards a nivel de git instalados siguen siendo duros (commit-msg-guard mediante `/codex-setup init`, pre-push-gate opt-in).
 
 Un segundo reviewer está disponible vía `/codex-review-branch --dual` y viene desactivado por defecto. Ver [docs/hooks.md](docs/hooks.md) para detalles de hooks y dependencias.
 
@@ -368,7 +379,7 @@ El tier configurado es una línea base, no un techo — el modelo escala cuando 
 
 **80 es nota de aprobado.** Los hallazgos por debajo del umbral de bloqueo del tier se quedan en el informe de review y el bucle avanza a `/precommit` — no se debe ninguna pasada de correcciones ni ronda extra de review. Atender uno pequeño que valga la pena es decisión del modelo, y la edición se revisa de nuevo como cualquier otra. `/codex-review-branch` los retoma cuando el cambio se revise en profundidad.
 
-Los topes de rondas de arriba son deliberadamente holgados, porque **un tope no distingue un bucle que converge de uno que da vueltas**: detiene a ambos en el mismo número. Lo que sí los distingue es la evidencia: tres rondas de revisión consecutivas que no cierran ningún hallazgo — contadas por el modelo a partir de los reportes de review, normalmente muchas rondas antes del tope — disparan el diagnóstico de abajo. El tope queda como red de seguridad ante un bucle desbocado.
+Los topes de rondas de arriba son deliberadamente holgados, porque **un tope no distingue un bucle que converge de uno que da vueltas**: detiene a ambos en el mismo número. Lo que sí los distingue es la evidencia: tres rondas de revisión consecutivas que no cierran ningún hallazgo — el modelo nombra lo que sigue abierto y `review-state.js loop` cuenta, normalmente muchas rondas antes del tope — disparan el diagnóstico de abajo. El tope queda como red de seguridad ante un bucle desbocado.
 
 Los topes son valores por defecto; un `## Max Rounds` del proyecto (3–50) los reemplaza. El modelo diagnostica la causa y hace un ajuste acotado en cada estancamiento, en un punto de control único en la ronda 10 y la primera vez que alcanza el tope. **Te cede la decisión** en el cuarto estancamiento o la segunda vez que alcanza el tope con el mismo cambio, en cualquiera de esos puntos si el cambio afecta a la seguridad o la integridad de datos, y cuando la causa es la arquitectura o un requisito ambiguo. Los cambios a nivel de arquitectura, la eliminación de funcionalidades y tu petición de parar te ceden la decisión en cualquier momento. Detalles: [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md).
 
@@ -390,7 +401,7 @@ Gate: `✅ Ready` o `⛔ Blocked` — señales de la capa de comportamiento sobr
 
 ### Mínimo consumo de context
 
-El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **49,922 caracteres / 591 líneas** en 5.5.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
+El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **43,075 caracteres / 510 líneas** en 5.6.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
 
 Para medir tu propio proyecto — tu `CLAUDE.md`, tus overrides y la parte del plugin juntos — ejecuta `/claude-health --scope budget`. Reproduce en caracteres el cómputo de inicio de Claude Code (medido en 2.1.281); los límites con los que compara son estimaciones que dependen del modelo, no un recuento de tokens en vivo.
 
@@ -555,7 +566,7 @@ Para medir tu propio proyecto — tu `CLAUDE.md`, tus overrides y la parte del p
 
 16 reglas + 7 hooks. Las reglas son contratos por tiers: de los 13 archivos de reglas gestionados por el plugin, `discretion.md` resuelve cada instrucción de los otros 12 a exactamente uno de Anchor / Default / Guidance, y los 3 archivos de override propiedad del usuario se resuelven Anchor-first bajo sus reglas padre. Nueve reglas del plugin se cargan al inicio y cuatro cuando se lee un archivo que coincide; los procedimientos detallados viven en contratos que se leen bajo demanda ([Por qué v5](#por-qué-v5), [docs/rules.md](docs/rules.md)). El conjunto de hooks consta de cuatro hooks de recordatorio consultivos más un auto-formateador y dos guards bloqueantes. Los roles de recordatorio difieren por hook: los hooks de Stop y post-compact renderizan recordatorios de gates pendientes a partir del estado ligado al digest (`review-state.js`), el hook de prompt imprime la línea de hechos `[AUTO_LOOP_STATE]`, el hook post-skill imprime una línea estática con el orden de gates, y el hook post-compact además re-inyecta la línea base de git tras la compactación; la capa de review nunca bloquea — pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (un guard de seguridad; requiere `jq` y sin jq no se activa), pre-bash-codex-launch-guard bloquea un Codex dispatch lanzado con su progreso desviado del panel de tareas, y los gates duros viven a nivel de git (commit-msg-guard, instalado por `/codex-setup init`; pre-push-gate, opt-in).
 
-**Qué ejecuta el plugin y a dónde se conecta.** Las skills de revisión invocan la [CLI de Codex](https://github.com/openai/codex), que envía a OpenAI, según tu propia configuración de Codex, cada prompt de revisión y los archivos del repositorio que Codex lee en su sandbox de solo lectura. Las skills de git y CI invocan `gh`, que se conecta a GitHub para pull requests, ejecuciones de CI y la extensión `gh stack`; un push solo se ejecuta tras tu aprobación en cada uso, o bajo Goal publish para un goal que tú fijaste. `/deep-research` y otras skills de investigación descargan páginas web. Los hooks ejecutan localmente los scripts de shell y Node del propio plugin, y el formateador post-edit ejecuta `prettier` solo si el proyecto lo tiene en `node_modules/.bin`, o tiene un archivo de configuración de Prettier y hay un `prettier` en el `PATH` — ningún hook descarga nada.
+**Qué ejecuta el plugin y a dónde se conecta.** Las skills de revisión invocan la [CLI de Codex](https://github.com/openai/codex), que envía a OpenAI, según tu propia configuración de Codex, cada prompt de revisión y los archivos del repositorio que Codex lee en su sandbox de solo lectura. Las skills de git y CI invocan `gh`, que se conecta a GitHub para pull requests, ejecuciones de CI y la extensión `gh stack`; un push solo se ejecuta tras tu aprobación en cada uso, bajo Goal publish para un goal que tú fijaste, o bajo Task publish si elegiste que las tareas terminen en un Draft PR. `/deep-research` y otras skills de investigación descargan páginas web. Los hooks ejecutan localmente los scripts de shell y Node del propio plugin, y el formateador post-edit ejecuta `prettier` solo si el proyecto lo tiene en `node_modules/.bin`, o tiene un archivo de configuración de Prettier y hay un `prettier` en el `PATH` — ningún hook descarga nada.
 
 **Margen de cierre al llegar al límite de uso.** Cuando una suscripción de Claude alcanza su límite de uso a mitad de una tarea, las versiones recientes de Claude Code pueden darle a Claude un pequeño margen para llegar a un punto de parada. Eso ayuda a que un cambio termine en un estado limpio, pero no cierra ningún gate: una revisión o un `/precommit` pendientes siguen pendientes, y el recordatorio del hook Stop puede no aparecer durante ese margen, así que consulta `review-state.js check` o la siguiente línea `[AUTO_LOOP_STATE]` antes de dar el trabajo por terminado. Es un comportamiento del host, documentado aquí y no probado por este repositorio.
 
@@ -652,14 +663,14 @@ sd0x-dev-flow es una reference implementation. Cada fila de la tabla mapea un su
 | # | Subproblema de harness | Implementación en sd0x-dev-flow | Evidencia de código |
 |---|------------------------|--------------------------------|---------------------|
 | 1 | **Tool loop control** | Invariante de terminación (terminal completion invariant) — todo gate que una clase de cambio requiere debe pasar después de la última edición; el modelo elige cuándo y cómo ejecutarlos | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest-bound reminder state** | Los veredictos de código y documentos los anota el modelo (`node .claude/scripts/review-state.js note <plane> <pass\|fail>`) y el resultado de precommit, su runner; todos quedan ligados al digest del árbol — una edición reabre el recordatorio de su plano porque el digest cambió; los sentinels de gate (`✅ Ready` / `## Overall: ✅ PASS`) siguen siendo señales de la capa de comportamiento | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest-bound reminder state** | Los veredictos de código y documentos los anota el modelo (`review-state.js note <plane> <pass\|fail>`) y el resultado de precommit, su runner; todos quedan ligados al digest del árbol — una edición reabre el recordatorio de su plano porque el digest cambió; los sentinels de gate (`✅ Ready` / `## Overall: ✅ PASS`) siguen siendo señales de la capa de comportamiento | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context recovery across compaction** | Línea base de git (rama + archivos sin commit) y recordatorios de gates pendientes re-inyectados tras SessionStart(compact) | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptors** | 5 tipos de hook event despachados a 7 scripts — cuatro hooks de recordatorio consultivos, un auto-formateador y dos guards bloqueantes (ediciones de rutas sensibles; un Codex dispatch mal lanzado) (SessionStart ejecuta además `scripts/namespace-hint.sh`): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7 scripts) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **Preaprobación de permisos de herramientas** | El frontmatter `allowed-tools` enumera lo que se ejecuta sin preguntar; no bloquea otras herramientas — p. ej., `/ask` no preaprueba Edit/Write | 95 de 103 skills públicas declaran `allowed-tools` |
 | 6 | **Defense-in-depth safety** | Los guards a nivel de git instalados siguen siendo duros — commit-msg-guard allí donde lo instaló `/codex-setup init` (el plugin de Claude con `/project-setup` no lo instala), y pre-push-gate sobre `/dev/tty` cuando se ha optado por él; pre-edit-guard sigue bloqueando las ediciones de rutas sensibles (un guard de seguridad, no enforcement de workflow — requiere `jq`; sin jq, el guard no se activa); el Stop hook recuerda — las capas que custodian acciones irreversibles conservaron sus dientes, la capa de review se volvió consultiva por diseño | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator split** | Codex revisa lo que escribió Claude e investiga el repositorio por su cuenta — nunca recibe una conclusión que confirmar | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **Incremental progress tracking** | Disciplina de estancamiento basada en evidencia: tres rondas de revisión que no cierran ningún hallazgo — contadas por el modelo a partir de los reportes de review — disparan una clasificación estructurada más un ajuste acotado. El presupuesto de rondas por tier (por defecto 6 / 15 / 30, sobrescribible 3–50) queda como red de seguridad ante un bucle desbocado y ejecuta el mismo diagnóstico en su primer hit, con salidas humanas enumeradas | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; detalles en `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop safety gates** | Aprobación por `AskUserQuestion` antes de cada push de `/push-ci` — obligatoria salvo que aplique Goal publish (un push normal a una rama no protegida, para un goal que tú fijaste, con la política `goal_publish: draft` adoptada y sus comprobaciones superadas), y toda la credencial cuando el hook `pre-push` opt-in no está instalado o no pregunta. Instalado, el hook pregunta por `/dev/tty` en dos casos: una rama protegida, y un push que reescribe un ref que otras personas pueden tener (la atestación unshared); un push non-fast-forward sin lease se rechaza antes de ambos | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 8 | **Incremental progress tracking** | Disciplina de estancamiento basada en evidencia: tres rondas de revisión que no cierran ningún hallazgo — el modelo nombra lo que sigue abierto y `review-state.js loop` cuenta — disparan una clasificación estructurada más un ajuste acotado. El presupuesto de rondas por tier (por defecto 6 / 15 / 30, sobrescribible 3–50) queda como red de seguridad ante un bucle desbocado y ejecuta el mismo diagnóstico en su primer hit, con salidas humanas enumeradas | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; detalles en `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop safety gates** | Aprobación por `AskUserQuestion` antes de cada push de `/push-ci` — obligatoria salvo que aplique Goal publish o Task publish (un push normal a una rama no protegida con sus comprobaciones superadas, para un goal que tú fijaste con la política `goal_publish: draft` adoptada, o para una tarea cuyo final elegiste como Draft PR), y toda la credencial cuando el hook `pre-push` opt-in no está instalado o no pregunta. Instalado, el hook pregunta por `/dev/tty` en dos casos: una rama protegida, y un push que reescribe un ref que otras personas pueden tener (la atestación unshared); un push non-fast-forward sin lease se rechaza antes de ambos | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **Self-improvement loop** | Corrección → registrar lesson → promover a regla tras 3+ recurrencias | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | Un núcleo de inicio medido — el Anchor Register, los gates, los tiers y un índice de contratos — con los procedimientos detallados en contratos que se leen cuando surge su situación; si la lectura falla, la acción gobernada se detiene ([Por qué v5](#por-qué-v5)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
 

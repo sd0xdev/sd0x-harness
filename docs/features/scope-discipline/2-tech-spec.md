@@ -1,8 +1,13 @@
 # Scope Discipline Technical Spec
 
 來源：GitHub issue #12（2026-08-14，sd0xdev）＋ `/issue-analyze` 分析（Codex 盲測 ACTIONABLE 0.95，
-thread `01a000ac-f548-74b3-a41d-577620950154`）。本規格是 current-authority 文件；issue 與分析
-過程是 record，不在此重述。
+thread `01a000ac-f548-74b3-a41d-577620950154`）。issue 與分析過程是 record，不在此重述。
+
+> **狀態（2026-12-28）**：本文是 2026-08 採納時的設計紀錄，保留原文，不隨後來的規則改寫。現行契約以
+> [`scope-contract.md`](../../../skills/codex-code-review/references/scope-contract.md)、
+> [`review-common.md`](../../../skills/codex-code-review/references/review-common.md) 與
+> [`codex-code-review` § Step 1](../../../skills/codex-code-review/SKILL.md) 為準；與本文不同處（基準檔案集、修復義務、
+> 遞延標記、重審 prompt、檔案與行號）一律以它們為準。
 
 ## 1. 需求摘要
 

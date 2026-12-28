@@ -107,6 +107,25 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 </details>
 
+## 작업 맡기기
+
+바꾸고 싶은 것을 그대로 말하세요. `/goal`이나 시작 명령은 필요 없습니다. Claude가 변경하고, 실제로 실행해 확인하고, 독립 리뷰를 받아 지적을 고친 뒤, 사용자가 고른 지점에서 멈춥니다:
+
+| 이렇게 말하면 | 작업이 끝나는 곳 |
+|---------------|------------------|
+| (아무 말 없고 이전 선택도 없음) | 검사를 통과한 상태로 작업 트리에 남김, 커밋하지 않음 |
+| "앞으로 끝나면 커밋해" | 로컬 작업 브랜치에 커밋 |
+| "앞으로 끝나면 Draft PR을 열어" | push하고 Draft PR 하나를 열고 그 커밋의 CI 통과를 확인 |
+
+"앞으로" 대신 "이번에는"이라고 하면 한 작업에만 적용됩니다. 이전에 고른 설정이나 5.6 이전에 켠 자동 커밋은 바꿀 때까지 유지됩니다. "push하지 마", "보기만 해"는 즉시 적용되고, 현재 설정은 언제든 물어보거나 거둘 수 있습니다.
+
+**그래도 여러분에게 돌아오는 일:**
+
+- **여러분만 아는 사실.** 상대 시스템이 받는 파일 형식 같은 것입니다. 요청에 적어 두면 Claude가 묻지 않아도 됩니다.
+- **원래 있던 변경.** 작업을 시작하기 전에 작업 트리에 변경이 있었다면 대신 커밋하지 않습니다.
+- **끝내지 못한 Draft PR.** 이것을 골랐을 때만 push합니다. 변경 사항과 커밋 기록을 원격으로 보내며 CI 비용과 알림을 일으킬 수 있습니다. push가 거부되거나(예: Claude Code 자체 권한 설정이 막은 경우) CI 통과를 확인할 수 없으면 미완료로 보고합니다. 작업의 변경 때문에 CI가 실패했다면 먼저 고쳐 보고 같은 PR에 다시 push합니다.
+- **되돌리기 더 어려운 일.** 보호 브랜치 push, 강제 push, 머지, 릴리스, 배포는 하지 않으며, 이런 작업에는 별도 승인이 필요합니다.
+
 ## 사용 시나리오
 
 | 적합 | 부적합 |
@@ -118,27 +137,28 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 ### 플러그인이 없을 때와의 비교
 
-작업 3개를 구성마다 한 번씩, Claude Opus 5.6과 매우 자세한 명세로 실행했습니다. 비교는 2026-12-27에 끝났고, 결과물 18건 중 6건은 이전 실행에서 가져왔습니다. "PM 방식 요청"은 위험, 진행 보고, 증거, 해당하는 리뷰 절차도 함께 요구합니다.
+**이 세 가지 작은 작업에서 5.6.0은 추가 답변을 한 번도 요구하지 않았습니다. 12건 중 11건이 모든 검사를 통과했고, 12건 모두 다시 실행할 수 있는 브라우저 테스트를 남겼습니다. 페이지 36건은 플러그인이 있든 없든 모두 핵심 기능을 수행했습니다. 플러그인을 쓰면 독립적인 리뷰가 더해지고, 시간은 두 배 넘게 걸립니다.**
 
-| 요청 방식 | 구성 | 품질 /100 | 추가 경계값 검사 | 남긴 페이지 테스트 | 바로 인도 가능 | 총 개발 시간 |
-|---|---|---:|---:|---:|---:|---:|
-| 직접 요청 | 플러그인 없음 | 97.29 | 16/18 | 0/3 | 3/3 | 1,785초 |
-| 직접 요청 | 5.4.0 | 96.16 | 18/18 | 0/3 | **2/3** | 4,449초 |
-| 직접 요청 | 5.5.0 | 96.73 | 18/18 | 0/3 | 3/3 | 3,267초 |
-| PM 방식 요청 | 플러그인 없음 | 96.95 | 16/18 | 0/3 | 3/3 | 2,615초 |
-| PM 방식 요청 | 5.4.0 | 97.93 | 18/18 | 3/3 | 3/3 | 6,338초 |
-| PM 방식 요청 | 5.5.0 | 96.79 \* | 18/18 | 2/3 | 3/3 | 4,836초 |
+| 구성 | 모든 검사를 통과한 건수 | 사용자가 해야 했던 답변 | 다시 실행할 수 있는 브라우저 테스트 | 건당 시간(분) |
+|---|---:|---:|---:|---:|
+| 직접 맡김 · 플러그인 없음 | 6/6 | 0회 | 0/6 | 3.1 |
+| 직접 맡김 · 5.5.0 | 6/6 | 2회 | 0/6 | 7.3 |
+| 직접 맡김 · 5.6.0 | 6/6 | 0회 | 6/6 | 6.7 |
+| PM과 함께 · 플러그인 없음 | 6/6 | 0회 | 0/6 | 3.5 |
+| PM과 함께 · 5.5.0 | 6/6 | 0회 | 0/6 | 7.2 |
+| PM과 함께 · 5.6.0 | 5/6 | 0회 | 6/6 | 8.0 |
 
-\* 이 중 1건은 처음에 완전히 채점할 수 없었습니다. 이 평균은 18건 모두에 적용한 더 엄격한 재검증 결과를 사용하며, 재검증에서 이 건의 Chrome 테스트 2개는 건너뛰었습니다. 품질 점수에는 완성품의 실행 속도와 메모리 사용량이 포함됩니다. 이를 빼면 여섯 구성 모두 약 99.49입니다. 페이지 테스트 열은 프로젝트에 남긴 테스트를 셉니다. 재검증에서 PM 방식의 5.4.0도 Chrome 테스트 13개를 건너뛰었습니다.
+'직접 맡김'은 여러분이 Claude에게 요청하는 방식이고, 'PM과 함께'는 조율을 맡은 Codex가 질문을 처리하고 결과물을 검수하는 방식입니다. 답변은 그것 없이는 작업을 이어 갈 수 없을 때만 셌습니다. 진행 상황 안내와 선택적인 제안은 정보일 뿐이며, 대응할 필요가 없습니다.
 
-- **플러그인 없이도 충분한 경우는?** 명세가 분명하고, 결과를 직접 확인하며, 놓친 문제를 쉽게 고칠 수 있을 때입니다. 일반 기능의 완성도는 비슷했고 시간은 덜 걸렸습니다.
-- **리뷰에 비용을 들일 만한 경우는?** 드물지만 유효한 입력이 중요하거나 다른 사람이 코드를 유지보수할 때입니다. 플러그인을 쓴 구성은 추가 경계값 검사를 모두 통과했고, 쓰지 않은 두 구성은 각각 2개를 놓쳤습니다. 5.5.0의 개발 시간은 약 1.8배였습니다.
-- **내가 직접 PM을 하면 차이가 이미 작은가?** 이번에 자세한 명세로 만든 일반 기능은 비슷했습니다. 하지만 같은 PM 방식 요청에서도 경계값 검사와 남긴 페이지 테스트에는 차이가 있어, 차이가 주의력뿐이라고 할 수는 없습니다. 사람 PM과 비교하지 않았고 주의력도 측정하지 않았습니다. 플러그인이 알림과 추적을 일부 맡을 수는 있겠지만, 얼마나 아끼는지는 알 수 없습니다.
-- **나빠진 점은?** 직접 요청에서 5.5.0은 모델이 따로 진행한 블라인드 평가에서 가장 낮았습니다. 100점 만점에 78.7이고, 플러그인 없음은 82.3, 5.4.0은 83.3입니다. 예를 들어 한 작업에서는 긴 차량 이름 때문에 좁은 화면에서 페이지 전체가 가로로 스크롤되었습니다. 5.4.0은 한 작업을 코드 리뷰가 통과하지 않은 상태로 인도했습니다.
+- **답변**: 5.5.0에서 늘어난 2회는 작업이 끝난 뒤 나온 커밋 메뉴에 대한 것입니다. 필요한 정보가 빠져 있을 때는 어느 구성이든 답변이 한 번 필요했고, 차이는 시점이었습니다. 별도 작업에서는 모의 매장이 받는 파일 형식을 알려 주지 않았습니다. 5.6.0은 두 번 모두 먼저 물었고, 파일을 가져올 수 있었습니다. PM과 함께일 때 플러그인이 없는 경우와 5.5.0은 묻지 않고 전달했고, 가져오기에 실패해 다시 작업해야 했습니다.
+- **품질**: 검사 하나를 통과하지 못한 것은 PM과 함께한 5.6.0의 페이지 1건으로, 시간의 단위를 밝히지 않았습니다. 쓰기 좋은지에 대해 Fable 5.2는 5.6.0을 5.5.0보다 직접 맡겼을 때는 100점 만점에 약 6점 높게, PM과 함께일 때는 약 6점 낮게 평가했습니다. 같은 버전으로 다시 만들기만 해도 평가가 비슷한 폭으로 움직였으므로, 나아졌다고도 무엇이 원인이라고도 할 수 없습니다.
+- **비용**: 늘어난 시간에는 리뷰가 포함됩니다. 리뷰는 5.6.0의 12건 중 8건을 전달 전에 수정하도록 돌려보냈습니다. 그 덕분에 막은 버그가 몇 개인지는 측정하지 않았습니다.
 
-이번 PM은 로컬 구성이었습니다. 비슷한 방식을 써 보려면 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team)을 참고하세요. 하나의 Codex 대화에서 여러 Claude Code 세션의 목표와 인수를 관리합니다. 선택 사항이며 이번에 측정한 대상이 아니고, 대상 프로젝트마다 이 플러그인을 전체 설치해야 합니다([설명](#선택-사항-codex-dev-team)).
+페이지 기능 3가지를 두 번씩, 행마다 6건이며 모두 Claude Opus 5.6이 만들었습니다. 5.6.0은 커밋 `4f34699`에서 측정했습니다. 5.6.0의 14건(매장 작업 포함)은 새로 만들었고, 비교 대상 28건은 이전 측정 결과를 그대로 사용했습니다. 작은 규모의 내부 테스트로, 사용자 역할은 담당자가 정해진 대본대로 맡았고 실제 사람이 쓴 시간은 측정하지 않았으며, 평가도 한 모델의 의견이므로 결과는 다를 수 있습니다. [전체 건별 결과, 평가, 메시지, 방법, 한계](docs/benchmark-v5-6.md)(영어).
 
-한 번씩의 실행으로는 인과관계를 보여 줄 수 없고 같은 결과를 보장할 수도 없습니다. [전체 결과, 방법, 한계](docs/benchmark-v5-5.md)(영어) · [이전 5.4.0 보고서](docs/benchmark-v5.md)(영어, 두 구성 모두 PM이 작업을 배정).
+**이전 비교**(이번 결과와 합산하지 않으며 모두 영어): [한 문장 요청, 5.5.0](docs/benchmark-one-line.md) · [매우 자세한 명세, 5.4.0과 5.5.0](docs/benchmark-v5-5.md) · [첫 회차, 5.4.0](docs/benchmark-v5.md)
+
+이번 PM은 테스트용 컴퓨터의 Codex이며, 공개된 [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team)이 아닙니다. 비슷한 분업을 해 보고 싶다면 이 스킬을 추천합니다. 선택 사항이며 이번에 측정하지 않았습니다([설명](#선택-사항-codex-dev-team)).
 
 ## 왜 v5인가
 
@@ -151,7 +171,7 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 | **Claude** | 작업을 계획하고 묶으며, 언제 얼마나 깊이 리뷰할지 정합니다. 상황에 따라 기본 규칙에서 벗어날 수 있고, 중요한 경우에는 설명합니다 |
 | **Codex** | 독립적으로 리뷰합니다. 프로젝트를 직접 읽으며 Claude의 결론을 미리 받지 않습니다 |
 | **플러그인** | 현재 파일 내용에 대해 남은 검사를 추적하고, 프로젝트 설정으로 완화할 수 없는 짧은 규칙 목록을 지킵니다. 선택해서 쓰는 git hook 두 개가 commit과 push 때 검사합니다. `commit-msg`는 `/codex-setup init`으로 설치하고, `pre-push`는 따로 켭니다 |
-| **여러분** | push, commit, merge. 여러분이 설정한 목표나 정책이 commit이나 일반 push를 미리 허용한 경우를 빼고 매번 승인합니다. 작업을 멈추고 여러분에게 넘기도록 정해진 상황도 포함됩니다 |
+| **여러분** | push, commit, merge. 여러분이 설정한 목표나 정책, 또는 고른 작업 종료 지점이 commit이나 일반 push를 미리 허용한 경우를 빼고 매번 승인합니다. 작업을 멈추고 여러분에게 넘기도록 정해진 상황도 포함됩니다 |
 
 완화할 수 없는 이 규칙들을 **Anchor**라고 합니다. 보안, 기밀 정보, 데이터 무결성, 파괴적인 git 작업, 필수 검사를 다룹니다. 목록은 `rules/discretion.md`에 있으며, 항목을 삭제하면 테스트가 실패합니다.
 
@@ -172,20 +192,9 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 </details>
 
-### 5.5의 새로운 점: 일반 작업에서 읽는 규칙 감소
-
-되돌릴 수 있는 저위험 선택은 묻거나 이탈 기록을 남기지 않고 Claude가 결정합니다. 중요한 이탈은 계속 설명합니다. 긴 contract는 해당될 때만 읽습니다. 일반 경로에서 읽도록 정해진 지시 텍스트(문자 수):
-
-| 일반 경로, 첫 라운드 | 5.4.0 | 5.5.0 | 변화 |
-|---|---:|---:|---:|
-| `/codex-review-fast`: 범위 밖, 범위 불명확, 미룰 항목 없음 | 161,202 | 127,550 | −20.9% |
-| `/codex-review-doc`: 분할이나 예외 판단 없음 | 83,931 | 75,124 | −10.5% |
-
-이것은 읽을 텍스트의 양이며 속도나 품질을 뜻하지 않습니다.
-
 ## 업그레이드
 
-**이전 5.x에서 업그레이드**: 플러그인을 업데이트하고 `/install-rules --all`을 실행하세요. 수정하지 않은 규칙은 업데이트되고, 사용자만 수정한 규칙은 유지되며, 양쪽에서 바뀐 규칙은 먼저 묻습니다. `*-project.md`는 절대 덮어쓰지 않습니다. 자세한 내용은 [CHANGELOG.md](CHANGELOG.md#550--fewer-rules-to-read-on-ordinary-work)(영어)에 있습니다.
+**이전 5.x에서 업그레이드**: 플러그인을 업데이트하고 `/install-rules --all`을 실행하세요. 수정하지 않은 규칙은 업데이트되고, 사용자만 수정한 규칙은 유지되며, 양쪽에서 바뀐 규칙은 먼저 묻습니다. `*-project.md`는 절대 덮어쓰지 않습니다. 자세한 내용은 [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves)(영어)에 있습니다.
 
 **프로젝트의 `.claude/scripts/`나 `.claude/hooks/`에 스크립트나 hook 사본이 있다면**, `/install-rules`로는 업데이트되지 않습니다. 먼저 미리 보고(아무것도 쓰지 않습니다) 백업한 다음, 바꾸기로 정한 것만 덮어쓰세요:
 
@@ -196,21 +205,23 @@ sandbox 와 approval policy 는 디스패치마다 어댑터가 직접 고정하
 
 **실제로 실행하기 전에**: `--force`는 내용이 다른 스크립트를 그대로 교체하며, 수정한 내용을 병합하지 않습니다. 이 옵션과 관계없이 두 설치 명령은 폐기된 파일을 정리하고 설정 파일에서 해당 항목을 제거합니다. 직접 수정한 hook도 마찬가지입니다.
 
+**작업이 스스로 커밋하기를 원할 때만**: 커밋하려면 프로젝트에 스크립트 4개가 있어야 하며, 보통 `.claude/scripts/`에 둡니다. 5.6의 전체 `/project-setup`에는 포함되어 있습니다. 그 전에 설정했거나 플러그인만 설치해서 빠진 것이 있다면, 먼저 `/install-scripts --skill smart-commit --dry-run`으로 미리 보고 `--dry-run`을 빼고 실행하세요. 내용이 다른 스크립트는 그대로 두고 목록에 표시합니다. 한꺼번에 `--force`를 쓰지 말고 하나씩 정리한 뒤, 결과를 따로 커밋하세요. Git hook은 설치되지 않습니다. 끝난 작업을 커밋하지 않고 둔다면 건너뛰어도 됩니다.
+
 <details>
 <summary>전체 단계: 미리 보기, 백업, 덮어쓰기, 확인</summary>
 
-**프로젝트 안의 스크립트와 hook**: `/project-setup`, `/install-scripts`, `/install-hooks`는 `.claude/scripts/`와 `.claude/hooks/`에 사본을 두며, skill은 플러그인 자체 버전보다 이 스크립트 사본을 먼저 사용합니다. `/install-rules`는 이 사본을 업데이트하지 않고, `/install-scripts --all`도 내용이 다른 파일은 건너뜁니다. 사본이 있다면:
+**프로젝트 안의 스크립트와 hook**: `/project-setup`, `/install-scripts`, `/install-hooks`는 `.claude/scripts/`와 `.claude/hooks/`에 사본을 두며, 대부분의 skill은 이 스크립트 사본을 먼저 사용합니다. 작업 인도와 리뷰 기록에는 플러그인 자체 스크립트를 사용합니다. `/install-rules`는 이 사본을 업데이트하지 않고, `/install-scripts --all`도 내용이 다른 파일은 건너뜁니다. 사본이 있다면:
 
 1. **미리 보기.** `/install-scripts --all --dry-run`은 핵심 스크립트만 대상으로 합니다. skill 스크립트를 따로 설치했다면 skill마다 `/install-scripts --skill <name> --dry-run`도 실행하세요. hook은 `/install-hooks --all --dry-run`으로 확인합니다. 미리 보기는 아무것도 쓰지 않습니다.
 2. **백업.** `.claude/scripts/`, `.claude/hooks/`, `.claude/settings.json`, `.claude/settings.local.json`을 저장소 밖의 비공개 위치에 복사하세요. commit에만 의존하지 마세요. `.claude/settings.local.json`은 개인 설정이라 버전 관리에 넣으면 안 되고, 무시된 파일도 commit에 포함되지 않습니다.
 3. **바꾸기로 정한 것만 덮어쓰기.** `--force`는 내용이 다른 스크립트를 그대로 교체하며, 수정한 내용을 병합하지 않습니다. 하나만 바꾸려면 `/install-scripts <script> --force`, 핵심 스크립트 전체는 `/install-scripts --all --force`, skill 스크립트는 `/install-scripts --skill <name> --force`를 쓰세요. `/install-hooks --all`은 내용이 다른 hook을 하나씩 물어봅니다.
-4. **확인.** 미리 보기를 다시 실행하세요. 여전히 다르다고 나오는 것은 남겨 두기로 한 파일뿐이어야 합니다. `node .claude/scripts/review-state.js task show`는 간단한 추가 확인일 뿐, 이 스크립트 하나가 `task` 명령을 안다는 것만 보여 줍니다.
+4. **확인.** 미리 보기를 다시 실행하세요. 여전히 다르다고 나오는 것은 남겨 두기로 한 파일뿐이어야 합니다. `node .claude/scripts/review-state.js delivery --format=json`은 간단한 추가 확인일 뿐, 이 스크립트 하나가 5.6의 `delivery` 명령을 안다는 것만 보여 줍니다.
 
 두 설치 명령은 실제로 실행하면 `--force` 여부와 관계없이 먼저 정해진 목록에 있는 폐기된 파일을 정리합니다. 설정 파일에서 해당 항목을 제거하며, 직접 수정한 hook도 마찬가지입니다. 이전 `STOP_GUARD_MODE` 설정도 제거합니다. 폐기된 스크립트나 hook은 설치 기록에서 수정되지 않은 것으로 확인될 때만 삭제하고, 그렇지 않으면 파일을 그대로 둡니다. 설치 기록이 있으면 이전 hook이 만든 상태 파일도 삭제합니다. 목록에 없는 오래된 파일은 찾지 않습니다.
 
 </details>
 
-**여러분의 `.claude/CLAUDE.md`**: 설치 프로그램은 규칙 참조만 업데이트합니다. 나머지는 플러그인의 `CLAUDE.template.md`와 비교하되 § Contract Triggers부터 확인하세요. 이후 5.x 버전에서 이 표에 항목이 추가되었습니다.
+**여러분의 `.claude/CLAUDE.md`**: 설치 프로그램은 규칙 참조만 업데이트합니다. 나머지는 플러그인의 `CLAUDE.template.md`와 비교하되 § Contract Triggers와 Development Rules의 규칙 4부터 확인하세요. 이후 5.x 버전에서 둘 다 바뀌었으며, 예전 규칙 4를 그대로 두면 Draft PR 선택이 프로젝트 자체 지침과 충돌합니다.
 
 <a id="왜-v4인가"></a><a id="44의-새로운-변화"></a>
 
@@ -236,7 +247,7 @@ flowchart LR
 
 Hooks는 **명령이 아니라 사실**을 보고합니다: reminder와 `[AUTO_LOOP_STATE]` 사실 라인(변경 클래스, plane별 verdict 상태)을 출력하고, 결정은 모델이 소유합니다. 무엇이 blocking인지는 tier가 결정합니다(`fast` P0 · `standard` P0/P1 · `thorough` P0/P1/P2). 그 기준 아래의 findings는 기록만 하고 루프는 새 라운드를 여는 대신 그대로 진행합니다. 리뷰를 거듭해도 finding이 닫히지 않으면 루프가 스스로 진단하고 제한된 조정을 한 번 합니다. 정해진 경우에는 사용자에게 결정을 넘깁니다. [티어별 리뷰](#기능-하이라이트-티어별-리뷰)를 참고하세요.
 
-강제(enforcement) 모드는 없습니다: 모든 리뷰 레이어 hook은 exit 0으로 끝나는 reminder입니다. Verdict를 확립하는 것은 리뷰어의 리포트입니다. 코드와 문서의 verdict는 모델이 `node .claude/scripts/review-state.js note <plane> <pass|fail>`로 기록하며, 이 파일은 `/project-setup`이 설치하는 사본입니다. `/precommit`은 결과를 스스로 기록합니다. 현재 파일 내용에 대해 `pass`를 기록해야만 reminder가 사라집니다. `fail`을 기록하면 그대로 남고, 이후에 수정하면 다시 나타납니다. 기록되지 않은 verdict도 여전히 유효하며, 단지 reminder가 계속 울릴 뿐입니다. reminder를 정직하게 잠재우는 방법은 gate를 실행하고 결과를 기록하는 것입니다. 리뷰 레이어 밖의 가드는 여전히 유효합니다: pre-edit-guard는 민감 경로 편집을 여전히 차단하고(`jq`가 있을 때 — 없으면 가드가 작동하지 않음), 설치된 git 레벨 가드는 그대로 강제됩니다(commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
+강제(enforcement) 모드는 없습니다: 모든 리뷰 레이어 hook은 exit 0으로 끝나는 reminder입니다. Verdict를 확립하는 것은 리뷰어의 리포트입니다. 코드와 문서의 verdict는 모델이 플러그인 자체의 `review-state.js note <plane> <pass|fail>`로 기록합니다. `/precommit`은 결과를 스스로 기록합니다. 현재 파일 내용에 대해 `pass`를 기록해야만 reminder가 사라집니다. `fail`을 기록하면 그대로 남고, 이후에 수정하면 다시 나타납니다. 기록되지 않은 verdict도 여전히 유효하며, 단지 reminder가 계속 울릴 뿐입니다. reminder를 정직하게 잠재우는 방법은 gate를 실행하고 결과를 기록하는 것입니다. 리뷰 레이어 밖의 가드는 여전히 유효합니다: pre-edit-guard는 민감 경로 편집을 여전히 차단하고(`jq`가 있을 때 — 없으면 가드가 작동하지 않음), 설치된 git 레벨 가드는 그대로 강제됩니다(commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
 
 두 번째 리뷰어는 `/codex-review-branch --dual`로 쓸 수 있고 기본값은 비활성입니다. Hook과 의존성에 대한 자세한 내용은 [docs/hooks.md](docs/hooks.md)를 참조하세요.
 
@@ -368,7 +379,7 @@ flowchart TD
 
 **80점이면 합격입니다.** tier의 blocking 기준 아래 findings는 리뷰 리포트에 남고 루프는 곧바로 `/precommit`으로 진행합니다. 수정 패스도 추가 리뷰 라운드도 필수가 아닙니다. 처리할 가치가 있는 작은 제안을 고칠지는 모델이 판단하며, 수정하면 평소처럼 다시 리뷰합니다. 이 항목들은 다음에 `/codex-review-branch`로 깊이 리뷰할 때 다시 다뤄집니다.
 
-위의 라운드 상한은 의도적으로 느슨합니다. **상한은 수렴 중인 루프와 헛도는 루프를 구별하지 못하기** 때문입니다 — 둘 다 같은 숫자에서 멈춥니다. 구별해 주는 것은 증거입니다: 아무 finding도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 리뷰 리포트로부터 직접 세며, 보통 상한 도달보다 훨씬 이릅니다 — 아래의 진단이 촉발됩니다. 상한은 폭주 방지용 백스톱으로 남습니다.
+위의 라운드 상한은 의도적으로 느슨합니다. **상한은 수렴 중인 루프와 헛도는 루프를 구별하지 못하기** 때문입니다 — 둘 다 같은 숫자에서 멈춥니다. 구별해 주는 것은 증거입니다: 아무 finding도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 아직 열린 항목을 적고 `review-state.js loop`가 세며, 보통 상한 도달보다 훨씬 이릅니다 — 아래의 진단이 촉발됩니다. 상한은 폭주 방지용 백스톱으로 남습니다.
 
 라운드 상한은 기본값이며 프로젝트의 `## Max Rounds`(3–50)로 바꿀 수 있습니다. 정체될 때마다, 10라운드의 일회성 체크포인트에서, 그리고 처음 상한에 도달했을 때 모델은 원인을 진단하고 제한된 조정을 한 번 합니다. **다음 경우에는 사용자에게 결정을 넘깁니다**: 같은 변경에서 네 번째로 정체되거나 두 번째로 상한에 도달했을 때, 보안이나 데이터 무결성 변경이 위 시점 중 하나에 이르렀을 때, 원인이 아키텍처나 모호한 요구사항일 때. 아키텍처 수준 변경, 기능 제거, 사용자의 중단 요청은 언제든 사용자에게 넘깁니다. 자세한 내용은 [`loop-diagnostics.md`](skills/codex-code-review/references/loop-diagnostics.md)에 있습니다.
 
@@ -390,7 +401,7 @@ Gate: `✅ Ready` 또는 `⛔ Blocked` — 모델이 따라 행동하는 동작 
 
 ### 최소한의 Context 사용량
 
-새 설치를 프로젝트 값으로 렌더링했을 때 플러그인이 관리하는 시작 시 핵심은 5.5.0에서 **49,922자 / 591줄**로 측정되며, `test/rules/residency-budget.test.js`가 50,000 / 600 이하로 유지합니다. 무엇이 들어 있는지는 [왜 v5인가](#왜-v5인가)를 참고하세요. 경로 지정 규칙, contract, skill 본문, agent는 사용될 때만 로드됩니다.
+새 설치를 프로젝트 값으로 렌더링했을 때 플러그인이 관리하는 시작 시 핵심은 5.6.0에서 **43,075자 / 510줄**로 측정되며, `test/rules/residency-budget.test.js`가 50,000 / 600 이하로 유지합니다. 무엇이 들어 있는지는 [왜 v5인가](#왜-v5인가)를 참고하세요. 경로 지정 규칙, contract, skill 본문, agent는 사용될 때만 로드됩니다.
 
 자신의 프로젝트(여러분의 `CLAUDE.md`, 오버라이드, 플러그인 몫의 합계)를 측정하려면 `/claude-health --scope budget`을 실행하세요. Claude Code의 시작 시 계산 방식(2.1.281에서 측정)을 문자 수로 재현하며, 비교하는 한도는 모델에 따라 달라지는 추정값이지 실시간 토큰 수가 아닙니다.
 
@@ -555,7 +566,7 @@ Gate: `✅ Ready` 또는 `⛔ Blocked` — 모델이 따라 행동하는 동작 
 
 16개 규칙 + 7개 Hook. 규칙은 tier화된 계약입니다: 플러그인이 관리하는 규칙 파일 13개 중 `discretion.md`가 나머지 12개의 모든 지시를 Anchor / Default / Guidance 중 정확히 하나로 해석하고, 사용자 소유의 오버라이드 파일 3개는 상위 규칙 아래에서 Anchor 우선으로 해석됩니다. 플러그인 규칙 중 9개는 시작 시, 4개는 일치하는 파일을 읽을 때 로드되며, 세부 절차는 필요할 때 읽는 contract에 있습니다([왜 v5인가](#왜-v5인가), [docs/rules.md](docs/rules.md)). Hook 구성은 4개의 권고형 reminder hook에 자동 포매터 1개와 차단형 가드 2개를 더한 것입니다. reminder 역할은 hook마다 다릅니다: Stop과 post-compact hook은 digest 기반 상태(`review-state.js`)로부터 미완료 gate reminder를 렌더링하고, prompt hook은 `[AUTO_LOOP_STATE]` 사실 라인을, post-skill hook은 고정된 gate 순서 라인을 출력하며, post-compact hook은 추가로 git baseline을 재주입합니다. 리뷰 레이어는 아무것도 차단하지 않습니다 — pre-edit-guard는 민감 경로 편집을 여전히 차단하고(보안 가드, `jq` 필요 — 없으면 작동하지 않음), pre-bash-codex-launch-guard는 진행 상황을 작업 패널 밖으로 돌리는 Codex dispatch 실행을 차단하며, 강제 gate는 git 레벨에 있습니다 (commit-msg-guard는 `/codex-setup init`으로 설치, pre-push-gate는 opt-in).
 
-**플러그인이 실행하고 연결하는 대상.** 리뷰 스킬은 [Codex CLI](https://github.com/openai/codex)를 호출하며, 사용자 자신의 Codex 설정에 따라 각 리뷰 프롬프트와 Codex가 읽기 전용 sandbox에서 읽은 저장소 파일을 OpenAI로 전송합니다. Git·CI 스킬은 `gh`를 호출해 pull request, CI run, `gh stack` 확장을 위해 GitHub에 연결합니다. push는 매번 사용자가 승인한 뒤, 또는 사용자가 설정한 goal에 Goal publish가 적용될 때만 실행됩니다. `/deep-research` 등 리서치 스킬은 웹 페이지를 가져옵니다. Hooks는 플러그인에 포함된 shell·Node 스크립트를 로컬에서 실행할 뿐이며, post-edit 포매터는 프로젝트의 `node_modules/.bin`에 `prettier`가 있거나, 프로젝트에 Prettier 설정 파일이 있고 `PATH`에 `prettier`가 있을 때만 그것을 실행합니다. 무언가를 다운로드하는 hook은 없습니다.
+**플러그인이 실행하고 연결하는 대상.** 리뷰 스킬은 [Codex CLI](https://github.com/openai/codex)를 호출하며, 사용자 자신의 Codex 설정에 따라 각 리뷰 프롬프트와 Codex가 읽기 전용 sandbox에서 읽은 저장소 파일을 OpenAI로 전송합니다. Git·CI 스킬은 `gh`를 호출해 pull request, CI run, `gh stack` 확장을 위해 GitHub에 연결합니다. push는 매번 사용자가 승인한 뒤, 사용자가 설정한 goal에 Goal publish가 적용될 때, 또는 작업의 종착점으로 Draft PR을 선택했을 때(Task publish)만 실행됩니다. `/deep-research` 등 리서치 스킬은 웹 페이지를 가져옵니다. Hooks는 플러그인에 포함된 shell·Node 스크립트를 로컬에서 실행할 뿐이며, post-edit 포매터는 프로젝트의 `node_modules/.bin`에 `prettier`가 있거나, 프로젝트에 Prettier 설정 파일이 있고 `PATH`에 `prettier`가 있을 때만 그것을 실행합니다. 무언가를 다운로드하는 hook은 없습니다.
 
 **사용량 한도의 wrap-up.** Claude 구독이 작업 도중 사용량 한도에 도달하면, 최근 Claude Code 버전은 작업을 멈출 지점까지 마무리할 수 있도록 Claude에게 작은 허용량을 줄 수 있습니다. 변경을 깨끗한 상태로 끝내는 데 도움이 되지만 게이트를 닫지는 않습니다. 남아 있는 리뷰나 `/precommit`은 여전히 남아 있으며, 이 허용량 동안에는 Stop hook의 알림이 나타나지 않을 수 있으므로, 작업을 완료로 보기 전에 `review-state.js check` 또는 다음 `[AUTO_LOOP_STATE]` 줄을 확인하세요. 이는 호스트의 동작으로, 여기서는 문서로만 설명하며 이 저장소에서 테스트하지 않습니다.
 
@@ -652,14 +663,14 @@ sd0x-dev-flow는 그 reference implementation입니다. 아래 각 행은 harnes
 | # | Harness 하위 문제 | sd0x-dev-flow 구현 | 코드 근거 |
 |---|-------------------|---------------------|-----------|
 | 1 | **Tool loop 제어** | 종결 완료 불변식 — 변경 클래스가 요구하는 모든 gate는 마지막 편집 이후 통과해야 하며, 언제 어떻게 실행할지는 모델이 선택 | [`rules/auto-loop.md`](rules/auto-loop.md) + [`scripts/review-state.js`](scripts/review-state.js) |
-| 2 | **Digest 기반 reminder 상태** | 코드와 문서의 verdict는 모델이(`node .claude/scripts/review-state.js note <plane> <pass\|fail>`), precommit 결과는 runner가 기록하며, 모두 tree digest에 바인딩됩니다 — 편집하면 digest가 바뀌므로 해당 plane의 reminder가 다시 열립니다; gate sentinel(`✅ Ready` / `## Overall: ✅ PASS`)은 동작 레이어 신호로 유지 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
+| 2 | **Digest 기반 reminder 상태** | 코드와 문서의 verdict는 모델이(`review-state.js note <plane> <pass\|fail>`), precommit 결과는 runner가 기록하며, 모두 tree digest에 바인딩됩니다 — 편집하면 digest가 바뀌므로 해당 plane의 reminder가 다시 열립니다; gate sentinel(`✅ Ready` / `## Overall: ✅ PASS`)은 동작 레이어 신호로 유지 | [`scripts/review-state.js`](scripts/review-state.js) + [`rules/auto-loop.md`](rules/auto-loop.md) (§ Gate Sentinels, § Enforcement) |
 | 3 | **Context 압축 후 복구** | SessionStart(compact) 이후 git baseline(브랜치 + 미커밋 파일)과 미완료 gate reminder를 재주입 | [`hooks/post-compact-auto-loop.sh`](hooks/post-compact-auto-loop.sh) |
 | 4 | **Lifecycle interceptor** | 5가지 hook event type을 7개 스크립트로 디스패치 — 4개의 권고형 reminder hook, 1개의 자동 포매터, 2개의 차단형 가드(민감 경로 편집, 잘못 실행된 Codex dispatch)(SessionStart는 추가로 `scripts/namespace-hint.sh`를 실행): PreToolUse / PostToolUse / Stop / SessionStart / UserPromptSubmit | [`hooks/`](hooks/) (7개 스크립트) + [`hooks/hooks.json`](hooks/hooks.json) |
 | 5 | **도구 권한 사전 승인** | Skill frontmatter의 `allowed-tools`는 확인 없이 쓸 수 있는 도구를 나열할 뿐 다른 도구를 막지 않음 — 예: `/ask`는 Edit/Write를 사전 승인하지 않음 | 공개된 103개 skill 중 95개가 `allowed-tools`를 선언 |
 | 6 | **Defense-in-depth 안전장치** | 설치된 git 레벨 가드는 그대로 강제됩니다 — commit-msg-guard는 `/codex-setup init`으로 설치한 곳에서 작동하고(Claude 플러그인과 `/project-setup`으로는 설치되지 않음), `/dev/tty`를 통한 pre-push-gate는 opt-in한 경우에 작동합니다; 편집 시점의 pre-edit-guard는 민감 경로 편집을 여전히 차단하고(보안 가드이며 워크플로 강제가 아님 — `jq`가 필요하며, jq가 없으면 가드가 작동하지 않음), Stop hook은 reminder를 출력합니다 — 되돌릴 수 없는 동작을 막는 레이어는 강제력을 유지하고, 리뷰 레이어는 의도적으로 권고형이 되었습니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`scripts/commit-msg-guard.sh`](scripts/commit-msg-guard.sh) + [`hooks/stop-guard.sh`](hooks/stop-guard.sh) |
 | 7 | **Generator-evaluator 분리** | Codex가 Claude의 결과물을 리뷰하며 저장소를 직접 조사 — 결론을 건네받아 승인만 하는 일은 없음 | [`rules/codex-invocation.md`](rules/codex-invocation.md) + [`rules/auto-loop.md`](rules/auto-loop.md) (Review Dispatch) |
-| 8 | **점진적 진행 추적** | 증거 기반 정체 규율: finding을 하나도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 리뷰 리포트로부터 직접 셉니다 — 구조화된 정체(stall) 분류와 한 번의 제한된 조정을 트리거합니다. Tier별 라운드 예산 (기본 6 / 15 / 30, 3–50으로 오버라이드 가능) 은 폭주 방지용 백스톱으로 물러나며, 첫 상한 도달 시에도 같은 진단을 수행하고, human exit는 열거되어 있음 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 자세한 내용은 `skills/codex-code-review/references/loop-diagnostics.md`) |
-| 9 | **Human-in-the-loop 안전 게이트** | 모든 `/push-ci` push 전 `AskUserQuestion` 승인 — Goal publish(사용자가 설정한 goal을 위해, 채택된 `goal_publish: draft` 정책과 검사 통과 아래 보호되지 않은 브랜치로 하는 일반 push)가 적용되는 경우를 제외하면 항상 필요하며, opt-in인 `pre-push` hook이 없거나 hook이 묻지 않는 경우에는 그것이 인가의 전부입니다. hook이 설치되어 있으면 두 경우에 `/dev/tty`로 묻습니다: 보호 브랜치로의 push, 그리고 다른 사람이 가지고 있을 수 있는 ref를 다시 쓰는 push(unshared 확인). lease 없는 non-fast-forward push는 그 둘보다 먼저 거부됩니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
+| 8 | **점진적 진행 추적** | 증거 기반 정체 규율: finding을 하나도 닫지 못한 리뷰 라운드가 3회 연속되면 — 모델이 아직 열린 항목을 적고 `review-state.js loop`가 셉니다 — 구조화된 정체(stall) 분류와 한 번의 제한된 조정을 트리거합니다. Tier별 라운드 예산 (기본 6 / 15 / 30, 3–50으로 오버라이드 가능) 은 폭주 방지용 백스톱으로 물러나며, 첫 상한 도달 시에도 같은 진단을 수행하고, human exit는 열거되어 있음 | [`rules/auto-loop.md`](rules/auto-loop.md) (§ Stall Detection and Diagnosis; 자세한 내용은 `skills/codex-code-review/references/loop-diagnostics.md`) |
+| 9 | **Human-in-the-loop 안전 게이트** | 모든 `/push-ci` push 전 `AskUserQuestion` 승인 — Goal publish 또는 Task publish(둘 다 검사 통과 아래 보호되지 않은 브랜치로 하는 일반 push로, 전자는 채택된 `goal_publish: draft` 정책 아래 사용자가 설정한 goal, 후자는 종착점으로 Draft PR을 선택한 작업)가 적용되는 경우를 제외하면 항상 필요하며, opt-in인 `pre-push` hook이 없거나 hook이 묻지 않는 경우에는 그것이 인가의 전부입니다. hook이 설치되어 있으면 두 경우에 `/dev/tty`로 묻습니다: 보호 브랜치로의 push, 그리고 다른 사람이 가지고 있을 수 있는 ref를 다시 쓰는 push(unshared 확인). lease 없는 non-fast-forward push는 그 둘보다 먼저 거부됩니다 | [`scripts/pre-push-gate.sh`](scripts/pre-push-gate.sh) + [`authorization-contract.md`](skills/push-ci/references/authorization-contract.md) |
 | 10 | **자기 개선 루프** | 지적 → lesson 기록 → 3회 이상 재발 시 rule로 승격 | [`rules/self-improvement.md`](rules/self-improvement.md) |
 | 11 | **Instruction residency** | 측정된 시작 시 핵심(Anchor Register, 게이트, tier, contract 색인)과, 해당 상황에서 읽는 contract에 둔 세부 절차. 읽기에 실패하면 관할하는 작업이 멈춥니다([왜 v5인가](#왜-v5인가)) | [`residency-manifest.json`](docs/features/rules-residency/residency-manifest.json) + [`residency-budget.test.js`](test/rules/residency-budget.test.js) + [`CLAUDE.template.md`](CLAUDE.template.md) (§ Contract Triggers) |
 

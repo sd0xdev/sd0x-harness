@@ -50,8 +50,8 @@ A *review* first-dispatch prompt (§ Which dispatches this file governs). Give *
 
 #### Git Exploration (Priority)
 1. Check change status: `git status`
-2. Check changed files: `git diff --name-only HEAD`
-3. Check full changes for specific file: `git diff HEAD -- <file-path>`
+2. Check changed files, staged, unstaged and untracked: `git status --porcelain=v1 -z --untracked-files=all --no-renames`
+3. Read the uncommitted change in both parts: `git diff --cached` (staged) and `git diff` (not staged); add `-- <file-path>` for one file. A file in both is two texts, and `git commit` records the staged one (`git show :<file-path>`): judge that text too, even when the work tree looks right, and say which text a finding is in. A change that is simply not staged yet is no finding for that
 4. Read changed files to the end: `cat <changed file>` (chunk with `sed -n` when long)
 
 #### Project Research

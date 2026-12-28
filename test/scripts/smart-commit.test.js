@@ -2339,15 +2339,16 @@ test('Goal mode when read → every approval directive names the exception, and 
   const src = readFileSync(skillPath, 'utf8');
   const directives = [
     /requires user approval, except under a user-set goal/,                 // frontmatter description
-    /Confirm\/adjust \(Goal mode: printed with a \[GOAL_COMMIT\] record, not asked\)/, // workflow diagram
-    /with user approval via AskUserQuestion — or, under § Goal mode, without it/,     // Step 1a table
-    /The one exception to asking is § Goal mode below/,                     // Step 1a paragraph
-    /Show grouping plan and ask user to confirm\. Under § Goal mode, show it and do not ask\./, // Step 4
-    /get approval once — under § Goal mode, print the plan with its `\[GOAL_COMMIT\]` record instead/, // Step 5c
-    /No silent execution[^\n]*except under § Goal mode/,                    // Prohibited
-    /the user confirming that plan is the\s+selection decision — under § Goal mode the printed plan is/, // Step 3 selection
-    /appears in the confirmed plan \(under § Goal mode, the printed plan\)/, // Prohibited: plan filter
+    /Confirm\/adjust \(not asked when the approval is already there — Step 1a\)/, // workflow diagram
+    /Execute directly \(with the approval below\)/,                         // Step 1a table
+    /Three things replace that question, here and in every later step, and then the plan is printed, not asked: the user's own message asking for this commit \(user-authorized execution, this one commit run\), § Goal mode, and § Auto commit, each under its own conditions\. None of them replaces a validation, a HALT or a judgement question/, // Step 1a paragraph
+    /Show grouping plan and ask user to confirm\. When the approval is already there \(Step 1a\) — the user's own message asked for this commit, § Goal mode, or § Auto commit — show it and do not ask/, // Step 4
+    /get approval once — or print the plan instead when the approval is already there \(Step 1a;/, // Step 5c
+    /No silent execution[^\n]*except when the user's own message asked for this commit[^\n]*under § Goal mode[^\n]*under § Auto commit/,                    // Prohibited
+    /the user confirming that plan is the\s+selection decision — where the approval is already there \(Step 1a\) the printed plan is/, // Step 3 selection
+    /appears in the confirmed plan \(or the printed plan\)/, // Prohibited: plan filter
   ];
+  assert.match(src, /every\s+path already staged must belong to the group being committed/, 'a staged file the plan left out stops the commit');
   for (const re of directives) assert.match(src, re, `directive missing its Goal mode exception: ${re}`);
   const section = src.slice(src.indexOf('### Goal mode (git-autonomy FR-17)'), src.indexOf('**1b. Learn Commit Style**'));
   assert.match(section, /goal \*\*the user\*\* set or approved/);

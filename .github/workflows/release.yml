@@ -37,6 +37,12 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # A new plugin version ships only with measured evidence for exactly this behaviour:
+      # docs/release-standard.md. An already released version is not checked again.
+      - name: Release evidence
+        if: steps.check.outputs.exists == 'false'
+        run: node .github/scripts/release-evidence.js check
+
       - name: Generate release notes
         if: steps.check.outputs.exists == 'false'
         run: |
@@ -105,4 +111,6 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.version }}
           name: ${{ steps.version.outputs.version }}
+          # The commit whose evidence was checked, even if main has moved on since.
+          target_commitish: ${{ github.sha }}
           body_path: release-notes.md

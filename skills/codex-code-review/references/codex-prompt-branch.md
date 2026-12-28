@@ -55,7 +55,7 @@ The changed files and diff stats are listed above. You **must** read the actual 
 
 `${BASE_BRANCH}..HEAD` is **not** the boundary this review uses. Two gaps, both real on an ordinary
 branch: `a..b` compares the two tips, while the baseline is measured from the **merge base**; and
-neither form sees uncommitted or untracked work, which the baseline includes. Resolve the merge base
+neither form sees uncommitted work, which the baseline includes. Resolve the merge base
 once and read all three sources:
 
 `${MERGE_BASE}` below is a **commit object id the dispatcher resolved before writing this prompt**,
@@ -67,11 +67,10 @@ id carries none of that. How the dispatcher resolves it is its own step
 (`../SKILL.md` § Resolving the Branch base) and deliberately not repeated here.
 
 1. Read commit history: `git log ${MERGE_BASE}..HEAD --oneline`
-2. Read the committed branch diff: `git diff ${MERGE_BASE}..HEAD`
-3. Read the uncommitted work on top of it: `git diff HEAD`
+2. Read the committed branch diff: `git diff ${MERGE_BASE}..HEAD`, or one file of it with `-- <file-path>`
+3. Read the uncommitted change in both parts: `git diff --cached` (staged) and `git diff` (not staged); add `-- <file-path>` for one file. A file in both is two texts, and `git commit` records the staged one (`git show :<file-path>`): judge that text too, even when the work tree looks right, and say which text a finding is in. A change that is simply not staged yet is no finding for that
 4. Enumerate untracked files and read each one whole: `git ls-files --others --exclude-standard`
-5. For each changed file, read the full diff: `git diff ${MERGE_BASE} -- <file-path>`
-6. Read each changed file **to the end**: `cat <changed file>` — read it in numbered chunks
+5. Read each changed file **to the end**: `cat <changed file>` — read it in numbered chunks
    (`sed -n '1,200p'`, `sed -n '201,400p'`, …) if it is long. `head -200` truncates: files in this
    repository run past 400 lines, and the changed material is routinely below line 200
 

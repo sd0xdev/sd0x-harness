@@ -56,7 +56,7 @@ $ARGUMENTS
 | `--list` | List available core scripts without installing |
 | `--dry-run` | Show what would be installed, no changes |
 | `--force` | Overwrite existing scripts with different content |
-| `--skill <name>` | Install all scripts from the specified skill |
+| `--skill <name>` | Install all scripts from the specified skill, and the core scripts they need: `smart-commit` also brings `commit-msg-guard.sh` |
 | `--skill-all` | Install scripts from all skills |
 | `--skill-list` | List all available skill scripts |
 | `script-names...` | Specific scripts to install |

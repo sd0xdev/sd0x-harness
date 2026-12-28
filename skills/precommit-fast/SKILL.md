@@ -44,7 +44,7 @@ Use Glob to check if `.claude/scripts/precommit-runner.js` exists in the project
      - `Glob: ${REPO_ROOT}/node_modules/sd0x-dev-flow/scripts/precommit-runner.js`
      - Plugin-relative: try reading `@scripts/precommit-runner.js`
   3. **Plugin not found** → fall through to Step 2.
-  4. **Plugin found** → copy runner + lib/utils.js + review-state.js + lib/tree-digest.js (skip on conflict) → run. The checker pair is the runner's self-note dependency — without it the runner still runs every check and reports; only the advisory note is skipped, loudly.
+  4. **Plugin found** → copy runner + lib/utils.js + review-state.js + lib/tree-digest.js + lib/task-autonomy.js (skip on conflict) → run. The checker and `lib/tree-digest.js` are the runner's self-note dependency (`lib/task-autonomy.js` serves the checker's delivery and loop commands) — without them the runner still runs every check and reports; only the advisory note is skipped, loudly.
 
 ### Step 2: Fallback (no runner script)
 
@@ -62,11 +62,12 @@ Detect the project ecosystem to run steps manually.
 
 > **How the runner executes this table**: same semantics as `skills/precommit/SKILL.md` § Ecosystem detection — a missing required tool is `unavailable` and blocks ✅ PASS; repo-declared capabilities (spotless / rubocop / rspec) skip only on **definitive tool-native absence evidence** (lockfile membership, the tool's own not-found diagnostic); an ambiguous or timed-out probe is `unavailable`, never a skip.
 
-After lint:fix completes, run `git diff --name-only` to capture auto-fixed files.
+After lint:fix completes, run `git diff --name-only` for the files with unstaged changes after it. The list includes
+edits made before, so it does not say which files lint:fix changed.
 
-**After a conclusive fallback run, self-note the outcome** — `note precommit pass` when every
-executed check passed, `note precommit fail` when the checks ran and at least one failed (the
-`rounds` count stays path-independent):
+**After a conclusive fallback run, self-note the outcome** — as the runner decides it: `pass` when at
+least one check ran, every one that ran passed and no required tool was unavailable; `fail` when a check failed, or
+checks ran while a required tool was unavailable (the `rounds` count stays path-independent):
 
 ```bash
 CHECKER=".claude/scripts/review-state.js"; [ -f "$CHECKER" ] || CHECKER="scripts/review-state.js"
@@ -78,24 +79,11 @@ the runner's `⚠️ NO CHECKS RUN`. The note is advisory; a failed note never f
 
 ## Output
 
+The runner's report is the evidence, so there is no table to copy out. Tell the user the outcome, and always name
+a check that failed, was skipped or could not run. When `lint:fix` ran, say which files have unstaged changes after it,
+and that the list does not tell its changes from earlier ones. A run made by hand (Step 2)
+ends with the same line the runner prints:
+
 ```markdown
-## Precommit (fast)
-
-## Results
-
-| Step | Status | Notes |
-|------|--------|-------|
-| lint:fix | ✅/❌/⏭️/⛔ | ⏭️ = repo opted out (skip); ⛔ = required tool unavailable (blocks PASS) |
-| test | ✅/❌/⏭️/⛔ | same legend |
-
-## Changed Files (after lint:fix)
-
-- <files or "(none)">
-
-## Overall: ✅ PASS / ❌ FAIL / ⚠️ NO CHECKS RUN (no project validation executed AND no policy step failed; fall through to Step 2, needs human if nothing runnable exists)
-
-## Checklist
-
-- [ ] All available checks pass
-- [ ] git status reviewed
+## Overall: ✅ PASS / ❌ FAIL / ⚠️ NO CHECKS RUN
 ```

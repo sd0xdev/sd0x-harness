@@ -32,14 +32,14 @@ Use patterns from `scripts/lib/utils.js`:
 
 ## Step 2: Secret Redaction (Mandatory)
 
-Before any output is sent to LLM or written to artifacts, apply redaction per `@rules/logging.md`:
+Before any output, parser tag included, is sent to LLM or written to artifacts, apply redaction per `@rules/logging.md`, private keys first, every match:
 
 | Pattern | Regex | Replacement |
 |---------|-------|-------------|
 | API keys | `/[A-Za-z0-9_-]{32,}/` (high entropy) | `[REDACTED_KEY]` |
-| Private keys | `/-----BEGIN.*PRIVATE KEY-----/` | `[REDACTED_PRIVATE_KEY]` |
-| Tokens | `/((?:Bearer\s+\|token[=:]\s*))[A-Za-z0-9._-]+/i` | `[REDACTED_TOKEN]` |
-| Known env vars | `/(API_KEY\|SECRET\|PASSWORD\|PRIVATE_KEY\|MNEMONIC)[=:]\s*\S+/i` | `$1=[REDACTED]` |
+| Private keys | `/-----BEGIN[^-]*PRIVATE KEY-----[\s\S]*?(?:-----END[^-]*PRIVATE KEY-----\|$)/` | `[REDACTED_PRIVATE_KEY]` |
+| Bearer tokens | `/Bearer\s+\S+/gi` | `[REDACTED_TOKEN]` |
+| Named secrets | `/(API[_-]?KEY\|SECRET\|PASSWORD\|PASSWD\|PWD\|TOKEN\|CREDENTIALS?\|PRIVATE[_-]?KEY\|MNEMONIC)["']?\s*[=:][^\n]*/gi` (the whole line: a mnemonic or a quoted password has spaces) | `$1=[REDACTED]` |
 | URLs with creds | `/https?:\/\/[^:]+:[^@]+@/` | `[REDACTED_URL]` |
 
 ## Step 3: LLM Root Cause Analysis

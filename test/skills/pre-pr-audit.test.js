@@ -169,7 +169,7 @@ test('pre-pr-audit existing gates → thresholds, caps and hard-fail precedence 
 
 test('pre-pr-audit --base → one resolved ref measures the change everywhere', () => {
   assert.match(auditSkill, /`bash "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/run-skill\.sh" risk-assess risk-analyze\.js --json --mode fast --base <base>`, run from the audited repository/);
-  assert.match(auditSkill, /\*\*Change inventory\*\* = `git diff --name-only <base>` ∪ `git ls-files --others --exclude-standard`/);
+  assert.match(auditSkill, /\*\*Change inventory\*\* = `git diff --name-only --no-renames <base> HEAD` ∪ every path/);
   assert.match(auditSkill, /4\. Deep supplement: change-inventory files/);
   assert.match(auditSkill, /5\. Fallback: if `\/risk-assess` is unavailable, the change inventory sorted by lines changed/);
   assert.match(auditSkill, /PA->>RA: \[Foreground — blocking\] risk-analyze\.js --json --base <base>/);

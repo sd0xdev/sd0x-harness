@@ -116,11 +116,11 @@ test('stall detection is model-side bookkeeping — no hook emitter is promised'
     'the stall-memory lesson survives the mechanism — and stays resident, not deferred');
 });
 
-test('the rounds count is named as the one mechanical fact, honestly scoped', () => {
-  assert.match(autoLoop, /`rounds` \(`review-state\.js check --format=json`\)/,
-    'the state slot rounds count is the surviving mechanical input');
-  assert.match(autoLoop, /counts failed verdicts since the last pass — a floor, never the whole story/,
-    'the count must be scoped honestly — a floor, not the whole story');
+test('the round counts are named, each honestly scoped', () => {
+  assert.match(autoLoop, /`review-state\.js loop` counts every review round of the change across compactions and threads/,
+    'the loop history is the total');
+  assert.match(autoLoop, /the slot's `rounds` only failures since the last pass/,
+    'the slot count must be scoped honestly — never quoted as the total');
 });
 
 test('contract-only stall mechanics when scanned → held by the contract, not restated resident', () => {

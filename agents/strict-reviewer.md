@@ -10,8 +10,8 @@ effort: high
 
 ## Workflow
 
-1. `git status` + `git diff --name-only` — identify changed files
-2. Read diffs for changed files (if base branch provided: `git diff base..HEAD`; otherwise: `git diff HEAD`)
+1. `git status` — identify changed files, staged, unstaged and untracked
+2. Read their diffs: `git diff --cached` and `git diff`, plus `git diff base..HEAD` when a base branch is given. A file in both of the first two is two texts, and `git commit` records the staged one (`git show :<file>`): judge that text too. A change that is simply not staged yet is no finding for that
 3. Read full content of each changed file
 4. Trace callers/importers of changed functions (`grep`, max 2 levels)
 5. Produce severity-grouped findings

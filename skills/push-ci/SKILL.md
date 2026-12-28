@@ -25,7 +25,8 @@ Push to remote with user approval, then monitor CI run until completion.
 ⚠️ Push REQUIRES explicit user approval via AskUserQuestion — with one exception, which replaces the
 ⚠️ question and never bypasses it: § Goal publish below — the plain push of a task's non-protected
 ⚠️ branch while a goal the user set or approved is active and the mode the user adopted reads
-⚠️ `goal_publish: draft` (Anchor Register #4, user decision 2026-11-16). Every other push asks.
+⚠️ `goal_publish: draft` (Anchor Register #4, user decision 2026-11-16), or while the user's own
+⚠️ delivery choice for the task reads `draft-pr` (Task publish, 2026-12-27). Every other push asks.
 ```
 
 | Rule | This Skill | `/epic-merge` | `/gh-stack` | `/deploy-flow` | All Other Skills |
@@ -40,7 +41,7 @@ Push to remote with user approval, then monitor CI run until completion.
 | Layer | Mechanism | Scope | Reliability |
 |-------|-----------|-------|-------------|
 | **L1: git pre-push hook** (opt-in) | `pre-push-gate.sh` reads `/dev/tty` for terminal confirmation | **Two classes reach the prompt** (since 2026-08-21): a **protected branch** with `ALLOW_PUSH_PROTECTED` unset, and a **history-rewriting push** whose rewritten refs are not already covered by that first prompt, with `ALLOW_FORCE_UNSHARED` unset. Non-fast-forward is an earlier, orthogonal refusal — this hook's own `exit 1` only when git hands it the ref (the force form); otherwise git refuses first and this hook never sees it (§ below). Skipped by `ALLOW_FORCE_WITH_LEASE=1`, after which the push falls through to the **unshared attestation first** and the protected check second — not straight to the protected check (`scripts/pre-push-gate.sh`: the refusal at the force-form check, then the rewrite gate, then the protected gate) | Immune to Claude Code permission caching — **when installed**, and only for the classes it prompts on |
-| **L2: AskUserQuestion** | In-session prompt before push | Every push except a § Goal publish push, whose credential is the user's active goal under the adopted mode | May be auto-approved by session caching |
+| **L2: AskUserQuestion** | In-session prompt before push | Every push except a § Goal publish push, whose credential is the user's active goal under the adopted mode, or their `draft-pr` delivery choice | May be auto-approved by session caching |
 | **L3: git-workflow rules** | Claude forbidden from raw `git push` | All contexts | Behavioral enforcement |
 
 **Which layer authorizes depends on whether L1 is installed.** The `pre-push` hook is opt-in (`/codex-setup init --with-push-gate`, or `sync --with-push-gate` on an existing project). `/install-scripts` copies `pre-push-gate.sh` into `.claude/scripts/` and never wires up a hook, so having run it is not evidence the gate exists.
@@ -51,7 +52,7 @@ Push to remote with user approval, then monitor CI run until completion.
 |------|--------------|------------------|
 | Protected branch, `ALLOW_PUSH_PROTECTED` unset | **L1 authorizes** — `/dev/tty` confirmation, immune to permission caching. L2 stays required but advisory | **L2 authorizes** — the AskUserQuestion in Phase 0/1 |
 | History-rewriting push — a **branch** update that is **not provably a fast-forward**, read fail-closed (the gate negates `merge-base --is-ancestor`, so an ancestry test that *errors* lands here exactly as one that answers no), **or any update to an existing tag** (forward moves included) — with `ALLOW_FORCE_UNSHARED` unset | **L1 authorizes** — the `/dev/tty` unshared attestation. L2 stays required but advisory | **L2 authorizes** — and Phase 1 must put the unshared question to the user itself (below), because without the hook nothing else will |
-| Every other permitted push, an ordinary fast-forward included | **L2 authorizes** — L1 exits without prompting, so there is no terminal confirmation to defer to; a § Goal publish push is this row, with the goal credential in place of L2 | **L2 authorizes** — or, for a § Goal publish push, the goal credential |
+| Every other permitted push, an ordinary fast-forward included | **L2 authorizes** — L1 exits without prompting, so there is no terminal confirmation to defer to; a § Goal publish push is this row, with the goal or the task's `draft-pr` choice in place of L2 | **L2 authorizes** — or, for a § Goal publish push, the goal or the task's `draft-pr` choice |
 
 **The tag half of that second row is a hook-level fact, not a `/push-ci` one.** This skill only ever
 builds a branch refspec, so a tag update cannot arise through it. The row states it anyway because
@@ -616,8 +617,8 @@ When Phase 0 reports `PROTECTED=[yes]` or `PROTECTED=[unknown]` — the default 
 
    **What that used to leave open, and what now closes it** (2026-08-21, option A): a
    feature branch two people are working on is shared too, and no preflight can decide
-   that from the ref. It is decided by asking. `pre-push-gate.sh` refuses any force-form
-   push whose targets include a non-protected branch unless the operator attests they are
+   that from the ref. It is decided by asking. `pre-push-gate.sh` refuses a push
+   that rewrites a non-protected branch, or that it cannot show does not, unless the operator attests the rewritten refs are
    unshared — `ALLOW_FORCE_UNSHARED=1`, or `yes` at its `/dev/tty` prompt. **This skill must
    never set that variable** (see § Prohibited), so where the hook is installed the
    attestation is the operator's and is immune to session caching; where it is not, the
@@ -683,8 +684,8 @@ When Phase 0 reports `PROTECTED=[yes]` or `PROTECTED=[unknown]` — the default 
    An AskUserQuestion approval cannot authorize a prohibited action, so none is
    offered: abort with
    `⛔ --force-with-lease targets protected branch <branch> — force push to shared branches is prohibited`
-   and suggest landing the rewrite on a feature branch instead (`/epic-merge` owns the
-   one lawful lease-force flow — and it, too, rejects protected PR heads before every
+   and suggest landing the rewrite on a feature branch instead (for a stacked PR chain
+   that is `/epic-merge` — and it, too, rejects protected PR heads before every
    push, because "PR head" is not proof of "not protected"). Phase 2's
    command assembly re-asserts this refusal, so a flow that skipped preflight still
    cannot execute the combination.
@@ -1411,9 +1412,7 @@ fi
 # it as a no-op there, and measured 2026-09-23 on git 2.55.0 the valued lease is refused
 # `(stale info)` with and without it (an earlier note claimed the pair succeeded; it did not
 # reproduce) — and a silently-inert safety flag reads as protection nobody has.
-# Requires git >= 2.30 for the valued form as well; on an older git the push fails with an
-# unknown-option error, which is the correct direction — falling back to the bare form would
-# restore the hazard silently.
+# Never fall back to the bare form if a git refuses this one: that would restore the hazard silently.
 # `SD0X_PUSH_DEST_DIGEST` is the other half of the destination check above, and the half that is
 # not a race. The comparison a few lines up re-reads the destination in THIS shell; the push is a
 # different process, so a `.git/config` edit or a `url.<x>.pushInsteadOf` landing in between still
@@ -1602,11 +1601,14 @@ fi
 
 Since round 72 that value no longer selects a **flag**. `-u` cannot bind an object-ID source (measured, git 2.55.0: the push succeeds and `@{u}` still reports no upstream), so both push forms drop it and the upstream is written afterwards, by `git config branch.<name>.remote` + `.merge`, gated on the push having exited 0. The two forms are therefore the same command with and without the lease — and what the plan must still name is the **upstream**, not a flag that is no longer on the line.
 
-### Goal publish (`--goal-publish`)
+### Goal publish (`--goal-publish`, `--task-publish`)
 
-`@skills/push-ci/references/authorization-contract.md` § Task autonomy "Goal publish" decides whether
-this credential holds; Read it first. Invoked as `/push-ci --goal-publish --defer-watch` by the goal
-delivery sequence, never on its own initiative.
+`@skills/push-ci/references/authorization-contract.md` § Task autonomy "Publish" decides whether
+the credential holds; Read it first. Invoked as `/push-ci --task-publish --defer-watch` or
+`/push-ci --goal-publish --defer-watch` by the delivery sequence, never on its own initiative.
+`--task-publish` runs this whole section with three substitutions: in step 1 the user's `draft-pr` delivery
+choice stands in place of the active goal and `review-state.js task publish-check --format=json` in place
+of `goal-publish`; the record in step 3 is headed `[TASK_PUSH]`.
 
 1. **Before Phase 0**, all of: a goal the user set or approved is affirmatively active (Goal mode
    conditions 1–2); `node <scripts>/review-state.js goal-publish --format=json` returns `ok: true`,
@@ -1731,6 +1733,7 @@ Anchor Register #4).
 | `--force-with-lease` | Use `--force-with-lease` instead of regular push | off |
 | `--set-upstream` | Set the branch upstream (first push of new branch). Written as two `git config` keys after a successful push, not as `-u` on the push — see Phase 2 | auto-detect |
 | `--goal-publish` | Replace the Phase 1 question with the § Goal publish credential when every one of its conditions holds | off |
+| `--task-publish` | The same, with the task's `draft-pr` delivery choice as the credential | off |
 | `--defer-watch` | Skip Phase 3; return the verified branch and pushed OID for the caller to watch CI against its PR | off |
 
 **`--force` is NOT supported.** Force push is always forbidden.
@@ -1750,8 +1753,9 @@ Anchor Register #4).
 - Pushing when `remote.origin.receivepack` is configured, or emitting `--exec` / any `--receive-pack=` value other than the exact literal `git-receive-pack`. The flag names the program that receives the objects, and a program can ignore the repository the URL named — so a *chosen* value makes the destination digest true and meaningless at the same time. The canonical value is the opposite: it pins git's own default onto the command line, where it overrides configuration, which is what closes the window between the check above and the push (measured 2026-08-22 — `-c remote.<name>.receivepack=` does not override; the flag does)
 - Printing the value of `remote.origin.receivepack` anywhere. It is a command line and may carry a token; report only whether it is set
 - Pushing without `SD0X_PUSH_DEST_DIGEST="$PUSH_URLS_DIGEST"` on the push line. The direction is the opposite of the two ALLOW_* rules above and the contrast is the point: those attest a fact only the operator has, so this skill must never set them; this one is a constraint the skill puts on its own push — it names the destination the approval covered and can only cause a refusal, never an authorization. Omitting it leaves the destination checked in one process and pushed in another, which is a window, not a check. Setting it inline is also what stops an inherited value from deciding
-- Pushing without this invocation's own AskUserQuestion approval. The model may invoke this skill, and invoke it again after new commits, but each invocation runs Phase 0 afresh and asks for its own approval — an earlier approval or a menu selection never stands in for it, and a goal stands in only through § Goal publish, with every one of its conditions re-checked on this invocation
+- Pushing without this invocation's own AskUserQuestion approval. The model may invoke this skill, and invoke it again after new commits, but each invocation runs Phase 0 afresh and asks for its own approval — an earlier approval or a menu selection never stands in for it, and a goal or a delivery choice stands in only through § Goal publish, with every one of its conditions re-checked on this invocation
 - Using `--goal-publish` with `--force-with-lease`, on a protected or unknown branch, for a destination that is not exactly one URL, or while the goal is not affirmatively active
+- Using `--task-publish` with `--force-with-lease`, on a protected or unknown branch, for a destination that is not exactly one URL, or without a valid `draft-pr` choice for the running task (it needs no goal) — or once the user narrowed, stopped or changed the task
 - Skipping preflight checks
 - Skipping `/watch-ci` delegation after successful push — except under `--defer-watch`, where the caller reads CI against its PR (`scripts/ci-readback.js`) and the skipped watch is never reported as CI passing
 ```
@@ -1760,7 +1764,7 @@ Anchor Register #4).
 
 - [ ] Preflight passed (branch + remote + commits + `pre-push` gate detection)
 - [ ] Push plan stated the **conditional** credential rule and the probe's limits — never a credential verdict (§ Phase 0: the probe reports `PUSH_GATE=referenced`, and reference is not invocation; which credential actually authorized is known only from whether the `/dev/tty` prompt appeared)
-- [ ] User approved push via AskUserQuestion (or § Goal publish held, with its `[GOAL_PUSH]` record)
+- [ ] User approved push via AskUserQuestion (or § Goal publish held, with its `[GOAL_PUSH]` record, or `[TASK_PUSH]` under `--task-publish`)
 - [ ] Push executed successfully
 - [ ] CI monitoring delegated to `/watch-ci` with correct SHA + branch (or, under `--defer-watch`, the verified branch and pushed OID returned to the caller)
 

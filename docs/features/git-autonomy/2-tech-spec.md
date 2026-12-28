@@ -3,7 +3,7 @@
 > **Doc class**: Lifecycle — Phase 2 technical spec (current authority for this feature's design).
 > **Created**: 2026-09-24
 > **Requirements**: [1-requirements.md](./1-requirements.md) · **Intent**: [intent-git-autonomy.md](./intent-git-autonomy.md)
-> **Length**: over the 400-line write budget by cohesion — eight requests share one credential model, and splitting would separate each credential's conditions from the risks and tests that answer them.
+> **Length**: over the 400-line write budget by cohesion — nine requests share one credential model, and splitting would separate each credential's conditions from the risks and tests that answer them.
 
 ## 1. Requirement Summary
 
@@ -95,10 +95,10 @@ Same header shape as the two existing overrides: a live `Precedence:` paragraph 
 | `## Branch Naming` | Setting — replaces `git-workflow.md` L3 | free text | Default |
 | `## Commit Format` | Setting — replaces L4 | free text | Default |
 | `## Protected Branches` | Setting — an **additions list**, unioned with the default set | bullets `- <name>` or `- <prefix>/*` | Default. Omitting a default name is normal and changes nothing; there is no removal syntax, and a line that tries one (`- !main`, `- -main`) is a parse error → the resolver exits 2 → every branch reads protected, and `/claude-health` reports the conflict (step 0) |
-| `## Offer Mode` | Setting — read by § Proactive Offer | `on` (default) · `commit-only` · `off` | Default |
+| `## Offer Mode` | Setting — read by § Proactive Offer | `off` (default since 2026-12-27) · `on` · `commit-only` | Default |
 | `## Deploy Workflow` | Setting — read by `/deploy-flow` | fenced `text` block, one step per line (below) | Default; the steps are only ever run by `/deploy-flow` under its Register #4 entry |
 | `## Run Steps` | Setting — read by `/deploy-flow` | `print` (default) · `execute` | Default. The scaffold's comment states the risk verbatim (§ 3.3 `/deploy-flow` step 3); choosing `execute` is the project's decision |
-| `## Goal Commit` | Setting — read by § 3.5 | `on` (default) · `off` | Default. `off` only narrows: a Goal-mode commit goes back to the menu (an Auto commit follows `## Auto Commit`, § 3.6) |
+| `## Goal Commit` | Setting — read by § 3.5 | `on` (default) · `off` | Default. `off` only narrows: Goal mode does not commit (an Auto commit follows `## Auto Commit`, § 3.6); the change is reported, and offered only where `## Offer Mode` allows it |
 | `## Auto Commit` · `## Goal Publish` | Setting — read by `review-state.js policy` (§ 3.6) | `on` · `off` / `draft` · `off` | Default; an unreadable or unrecognised value reads `off` |
 | `## Base Branch` · `## Jira Project` | Setting — read by `task branch` / the task-start Jira entry (§ 3.6) | a branch name / a project key | Default |
 
@@ -156,7 +156,7 @@ the merge uses. No match → the step is refused, never created.
   while resolving a merge all count — is **passed** at the current digest
   (`noted ∧ digest_match ∧ verdict pass`, not merely "not owed": a clean plane is never owed, so
   owed-ness cannot vouch for a clean-tree push); the project's
-  `## Offer Mode` is not `off` (`commit-only` turns `commit+push` into a commit-only menu and
+  `## Offer Mode` is `on` or `commit-only`, unset being `off` (`commit-only` turns `commit+push` into a commit-only menu and
   `push` into `none`); the menu has **not already been shown** at this digest.
 - `reason` for `false`: `detached` · `protected` (push-only work on a protected branch) ·
   `protected-unknown` (exit 2, same) · `gates-open` · `already-offered` · `disabled` ·
@@ -318,7 +318,7 @@ behaviour layer only, like the per-use approval it stands in for.
 
 Conditions 3 and 4 are one call, `review-state.js goal-commit --format=json` →
 `{ok, reason, branch, digest, needs_branch_allowance}` (`reason`: `detached` · `nothing-to-do` ·
-`disabled` · `gates-open`); a protected branch answers `ok: true` with `needs_branch_allowance: true`.
+`disabled` · `held`, § 3.7 · `gates-open`); a protected branch answers `ok: true` with `needs_branch_allowance: true`.
 Conditions 1 and 2 are behaviour-layer only — no hook input carries the goal. When all four hold,
 Goal mode takes precedence over the offer menu for the commit (`rules/git-workflow.md` § Proactive
 Offer); a push still goes through the menu and `/push-ci`'s own approval (R8's Goal publish excepted,
@@ -373,16 +373,39 @@ policy | task … | goal-publish` (`scripts/lib/task-autonomy.js`), `scripts/jir
 | Base | `main`, or `## Base Branch`; fetched first, `--no-track`; a failed fetch creates nothing |
 | Jira | Asked only with the runtime capability (matched by operation name) and a successful access read; one question per task; the selection approves the shown plan; an unclear create is read back, never repeated |
 
+### 3.7 Delivery endpoint (R9, user decision 2026-12-27)
+
+Superseded, and kept above as the record of earlier decisions: the offer menu and the "option, never text" menu
+(§§ 3.1, 3.3, 3.4, and the menu rows of §§ 4 and 6), the menu half of Goal mode and its deferred menu (§ 3.5), and in § 3.6 the "who adopts" and Jira
+rows. In their place an offer is one non-blocking line in the report, deferred or not, and Jira is touched
+only when the user asks. The rule text is
+`skills/push-ci/references/authorization-contract.md` § Task autonomy ("Delivery endpoint") and
+`skills/smart-commit/references/task-contract.md`; the mechanical half is `review-state.js delivery |
+task status | task publish-check | loop`.
+
+| Decision | Choice |
+|---|---|
+| Endpoint | `verify` < `commit` < `draft-pr`. Effective = the task's own choice, else the repository choice, else `verify`; then capped by the override file, and by a repository choice narrowed after the task's |
+| Storage | A task's choice and limit live on the task record and end with it. The repository choice is the per-user `policy.json`, as `{ policy: "task-autonomy-v2", endpoint, time }`, with `dest`, `base` and `shown` for `draft-pr`, and `limits: { commit: time, verify: time }` for "never push here" / "never commit here", each with its own time; `limits` can stand alone, with no choice recorded. A 5.5 plugin does not recognise the id: it reads no answer, so its ordinary automation falls back to off, but its Goal mode does not know an endpoint or a limit and can commit under a `/goal` again. `Goal Commit: off` in the override file is what still holds after a rollback |
+| Old records | v1 `adopted` → `commit`, with Goal publish as before; `declined` or none → `verify` |
+| Override | Caps only, and an invalid or unreadable value counts as `off`: `Auto Commit` → `verify`; `Goal Publish` → at most `commit` |
+| Task publish | `publishCheck` with `credential: "task"`: the same mechanical checks as Goal publish; the user's `draft-pr` choice replaces the active goal and the `goal_publish` policy, bound to the destination digest and base name it was made for (`destination-changed`, `base-changed`). A recorded `draft-pr` choice binds Goal publish the same way, and `delivery` shows it as `grant` with `matches` for the PR step |
+| Narrowing | `delivery limit` is a ceiling for the task ("do not push"), or with `--scope repo` for the recorded repository choice and every earlier task choice, in any linked worktree: it never grants, and only a later choice replaces it (for one task, or for the repository). The user's own shorter endpoint or limit, for the task or the repository, refuses the goal credentials as well (`held`, from `goal-commit` and `goal-publish`); the override file's cap keeps its old reach |
+| Start | The task contract is read before the first edit only when the task goes on to a commit, a push or a Draft PR, names a ticket, or the user limits it. The session-start hint names the endpoint when `review-state.js delivery` already reads `commit` or `draft-pr`, and otherwise says which requests need the contract; a running task kept at `verify` does not hide the repository's choice from the next one. The four entry skills read `delivery` themselves, and the trigger row in `CLAUDE.md` covers a request that names it. An ordinary task that ends at `verify` by default, with no limit from the user, reads no contract and keeps no record; its first review, code or document, starts the history at zero (`round <plane>:new`; `loop new` when a fallback reviewer goes first), so its rounds stay apart from another request's, and no task record is touched. A limit is recorded before the work goes on, whatever the endpoint. The hint carries what it still needs: done means the user can do what they asked, how to build it is the model's to decide and what it must satisfy is not, and a page that behaves differently keeps a re-runnable test. `CLAUDE.md` opens with the same, and there a question for what only the user can say is a human exit of its own |
+| Offer | Off unless `## Offer Mode` is `on` or `commit-only` (user direction 2026-12-27); the report states where the change is instead. When on: once per passing digest, and once per running task: `offer-shown` records the task, so its later rounds stay silent. Once the task has ended only the digest marker still silences; the deferred push line keeps its own marker, per digest only |
+| End | For `commit` and `draft-pr`, HEAD past the last verified commit adds `committed` (a commit interrupted before its check) or `head-moved` to `missing`, so the task is not done. `task resume` reopens a task that ended `completed` or `partial` (never a cancelled or superseded one) when the user answers the report; every check runs again. `task status` derives `missing` and `next` from git and the recorded evidence; `task end completed` refuses while anything is missing; otherwise `partial`. The PR readback and CI evidence are bound to the pushed OID: after the next push the same PR is reconciled again and CI read again |
+| Loop history | `loop.json` per change. `review-state.js round <plane> <adapter> …` runs a gate review's dispatch unchanged, registers it when it starts with its report file and the content it was sent, and files the finished round itself. A later `note` names that round by `--report` (without it, the likeliest one is taken): the derived verdict replaces the declared one and its open finding keys are added. Until that note a filed pass ends no run of failures. A pass is refused, with nothing written, while the latest code dispatch, or any batch of the document plan, is unfinished, unclear, bound to content that could not be read, or sent other content than the tree now holds. A new dispatch withdraws the plane's earlier pass. Findings are compared by the keys a note gives, never by the report's wording, so a blocked round without keys counts but shows no stall, and the next dispatch says so. A report without exactly one verdict of its family, a failed run or another current change or request files no round. Document reviews at the same content on different threads are one round until noted, blocked if any is. A fallback reviewer, or a dispatch run without `round`, is counted by its `note` alone, and that note has only the content at that moment to bind to. Totals and stalls outlive a pass, a compaction and a thread rotation; it belongs to the running task or, without one, to `head:<OID>`; without a task, `round <plane>:new` on a request's first gate review (an opening document plan of several batches: `round doc_review:new=<alloc dir of the first batch>` on each, `skills/codex-code-review/references/codex-transport.md` § Gate rounds) starts both planes and the adjustments at zero, as `loop new` does (with a running task neither changes anything). Two requests at one commit without a task are told apart by that alone: left out, the second continues the first one's history; written again later, it drops the request's own earlier rounds, and `task start --same-request` carries it into a record opened midway; an ended task keeps its own, and `task resume` restores it; the current stall streak outlives the last two and returns to zero on a pass; the slot's `rounds` stays "failures since the last pass" |
+
 ## 4. Risks and Dependencies
 
 | Risk | Mitigation |
 |------|-----------|
 | Session caching auto-approves the menu | The menu is not a credential; each workflow asks again (INV-001, NFR-1). Stated in the menu text |
-| Resolver drift between hook and script | Parity test over one fixture corpus; the hook copy carries a `# keep in step with scripts/protected-branches.sh` marker the test checks |
+| Resolver drift between hook and script | Parity test over one fixture corpus; the block between `# BEGIN protected-set` and `# END protected-set` is compared byte for byte |
 | Unreadable override silently narrows protection | Impossible by construction: exit 2 ⇒ protected; defaults are never removed |
 | The run-script risk (§ 3.3 step 3) | Default `print`; `execute` is a per-project opt-in whose scaffold comment and per-step question state the risk; argv invocation, no shell string; the step names the exact command before it runs |
 | A declared merge targets a protected branch | Allowed locally under per-step approval (it is the user's release flow); a push the harness issues goes through `/push-ci`'s protected pre-approval and the hook — unchanged. A push inside an opted-in `run` script is the run-script risk (§ 3.3 step 3) |
-| Offer nags | One per digest; `not now` silences until a new gate pass at a new digest; `## Offer Mode: off` |
+| Offer nags | One per digest and per running task (§ 3.7); off by default |
 | Goal credential forged or stale | Behaviour-layer only, so the § 3.5 conditions are rule text re-read at every commit and every publish; a model-set goal never counts; `[GOAL_COMMIT]` / `[AUTO_COMMIT]` / `[GOAL_PUSH]` records make each unasked step auditable. Since R8 a goal's commits can reach `origin` and a Draft PR (§ 3.6) — bounded by a plain push of a non-protected branch carrying only the task's verified commits, and never a merge |
 | Remote exposure under Goal publish (R8) | A Draft PR sends the changes and history to the remote, where they can trigger CI cost, automations and notifications; stated once per goal, `## Goal Publish: off` narrows it, and legacy repositories never get it without the user's adoption |
 | A wrong tree auto-committed (R8) | Only a clean baseline, every path declared, the whole verified tree after every gate; the committed tree is compared whole with the gate digest, and an unverified commit is never published |
@@ -402,8 +425,9 @@ Dependencies: `jq`/`node` already required by the hooks; `git check-ref-format`.
 | R6 | Detect a custom flow and ask once to scaffold the override | FR-9 | standard |
 | R7 | Goal-mode commit: § 3.5 rule text, `/smart-commit` Step 5 branch, `## Goal Commit` setting, Register #4 / grant block / § Efficacy Boundary / rule 4 and their pins | FR-17, NFR-1 | thorough (Anchor) |
 | R8 | Task autonomy (§ 3.6): policy and adoption, task record, auto commit, Jira entry, task branch, goal publish (push → Draft PR → CI readback), Register #4 / grant block / § Efficacy Boundary / rule 4 and their pins | user decision 2026-11-16 | thorough (Anchor) |
+| R9 | Delivery endpoint (§ 3.7): endpoint choice, Task publish, evidence-based status and end, non-blocking offer, questions and Jira on request only, loop history, page-behaviour evidence; Register #4 / grant block / § Efficacy Boundary / rule 4 and their pins | user decision 2026-12-27 | thorough (Anchor) |
 
-Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; R7 after R2 and R5 (it shares their setting and their pins); R8 after R7.
+Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; R7 after R2 and R5 (it shares their setting and their pins); R8 after R7; R9 after R8.
 
 ## 6. Testing Strategy
 
@@ -417,6 +441,12 @@ Order: R1 → R2 (R2's protected heading needs R1) → R3 ∥ R4 → R5 → R6; 
 | Goal-mode commit | Contract tests on the rule text for each § 3.5 condition in both directions (user goal on a feature branch → no question; a protected branch the user allowed for the goal → no question after the first-commit pair; a protected branch not yet allowed or declined, model-set goal, `/goal clear`, open gate, `## Goal Commit` set to `off` (the heading, then a bare `off` line under it) → the ordinary approval); the goal path still reaches `smart-commit-execute.sh commit` (AI trailer → exit 4) and never passes `--ai-co-author` |
 | Carriers | Override count/list agrees with `rules/*-project.md` on disk in every carrier (NFR-5) |
 | Task autonomy (R8) | Synthetic repos with a bare remote: policy precedence and adoption, task record, commit check reasons, the post-commit whole-tree check (a rewrite injected during the check, an add, delete or mode change after it), goal publish incl. foreign commits, branch from the fetched base; Jira capability/plan/readback and CI classification as pure functions; contract clauses with negative controls (`test/scripts/task-autonomy.test.js`, `jira-entry.test.js`, `ci-readback.test.js`, `test/rules/task-autonomy-contract.test.js`) |
+
+**R9** — `test/scripts/task-delivery.test.js` drives the scripts in real temporary repositories with a local
+bare remote; the PR and CI facts are simulated and say so. One flow covers each guarantee: delivery to CI,
+narrowing, destination, ownership, resuming, stalls, rounds filed without a note, request boundaries, and no pass from
+an unfinished, unclear or outdated review. How a model asks, stops and tests a page is measured
+before a release (`docs/release-standard.md`), not matched as wording here.
 
 ## 7. Open Questions
 

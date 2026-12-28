@@ -79,7 +79,7 @@ fi
 # path ending in `codex-exec.js` with a standalone `start` or `resume` word is a launch, and every
 # launch is checked — not only the first, and a script word written through a shell variable is
 # resolved from the assignments this same input makes. Known boundary, stated in docs/hooks.md: a
-# launch hidden inside `bash -c '…'`, `eval`, `$(…)` or a backtick is a quoted word to this lexer
+# launch hidden inside `bash -c '…'`, `eval`, a quoted `$(…)` or a backtick is a quoted word to this lexer
 # and passes, and so does a locator held in a variable that an EARLIER tool call assigned; the
 # guard is aimed at the launch shapes that were measured, not at parsing arbitrary shell.
 # Without node the command cannot be judged: fail-open, like the jq case above.
@@ -165,6 +165,8 @@ for (const cmd of cmds) {
   if (!(w[k].text === "node")) continue;
   // node options (`--no-warnings`, `-r mod`, `--max-old-space-size=…`) may sit before the script path
   let p = k + 1; while (p < w.length && w[p].text.startsWith("-")) { if (/^(-r|--require|--import|--loader|--experimental-loader|--env-file|-C|--conditions|--stack-trace-limit|--title|--input-type)$/.test(w[p].text)) p++; p++; }
+  // `review-state.js round <plane> <adapter> …` runs that adapter: the same launch, three words later
+  if (/(^|\/)review-state\.js$/.test(resolved[p] || "")) { if (resolved[p + 1] !== "round") continue; p += 3; }
   // the script word, after expanding the variables this input assigned, must be the adapter path
   if (!(p < w.length && /(^|\/)codex-exec\.js$/.test(resolved[p]))) continue;
   if (!w.slice(p + 1).some((t) => t.text === "start" || t.text === "resume")) continue;
@@ -183,7 +185,7 @@ if [[ "${rc:-0}" -eq 2 && -n "$reason" ]]; then
   cat >&2 <<'EOF'
 Launch it with Bash(run_in_background: true) and redirect nothing — stderr left attached is the
 task panel's live 60 s progress view, and stdout stays the one control record the task ends with.
-Then arm the persistent Monitor watcher on the adapter's own progress.json (state changes only).
+Then wait for the task's completion notification; no watcher, no polling.
 Contract: skills/codex-code-review/references/codex-transport.md § Progress, steps 1–3.
 EOF
   exit 2

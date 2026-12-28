@@ -168,7 +168,7 @@ test('the review unit is the plan: no step dispatches per file', () => {
     'per-file dispatch is exactly what this workflow replaced');
 });
 
-test('the target set may not be narrowed, and an over-budget plan splits loudly', () => {
+test('the target set may not be narrowed, and an over-budget plan dispatches every batch', () => {
   assert.match(SKILL, /Never narrow a multi-file change to one file, and never ask the user to pick one/);
   assert.match(SKILL, /Never claim one dispatch you did not make, and never drop a file to fit/,
     'silently dropping a file to fit the budget reads as coverage it never had');
@@ -223,8 +223,9 @@ test('a path with two texts → the link scan is said to cover the work tree onl
 });
 
 for (const [name, files, want] of [
-  ['an installed copy', ['.claude/scripts', 'PLUGIN/scripts', 'scripts'], '.claude/scripts/review-state.js'],
-  ['no installed copy', ['PLUGIN/scripts', 'scripts'], 'PLUGIN/scripts/review-state.js'],
+  // An installed copy may be older: a 5.5 one drops the --open keys the review history is kept from.
+  ['the plugin and an installed copy', ['.claude/scripts', 'PLUGIN/scripts', 'scripts'], 'PLUGIN/scripts/review-state.js'],
+  ['an installed copy, plugin not loaded', ['.claude/scripts', 'scripts'], '.claude/scripts/review-state.js'],
   ['a source checkout without the plugin', ['scripts'], 'scripts/review-state.js'],
 ]) {
   test(`the documented checker lookup with ${name} → ${want}, in both review skills`, () => {
@@ -393,7 +394,7 @@ test('the Doc Sync contract is one dispatch everywhere — no surface says per-f
   assert.match(autoLoop, /review them all in \*\*one\*\* `\/codex-review-doc` dispatch/);
   assert.match(autoLoop, /resolve-review-profile\.js/, 'depth and batching are named as the resolver\u2019s');
   const featureDev = readFileSync(resolve(repoRoot, 'skills/feature-dev/SKILL.md'), 'utf8');
-  assert.match(featureDev, /ONE dispatch/, 'feature-dev routes Doc Sync through the same single dispatch');
+  assert.match(featureDev, /ONE review plan for every doc touched above, one dispatch per batch/, 'feature-dev routes Doc Sync through the same single plan');
 });
 
 test('the implementation record exists and reports the r1 baseline the counters actually hold', () => {

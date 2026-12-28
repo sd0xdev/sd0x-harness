@@ -40,7 +40,8 @@ sentinel, rotation threshold and anchor stays where it is.
   progress channel only and decide nothing (work item 7, 2026-09-05).
 - `INV-003`: **Exit semantics are the probe — for `start`/`resume`.** Exit 0 ⇔ Codex exited 0 ∧
   `protocol` echoed ∧ valid `threadId` ∧ non-empty report that is still a regular file at exactly
-  `0600` ∧ the prompt stream reached `finish`
+  `0600` ∧ no malformed JSONL ∧ on `resume`, the last valid thread id the stream reports, if any, is the requested one ∧
+  the prompt stream reached `finish`
   (added 2026-09-04 — a child dying mid-write satisfied every other conjunct; `finish` proves the
   prompt was *written*, never that the child read it — see the transport reference for that limit). Exit 1 = `codex_fail` (fallback per the
   Degradation Matrix). Exit 2 = configuration/usage (`[CODEX_EXEC_CONFIG]` / `[CODEX_EXEC_USAGE]`) —
@@ -59,7 +60,8 @@ sentinel, rotation threshold and anchor stays where it is.
   exception, added by work item 7 (2026-09-05), is the observation grant `Monitor`, which the
   parent-session `codex-code-review` family and its three thin entry points hold so a background
   dispatch can be observed through `progress.json`, and which no `context: fork` skill may hold
-  (its notifications could not reach the conversation); the scratch lifecycle is the
+  (its notifications could not reach the conversation) — retired 2026-12-27: no review skill holds
+  it, and a dispatch is awaited by its completion notification; the scratch lifecycle is the
   adapter's — `alloc` the 0700 dir, preflight the prompt's mode and the report's exclusive
   creation, `cleanup` the removal — never a shell grant. The caller writes `prompt.md`; it never
   sets a mode. Register #2, #3, #6 hold.

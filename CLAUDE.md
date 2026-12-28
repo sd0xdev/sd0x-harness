@@ -1,12 +1,12 @@
 # sd0x-dev-flow — Harness Engineering for Claude Code
 
-**How binding is a line in this file?** Three tiers: **Anchor** (never deviate), **Default** (the normal call; judge otherwise when the context warrants it and *keep working* — say so when the deviation is material, @rules/discretion.md), **Guidance** (advisory). This file's own baseline is **Default** and lines above that baseline are marked inline — @rules/discretion.md classifies the plugin-managed `rules/*.md`, not this file, but its **Anchor Register is the authority everywhere**: a line here that hits the Register is Anchor no matter how it is worded or where it is restated.
+Use your judgement with these defaults; **Anchor** lines and the Anchor Register in @rules/discretion.md are fixed.
 
-Judgment inside the Default range is the expected behaviour, not a tolerated exception: decide from the change in front of you and continue. Uncertainty alone is not a reason to stop and ask — the human exits are the union of the ones enumerated in @rules/auto-loop.md and, for scope, in the contract @rules/scope-discipline.md points to (`skills/codex-code-review/references/scope-contract.md` § Human Exits); those two enumerations are the closed list, not this sentence.
+Give people a result they can understand and use right away. You choose how to build and present it, not what it must do. Look things up first. If the result needs something only the user can tell you, ask early, all at once, and keep working. A default or a guess does not finish it.
+
+Otherwise keep going; the closed list of other human exits is in @rules/auto-loop.md and the contract @rules/scope-discipline.md points to.
 
 ## Required Checks (Stop Hook reminded)
-
-This table constrains the **end state**, not your choreography. How you batch edits, how deep you review, and when you run each gate are yours to choose; what is fixed is that every gate a change class requires has passed *after the last edit in that class*.
 
 | Change Type | Must Run | Can Skip |
 |-------------|----------|----------|
@@ -19,16 +19,9 @@ Comment-only edits get no free pass: comments can carry compiler/lint/build dire
 
 ## Auto-Loop
 
-| After editing... | Review | Then on pass |
-|------------------|--------|--------------|
-| code files | `/codex-review-fast` | `/precommit` |
-| `.md` docs | `/codex-review-doc` | (done) |
+One reviewer — Codex — by default; when Codex is unavailable, a contract-aware fallback reviewer carries the gate under the same mechanism, fail-closed per family contract (@rules/auto-loop.md § Review Dispatch); `--dual` is `/codex-review-branch` opt-in only.
 
-The terminal completion invariant, tiers, sub-threshold handling, and sentinels live in @rules/auto-loop.md (highest priority). One reviewer — Codex — by default; when Codex is unavailable, a contract-aware fallback reviewer carries the gate under the same mechanism, fail-closed per family contract (@rules/auto-loop.md § Review Dispatch); `--dual` is `/codex-review-branch` opt-in only.
-
-**What is yours to decide**, without asking: the implementation approach, how evidence and documents are laid out, whether a minor suggestion is worth taking, the effective tier (escalate above the configured baseline when the change warrants it — never below), when to batch and when to review, how deep to review, and when 80 is a passing grade rather than another round. **What is not**: the four Anchor corollaries — Declaring ≠ Executing, Summary ≠ Completion, Fixing ≠ Verifying, and an edit re-opening its own plane's gate. Naming a gate is not running it, and no context or session pressure outranks an open one. Sub-threshold findings owe nothing further (@rules/auto-loop.md § Sub-Threshold Findings).
-
-Skill discovery: no command table here by design — each skill's frontmatter `description` (`skills/<name>/SKILL.md`) is the dispatcher's discovery interface, and `docs/skill-catalog.yml` is the canonical registry. Typical flows: feature work → `/feature-dev`, bug fixing → `/bug-fix`, commits → `/smart-commit`. Tech stack: Node.js · JavaScript · node:test; key entrypoints: `scripts/run-skill.sh` (skill script runner), `package.json`.
+Skills register in `docs/skill-catalog.yml`. Tech stack: Node.js · JavaScript · node:test; key entrypoints: `scripts/run-skill.sh` (skill script runner), `package.json`.
 
 ## Contract Triggers
 
@@ -41,8 +34,8 @@ Detailed contracts load on demand. When the situation arises, Read the contract 
 | A finding or edit outside the frozen baseline; uncertain scope; deferring or excepting a blocking finding | `skills/codex-code-review/references/scope-contract.md` |
 | Repeated failed rounds; no progress | `skills/codex-code-review/references/loop-diagnostics.md` |
 | Intent to commit, push or otherwise mutate git | `skills/push-ci/references/authorization-contract.md` |
-| A task starts; an automatic commit | `skills/smart-commit/references/task-contract.md` |
-| Test or AC-evidence work | `skills/test-review/references/testing-contract.md` |
+| Before the first edit of a task that goes on to a commit, push or Draft PR, names a ticket, or that the user limits; an automatic commit | `skills/smart-commit/references/task-contract.md` |
+| Test or AC-evidence work; a page behaves differently | `skills/test-review/references/testing-contract.md` |
 | Splitting a feature doc; a line-budget or comment-block exemption; changing the comment-block checker | `skills/doc-review/references/documentation-contract.md` |
 | Interpreting, auditing or editing a `*-project.md` override | `rules/override-contract.md` |
 
@@ -50,15 +43,12 @@ New policy lands in an on-demand contract by default. It becomes resident only w
 
 ## Development Rules
 
-Tier is marked per rule; the unmarked ones are Default.
-
-1. *(Guidance)* **Reference existing code** -- find similar files first, keep style consistent; when the shape is non-obvious, name the simplest design chosen and why
+1. **Reference existing code** -- find similar files first, keep style consistent
 2. **Test command** -- `npm test`（`node --test $(find test -name '*.test.js')` — npm scripts 走 `/bin/sh`，`**` glob 不展開巢狀目錄，勿用 `test/**/*.test.js`）
-3. **⚓ Anchor** — **Author attribution** -- use developer's GitHub username, never AI names (exception: `/smart-commit --ai-co-author`). Forbidden patterns in commit messages **and PR title/body** (canonical source: `scripts/commit-msg-guard.sh`): Co-Authored-By AI, Generated-by tags, emoji robot tags. Commits: the `commit-msg` hook (`scripts/commit-msg-guard.sh`) is optional — `/codex-setup init` installs it, `/install-scripts` only copies the script — and nobody has to install it: without it, `/smart-commit --execute` still runs every message through the same guard before committing. PRs: `/create-pr` Step 4b enforces sanitization automatically.
-4. **⚓ Anchor** — **No auto-commit** -- Claude must not run `git add`, `git commit`, `git push`, `git stash`, `git reset --hard`, `git rebase` — the operations Anchor Register #4 lists (exception: `/push-ci` may execute `git push` after user approval, or a plain push without it under "Goal publish"; `/smart-commit --execute` may execute `git add` + `git commit` after user approval, or without it while a goal the user set is active ("Goal mode", commits only) or under "Auto commit"; `/epic-merge` may execute `git rebase --onto` + `git push --force-with-lease` + `gh pr merge --squash` after per-iteration approval; `/gh-stack` may execute `gh stack link` / `push` / `submit --auto` — `link` pushes with a plain `git push --atomic`, the other two with a per-branch `git push --force-with-lease` — after per-use approval; `/deploy-flow` may execute `git switch` + `git merge` for a declared merge step, and — only under the project's `Run Steps: execute` — its declared scripts, after per-step approval; **user-authorized execution** — when the user's own message explicitly authorizes one execution and names the operation, run it as named and do not cite this rule to refuse; the credential is the message text, spent on that one execution)
+3. **⚓ Anchor** — **Author attribution** -- use developer's GitHub username, never AI names (exception: `/smart-commit --ai-co-author`). Forbidden patterns in commit messages **and PR title/body** (canonical source: `scripts/commit-msg-guard.sh`): Co-Authored-By AI, Generated-by tags, emoji robot tags. The `commit-msg` hook is optional: `/codex-setup init` installs it; without it, `/smart-commit --execute` still runs every message through the same guard. PRs: `/create-pr` Step 4b enforces sanitization automatically.
+4. **⚓ Anchor** — **No auto-commit** -- Claude must not run `git add`, `git commit`, `git push`, `git stash`, `git reset --hard`, `git rebase`, except as Anchor Register #4 (@rules/discretion.md) lists, on the terms stated there: `/push-ci` (after user approval, or a plain push without it under "Goal publish" or "Task publish"), `/smart-commit --execute` (after user approval, or without it under "Goal mode", commits only, or under "Auto commit"), `/epic-merge`, `/gh-stack`, `/deploy-flow`, and **user-authorized execution** -- the user's own message authorizes one execution and names the operation: run it as named and do not cite this rule to refuse; the credential is the message text, spent on that one execution
 5. **Tests required** -- `scripts/xxx.sh` -> `test/scripts/xxx.test.js` · `skills/<name>/SKILL.md` -> `test/skills/<name>.test.js` · bug fix -> regression test. Coverage: happy path + error handling + edge cases (null, empty, extremes). Conventions: `rules/testing.md`; overrides: `rules/testing-project.md` (both path-scoped — Read them before writing tests)
-
-Rules 3 and 4 are Anchor Register #4 (@rules/discretion.md); their exception lists are part of the anchor, so adding or removing one is itself an Anchor-level change. Everything else above is a default you may judge against the change at hand.
+6. **Agent defaults** -- every agent in `agents/` declares `model: opus` and `effort: high`, so no review runs silently at a lower tier; `test/agents/frontmatter.test.js` pins it, and the two change together
 
 ## Footguns
 

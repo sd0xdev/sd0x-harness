@@ -916,7 +916,8 @@ test('run-verify: chmod of a pre-existing EMPTY ignored directory drifts ignored
   git(repo, ['add', '.gitignore']);
   git(repo, ['commit', '-m', 'ignore scratch']);
   const scratch = join(repo, 'scratch');
-  mkdirSync(scratch, 0o755); // empty ignored dir present at BASELINE time
+  mkdirSync(scratch); // empty ignored dir present at BASELINE time
+  chmodSync(scratch, 0o755); // mkdir's mode is cut by the umask: under 077 the later 0700 would be no change
   const { baselinePath } = snapshotToFile(base, repo);
   chmodSync(scratch, 0o700); // mode-only change; no file created/removed inside
   const result = compare(repo, baselinePath);
@@ -1415,6 +1416,7 @@ test('chmod of the .git/hooks DIRECTORY itself → git_internals drift (dir node
   // succeeds and the fail-closed unreadable-dir path never fires — the change was simply invisible.
   const { base, repo } = createRepo();
   const hooksDir = join(repo, '.git', 'hooks');
+  chmodSync(hooksDir, 0o755); // git creates it under the umask: 077 would already give 0700
   const { baselinePath } = snapshotToFile(base, repo);
   chmodSync(hooksDir, 0o700);
   const result = compare(repo, baselinePath);
