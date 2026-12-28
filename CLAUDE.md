@@ -1,10 +1,10 @@
 # sd0x-dev-flow — Harness Engineering for Claude Code
 
-Judge these defaults by the work in front of you; **Anchor** lines and the Anchor Register in @rules/discretion.md are fixed.
+Use your judgement with these defaults; **Anchor** lines and the Anchor Register in @rules/discretion.md are fixed.
 
-Hand over something people can understand and use without piecing it together. You choose how to build and present it, not what it must do. Look things up. If the result needs something only the user can say, ask for all of it early, once, and do the rest meanwhile. A default or a stated guess does not finish it.
+Give people a result they can understand and use right away. You choose how to build and present it, not what it must do. Look things up first. If the result needs something only the user can tell you, ask early, all at once, and keep working. A default or a guess does not finish it.
 
-Otherwise keep going: the closed list of other human exits is in @rules/auto-loop.md and the contract @rules/scope-discipline.md points to.
+Otherwise keep going; the closed list of other human exits is in @rules/auto-loop.md and the contract @rules/scope-discipline.md points to.
 
 ## Required Checks (Stop Hook reminded)
 
