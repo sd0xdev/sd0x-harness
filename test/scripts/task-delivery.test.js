@@ -286,7 +286,41 @@ test('simulated delivery → CI failure, fix, stale evidence, restart and comple
   assert.deepEqual(json(f, 'task', 'status').missing, ['gates', 'commit'], 'an edit after CI reopens the task');
   git(f.repo, 'checkout', '-q', '--', 'a.js');
   assert.equal(run(f, 'task', 'end', 'completed').status, 0);
-  assert.deepEqual(beside(), { head: h2, task: 'none', ci: 'pass' }, 'a finished task judges no later work; its CI stays with the commit');
+  assert.deepEqual(beside(), { head: h2, task: 'none', ci: null }, 'a finished task gives neither a judgement nor CI');
+});
+
+test('the delivery beside the gates claims nothing without a named branch, a change and a checked commit', () => {
+  const f = makeRepo();
+  const beside = () => { const { head, ...rest } = json(f, 'check', '--format=json').delivery; return rest; };
+  const recordCi = () => json(f, 'task', 'record', '--pushed', git(f.repo, 'rev-parse', 'HEAD').trim(), '--ci', 'pass');
+  const branch = git(f.repo, 'symbolic-ref', '--short', 'HEAD').trim();
+  // Started detached: the record names no branch, whichever one is checked out at the same commit.
+  git(f.repo, 'checkout', '-q', '--detach');
+  json(f, 'task', 'start', '--intent', 'a');
+  recordCi();
+  assert.deepEqual(beside(), { task: 'no-branch', ci: null });
+  git(f.repo, 'checkout', '-q', branch);
+  assert.deepEqual(beside(), { task: 'no-branch', ci: null });
+  run(f, 'task', 'end', 'cancelled');
+  // Nothing changed yet, then a commit nobody checked: `task status` is satisfied, this reader is not told so.
+  json(f, 'task', 'start', '--intent', 'b');
+  assert.deepEqual(beside(), { task: 'active', ci: null, endpoint: 'verify', reached: false, missing: ['change'] });
+  edit(f, 'const a = 9;\n');
+  assert.deepEqual(beside().missing, ['gates']);
+  git(f.repo, 'commit', '-qam', 'by hand');
+  assert.equal(json(f, 'task', 'status').reached, true);
+  assert.deepEqual(beside().missing, ['verified-commit']);
+  const passThree = () => { for (const p of ['code_review', 'doc_review', 'precommit']) run(f, 'note', p, 'pass'); };
+  edit(f, 'const a = 10;\n');
+  passThree();
+  assert.deepEqual(beside().missing, ['verified-commit'], 'gates passed on a later edit do not speak for the commit');
+  git(f.repo, 'checkout', '-q', '--', 'a.js');
+  // The gates passed at exactly this content: the commit is accounted for, and its CI belongs to it.
+  passThree();
+  recordCi();
+  assert.deepEqual(beside(), { task: 'active', ci: 'pass', endpoint: 'verify', reached: true, missing: [] });
+  git(f.repo, 'checkout', '-q', '-b', 'same-commit');
+  assert.deepEqual(beside(), { task: 'other-branch', ci: null }, 'another branch at the same commit');
 });
 
 // --- review-loop history ------------------------------------------------------------------------

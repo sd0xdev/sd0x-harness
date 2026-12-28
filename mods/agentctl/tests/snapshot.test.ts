@@ -39,6 +39,7 @@ test('snapshot: another commit, another branch, no task, old, contradictory or m
     [{ branch: 'refs/heads/y', gate: reading(pass) }, 'branch-changed', 'branch-changed'],
     [{ branch: null, gate: reading(pass) }, 'branch-not-read', 'branch-not-read'],
     [{ branch: 'HEAD', gate: { ...reading(pass), branch: 'HEAD' } }, 'no-branch', 'no-branch'],
+    [{ gate: reading({ head: HEAD, task: 'no-branch', ci: 'pass' }) }, 'task-without-branch', 'task-without-branch'],
   ] as const) {
     const s = snap(over)
     expect(s.delivery).toEqual({ state: 'unknown', reason: delivery })

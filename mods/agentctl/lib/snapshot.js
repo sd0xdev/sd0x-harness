@@ -9,7 +9,7 @@ import { checkProgress } from './view.js'
 const FRESH_MS = 35 * 1000
 const OID = /^[0-9a-f]{40,64}$/
 const ENDPOINTS = ['verify', 'commit', 'draft-pr']
-const MISSING = ['gates', 'commit', 'committed', 'head-moved', 'verified-commit', 'push', 'pr', 'ci']
+const MISSING = ['change', 'gates', 'commit', 'committed', 'head-moved', 'verified-commit', 'push', 'pr', 'ci']
 const CI = ['pass', 'pending', 'fail', 'skipped', 'none', 'unknown', 'stale']
 const RUNTIME = ['idle', 'model-active', 'tool-running', 'ended']
 const ATTENTION = ['input', 'permission', 'policy-denied', 'rate-limit', 'suspected-stall']
@@ -44,7 +44,7 @@ function otherTask(d, head) {
   if (!head) return 'commit-not-read'
   if (d.head !== head) return 'another-commit'
   if (d.task === 'active') return null
-  return d.task === 'other-branch' ? 'task-on-another-branch' : 'no-running-task'
+  return { 'other-branch': 'task-on-another-branch', 'no-branch': 'task-without-branch' }[d.task] ?? 'no-running-task'
 }
 
 function deliveryOf(d) {
