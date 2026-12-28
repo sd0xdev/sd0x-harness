@@ -151,7 +151,7 @@ withdraw it at any time.
 
 ### Compared with no plugin
 
-**For small jobs you check yourself, Claude did well without the plugin. The plugin adds an independent review, and the 5.6 candidate also keeps browser tests you can run again. The price is time: the candidate took 2.3 to 2.4 times as long.**
+**You can hand over small jobs like these with or without the plugin: every feature passed our checks. The plugin adds an independent review, and the 5.6 candidate also keeps browser tests you can run again. The price is time: the candidate took 2.1 to 2.2 times as long.**
 
 | Go without it when | Install it when |
 |---|---|
@@ -159,22 +159,22 @@ withdraw it at any time.
 | A miss is cheap to fix, or speed matters most | You want a second reader and tests that stay in the project |
 
 - **What you get**: every plugin delivery had an independent Codex review, and the candidate kept browser tests in 12 of 12. It was not shown to make more features correct.
-- **What still interrupts you**: in the candidate's 12 deliveries nobody had to reply, and none offered to commit. Four ended with an optional request or offer, and it wrote 121 progress messages, against 114 for 5.5.0 and 31 without the plugin.
-- **What was mixed**: how pleasant the pages are to use. Fable 5.2 rated them, directly and with a PM: candidate 79.0 and 82.0, 5.5.0 76.2 and 83.7, no plugin 79.2 and 79.7.
-- **What only you can prevent**: in a separate job, nobody had said which file format a shop accepts. This candidate asked. With a PM, no plugin, 5.5.0 and the previous candidate all guessed, and their first file could not be imported.
+- **What you have to do**: say what only you know, then look at the result. The candidate's 12 deliveries needed no reply and no rescue. Six ended with an offer you can ignore, and its 108 progress messages (5.5.0: 114, no plugin: 31) ask nothing of you.
+- **Where quality differs**: how pleasant the pages are to use. Fable 5.2 rated them, directly and with a PM: candidate 83.3 and 76.0, 5.5.0 76.2 and 83.7, no plugin 79.2 and 79.7. When the plugin pages were read again, the candidate's lead when working directly was gone; with a PM it was still lower than 5.5.0.
+- **What only you can prevent**: in a separate job, nobody had said which file format a shop accepts. This candidate asked before delivering. With a PM, no plugin and 5.5.0 guessed, as an earlier candidate had, and the first file could not be imported.
 
 | Setup | Every check right | Replies the user had to give | Browser tests you can re-run | Minutes per delivery |
 |---|---:|---:|---:|---:|
 | Direct · no plugin | 6/6 | 0 | 0/6 | 3.1 |
 | Direct · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Direct · 5.6 candidate | 4/6 \* | 0 | 6/6 | 7.0 |
+| Direct · 5.6 candidate | 6/6 | 0 | 6/6 | 6.9 |
 | With a PM · no plugin | 6/6 | 0 | 0/6 | 3.5 |
 | With a PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| With a PM · 5.6 candidate | 6/6 | 0 | 6/6 | 8.2 |
+| With a PM · 5.6 candidate | 6/6 | 0 | 6/6 | 7.3 |
 
-Three page features, two runs each, 6 deliveries per row; Claude Opus 5.6, 2026-12-27. The 5.6 candidate is `3cfd483` and is not released. \* Two pages did not label the unit of their times; the features themselves worked.
+Three page features, two runs each, 6 deliveries per row; Claude Opus 5.6, completed 2026-12-28 (UTC). The 5.6 candidate is `fbe04f9`; it is not released, and the release is on hold.
 
-This is a small internal test. The user was a script, no real person's time was measured, and the ratings are one model's opinion, so you may not get the same result. [Every delivery, earlier candidates, the real GitHub runs, method and limits](docs/benchmark-v5-6.md).
+This is a small internal test. An operator played the user from a fixed script, no real person's time was measured, and the ratings are one model's opinion, so you may not get the same result. [Every delivery, earlier candidates, the real GitHub runs, method and limits](docs/benchmark-v5-6.md).
 
 **Earlier rounds**, never pooled with this one: [one-sentence requests, 5.5.0](docs/benchmark-one-line.md), where the scores were about the same with and without the plugin; [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md), where the plugin passed 18 of 18 extra boundary checks against 16, while 5.5.0 took about 1.8 times as long and came last in a separate blind reading with a direct brief; and [the first round, 5.4.0](docs/benchmark-v5.md).
 

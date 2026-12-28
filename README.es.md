@@ -137,7 +137,7 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 
 ### Comparación sin el plugin
 
-**En trabajos pequeños que compruebas tú mismo, Claude lo hizo bien sin el plugin. El plugin añade una revisión independiente, y la candidata 5.6 además conserva pruebas de navegador repetibles. El precio es el tiempo: la candidata tardó entre 2.3 y 2.4 veces lo que se tarda sin plugin.**
+**Puedes encargar trabajos pequeños como estos con o sin el plugin: todas las funciones pasaron nuestras comprobaciones. El plugin añade una revisión independiente, y la candidata 5.6 además conserva pruebas de navegador repetibles. El precio es el tiempo: la candidata tardó entre 2.1 y 2.2 veces lo que se tarda sin plugin.**
 
 | Basta sin él cuando | Instálalo cuando |
 |---|---|
@@ -145,22 +145,22 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 | Un fallo es fácil de corregir o lo que más importa es la rapidez | Quieres una segunda lectura y pruebas que se queden en el proyecto |
 
 - **Qué obtienes**: todas las entregas con plugin pasaron una revisión independiente de Codex, y la candidata conservó pruebas de navegador en 12 de 12. No se demostró que acierte en más funciones.
-- **Qué te sigue interrumpiendo**: en las 12 entregas de la candidata nadie tuvo que responder, y ninguna ofreció hacer commit. Cuatro terminaron con una petición o propuesta opcional, y escribió 121 mensajes de progreso, frente a 114 con 5.5.0 y 31 sin plugin.
-- **Qué salió desigual**: lo cómodas que resultan las páginas. Fable 5.2 las valoró así, con encargo directo y con PM: candidata 79.0 y 82.0, 5.5.0 76.2 y 83.7, sin plugin 79.2 y 79.7.
-- **Qué solo puedes evitar tú**: en un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda. Esta candidata preguntó. Con PM, tanto sin plugin como con 5.5.0 y con la candidata anterior se dio por supuesto el formato, y el primer archivo no se pudo importar.
+- **Qué te toca hacer**: decir lo que solo tú sabes y mirar el resultado. Las 12 entregas de la candidata no necesitaron ninguna respuesta ni ayuda. Seis terminaron con una propuesta que puedes ignorar, y sus 108 mensajes de progreso (5.5.0: 114; sin plugin: 31) no te piden nada.
+- **En qué varía la calidad**: en lo cómodas que resultan las páginas. Fable 5.2 las valoró así, con encargo directo y con PM: candidata 83.3 y 76.0, 5.5.0 76.2 y 83.7, sin plugin 79.2 y 79.7. Al volver a valorar las páginas hechas con plugin, la ventaja de la candidata con encargo directo desapareció; con PM siguió por debajo de 5.5.0.
+- **Qué solo puedes evitar tú**: en un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda. Esta candidata preguntó antes de entregar. Con PM, tanto sin plugin como con 5.5.0 se dio por supuesto el formato, igual que había hecho una candidata anterior, y el primer archivo no se pudo importar.
 
 | Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de navegador repetibles | Minutos por entrega |
 |---|---:|---:|---:|---:|
 | Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 |
 | Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Encargo directo · candidata 5.6 | 4/6 \* | 0 | 6/6 | 7.0 |
+| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 6.9 |
 | Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 |
 | Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| Con PM · candidata 5.6 | 6/6 | 0 | 6/6 | 8.2 |
+| Con PM · candidata 5.6 | 6/6 | 0 | 6/6 | 7.3 |
 
-Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila; Claude Opus 5.6, 2026-12-27. La candidata 5.6 es `3cfd483` y no está publicada. \* Dos páginas no indicaban la unidad de sus tiempos; las funciones en sí eran correctas.
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila; Claude Opus 5.6, terminado el 2026-12-28 (UTC). La candidata 5.6 es `fbe04f9`; no está publicada y su publicación está en pausa.
 
-Es una prueba interna pequeña: el usuario era un script, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, las candidatas anteriores, las ejecuciones reales en GitHub, método y límites](docs/benchmark-v5-6.md) (en inglés).
+Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, las candidatas anteriores, las ejecuciones reales en GitHub, método y límites](docs/benchmark-v5-6.md) (en inglés).
 
 **Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md), con puntuaciones parecidas con y sin plugin; [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md), donde con plugin se superaron 18 de 18 casos límite adicionales frente a 16, aunque 5.5.0 tardó unas 1.8 veces lo que se tarda sin plugin y quedó última en una lectura a ciegas aparte con el encargo directo; y [la primera ronda, 5.4.0](docs/benchmark-v5.md).
 
