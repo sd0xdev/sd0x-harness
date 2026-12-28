@@ -106,24 +106,26 @@ dispatch shape).
 
 `CHANGED_FILES` is the **frozen baseline set itself**, not a narrower query — the two are computed
 from the same expression below, because a manifest that is a subset of the baseline hands the
-reviewer a shorter change than the one it is told to judge. The change that added this paragraph
-proves it: the transport adapter, its reference and their tests were all untracked, so
-`git diff --name-only HEAD` alone omitted every one of them.
+reviewer a shorter change than the one it is told to judge.
+
+**Uncommitted paths** are every path `git status --porcelain=v1 -z --untracked-files=all --no-renames` reports:
+staged, unstaged, untracked, and both sides of a rename. `git diff --name-only HEAD` compares only the work
+tree, so it misses a staged change the work tree has since undone — which the next `git commit` still records.
+A status that fails is not an empty set: stop and report it.
 
 | Variant | Collection Method |
 |---------|-------------------|
-| Fast    | `CHANGED_FILES`: `git diff --name-only HEAD` ∪ `git ls-files --others --exclude-standard` + `DIFF_STAT`: `git diff --stat HEAD`, plus a line count for each untracked file (`wc -l`), which no diff stat covers |
+| Fast    | `CHANGED_FILES`: the uncommitted paths + `DIFF_STAT`: `git diff --cached --stat` and `git diff --stat`, plus a line count for each untracked file (`wc -l`), which no diff stat covers |
 | Full    | Same as Fast |
-| Branch  | Resolve `MERGE_BASE` **once**, per § Resolving the Branch base below, then use only that object id: `CHANGED_FILES`: `git diff --name-only $MERGE_BASE` ∪ the same uncommitted and untracked sets + `DIFF_STAT`: `git diff --stat $MERGE_BASE` + `CURRENT_BRANCH` + `BASE_BRANCH` + `COMMIT_COUNT` |
+| Branch  | Resolve `MERGE_BASE` **once**, per § Resolving the Branch base below, then use only that object id: `CHANGED_FILES`: `git diff --name-only --no-renames $MERGE_BASE HEAD` ∪ the uncommitted paths + `DIFF_STAT`: `git diff --stat $MERGE_BASE HEAD` and the two of Fast + `CURRENT_BRANCH` + `BASE_BRANCH` + `COMMIT_COUNT` |
 
 Codex reads the diffs and file contents itself, and **which command shows them depends on the
-variant and on whether the file is tracked** — one blanket `git diff HEAD -- <file>` is wrong for two
-of the three cases:
+variant and on whether the file is tracked**:
 
 | What | How Codex reads it |
 |------|--------------------|
-| Fast / Full, tracked file | `git diff HEAD -- <file>` |
-| Branch, tracked file | `git diff $MERGE_BASE..HEAD -- <file>` for the committed part, plus `git diff HEAD -- <file>` for what is uncommitted on top — the id resolved once below, never a fresh `git merge-base` here |
+| Uncommitted change, tracked file | `git diff --cached -- <file>` for what is staged, plus `git diff -- <file>` for what is not. When both show hunks the file is two texts, and the staged one (`git show :<file>`) is what `git commit` records |
+| Branch, tracked file | `git diff $MERGE_BASE..HEAD -- <file>` for the committed part, plus the row above for what is uncommitted on top — the id resolved once below, never a fresh `git merge-base` here |
 | Untracked file, any variant | `cat <file>` — git has no diff for a file it does not track, so the whole file is the change |
 
 The variant's prompt template carries the same instruction; this row exists so the metadata step and
@@ -133,8 +135,8 @@ the prompt cannot drift apart.
 
 | Variant | Baseline set |
 |---------|-------------|
-| Fast / Full | `git diff --name-only HEAD` ∪ untracked (`git ls-files --others --exclude-standard`) |
-| Branch (incl. `--dual`) | `git diff --name-only $MERGE_BASE` ∪ the same uncommitted + untracked set — the same single id, not a second computation |
+| Fast / Full | The uncommitted paths |
+| Branch (incl. `--dual`) | `git diff --name-only --no-renames $MERGE_BASE HEAD` ∪ the uncommitted paths — the same single id, not a second computation |
 
 #### Resolving the Branch base
 
@@ -169,7 +171,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/review-scope.js" asked   # Branch variant: a
 ```
 
 Keep its `[REVIEW_REQUEST]` line in the conversation for the push plan; nothing stores it and it never
-enters a reviewer prompt. A run that fails is skipped without comment and changes nothing about the review.
+enters a reviewer prompt. A run that fails changes nothing about the review; what was asked about is then unknown.
 
 ### Step 1.1: Resolve the tier (required before dispatch)
 
@@ -201,7 +203,7 @@ If `has_requests=true` AND `confidence` in (high, medium):
 5. Cap: max 20 ACs (truncate with "... and N more" note)
 6. Build `SPEC_CHECKLIST` variable, set `REQUEST_DOC_PATH`
 
-Graceful degradation: resolve-feature fails / no requests / no AC section / parse error → `SPEC_CHECKLIST = null` (skip silently).
+Graceful degradation: resolve-feature fails / no requests / no AC section / parse error → `SPEC_CHECKLIST = null` (skipped).
 
 
 
@@ -246,15 +248,18 @@ Dispatch Codex. Launch the secondary reviewer **only** when `--dual` was passed:
    Review the code changes for correctness, security, performance, and maintainability issues.
 
    ## Changed Files
-   <git diff --name-only output>
+   <CHANGED_FILES>
 
    ## Diff Stats
-   <git diff --stat output>
+   <DIFF_STAT>
 
    ## Scope Baseline (frozen)
    <SCOPE_BASELINE — the frozen file list from Step 1; do NOT recompute it>
 
-   Read the actual diffs and file contents yourself to perform the review.
+   Read the actual diffs and file contents yourself to perform the review: `git diff <MERGE_BASE>..HEAD` for
+   what is committed, `git diff --cached` for what is staged and `git diff` for what is not. A file in both of
+   the last two is two texts; `git commit` records the staged one (`git show :<file>`), so judge that text too.
+   A change that is simply not staged yet is no finding for that.
 
    Before reporting findings, independently verify each one:
    1. Evidence check: what specific code proves it's real? (file:line)
@@ -296,7 +301,7 @@ Dispatch Codex. Launch the secondary reviewer **only** when `--dual` was passed:
 
 ### Step 3.5: Await Results
 
-**Single reviewer (default dispatch):** await Codex. Its verdict is the gate *for this dispatch*. Go to Step 4. Launch it in the background with nothing redirected, wait for the task's completion notification, read the report and `cleanup` (`references/codex-transport.md` § Progress). Do not report the wait; look at `progress.json` once only when the user asks or the run looks stuck. A progress line is never a verdict and notes nothing (INV-005).
+**Single reviewer (default dispatch):** await Codex. Its verdict is the gate *for this dispatch*. Go to Step 4. Launch it in the background with nothing redirected, wait for the task's completion notification, read the report and `cleanup` (`references/codex-transport.md` § Progress). `progress.json` is there when the user asks or the run looks stuck. A progress line is never a verdict and notes nothing (INV-005).
 
 If the transport reports `codex_fail` — **adapter exit 1 only** (`references/codex-transport.md` § Completion state machine): quota, network, an unreachable CLI, a malformed stream. A pending or unknown completion keeps the gate **open** and dispatches nothing; exit 2 is a configuration error to fix, not a Codex failure; an `alloc`/`cleanup` failure is a lifecycle error surfaced to the operator. On `codex_fail` the gate does **not** stop: a contract-aware fallback carries it (`@rules/auto-loop.md` § Review Dispatch). Named steps, in order:
 
@@ -358,16 +363,17 @@ Output format keeps the merged scope fields and adds the source tag:
 - [P1] file:line issue → fix | origin=uncertain scope_reason=uncertain scope=in-scope change_relation=uncertain evidence=<...> [source: codex]
 ```
 
-### Step 4.5: Output the gate and note the verdict
+### Step 4.5: Settle the gate and note the verdict
 
-Output the standard gate sentinel:
+The verdict is one of these, verbatim:
 - `✅ Ready` — if READY (no blocking finding on either axis)
 - `⛔ Blocked` — if BLOCKED
 
-With the verdict, unless the user asked in this conversation not to see them, report once the sentences Step 1's `review-scope.js asked` printed: what was requested,
-and any commit it names as outside the request. Say no more than they do — *asked about* is not *read*,
-*outside* is not *unreviewed*, and neither moves the gate, calls for another review, or is repeated for
-the same content.
+What to tell the user along the way is yours to judge; the reports and the notes keep the detail. When you report the
+outcome, say what the review was asked about, from what Step 1's `review-scope.js asked` printed, and name any commit it
+puts outside the request. Say no more than it does — *asked about* is not *read*,
+*outside* is not *unreviewed*, and neither moves the gate or calls for another review. If it could not run, say that
+what the review was asked about is not known.
 
 **Route on derived values, never declarations.** Before acting on the reviewer's sentinel, normalize all findings fail-closed (`references/review-common.md § Scope Fields`), **derive each finding's `fix_obligation`** (`references/scope-contract.md § Opportunistic Envelope` — `mandatory` unless the finding is a proven opportunistic candidate, then `deferred`), then **derive** the expected sentinel × `gate_reason`; the reviewer's declared pair is an unverified claim. A finding whose obligation is `deferred` is recorded and does not block. Which of these situations need the scope contract read first is `references/review-common.md § Merge Gate`'s to say; an ordinary round does not. Four canonical recalculations: a declared `Ready × NONE` wrapping a real in-scope blocking finding routes as `Blocked × IN_SCOPE_BLOCKING` — a reviewer cannot wrap a real blocking finding in a lawful pairing; a declared `Ready × NONE` wrapping an out-of-scope critical finding with no valid `[USER_SKIPPED]` routes as `Blocked × OUT_OF_SCOPE_CRITICAL`; both classes present under a single declared reason derives `Blocked × BOTH`; a declared `Blocked` with no blocking finding on either axis routes as `Ready × NONE`. Findings too incomplete to derive → conservatively `Blocked × BOTH`. "Breaker triggered" is the model's own fix-phase state (`skills/codex-code-review/references/scope-contract.md` § Circuit Breaker), not a reviewer field — check it before routing. The matrix indexes on the **derived** pair:
 
@@ -402,7 +408,8 @@ A finished Codex dispatch already filed its round (`references/codex-transport.m
 your derived verdict replacing the declared one. A blocked round is counted without a note, but only its `--open` keys let
 `review-state.js loop` tell progress from a stall, across compactions and threads
 (`references/loop-diagnostics.md` § Stall Detection). A later edit re-opens the plane by construction, and a pass
-for content that changed during a Codex review is refused. A fallback reviewer has no report file: leave `--report` out, and
+for content whose work-tree text changed during a Codex review is refused. A change to the index alone is not detected: if
+something was staged or unstaged since the review began, review again before accepting its verdict. A fallback reviewer has no report file: leave `--report` out, and
 check yourself that nothing changed since that review began.
 When a note is refused (the review is unclear, superseded or of other content), review the current content again.
 Record a verdict only after the gate has run and its result has been established for
@@ -424,6 +431,8 @@ See `references/review-common.md` for:
 **⚠️ @CLAUDE.md auto-loop: fix → re-review → ... → ✅ PASS ⚠️**
 
 A `⛔ Blocked` enters this loop only through the Step 4.5 routing matrix — `Blocked × IN_SCOPE_BLOCKING` with the breaker untriggered. `OUT_OF_SCOPE_CRITICAL`, `BOTH`, and a triggered breaker route to their human exits instead; sending a critical out-of-scope finding through this loop is exactly the sweep `@rules/scope-discipline.md` closes.
+
+A finding in staged text alone is not fixed by editing the work tree: the index has to change, and staging belongs to the user or an authorized commit path. Name the file and what to stage; the gate stays open until the review reads the new staged text.
 
 Blocked → fix the findings this change owes — every `fix_obligation=mandatory` finding at or above the blocking severity — → re-review by the path the round dispatches to: same-thread `--continue <threadId>` on the variant that started the review, with its tier, baseline and `--dual` unchanged (the re-review prompt carries the frozen `SCOPE_BASELINE` and the active disposition list — `references/review-common.md § Re-review Prompt Template`); a fresh first dispatch on a new thread when rotation R-a/R-b holds (`references/review-common.md § Thread Rotation`); or a stateless re-dispatch of the first-dispatch template when the change is sticky on a fallback carrier → repeat until Ready.
 Ready with only sub-threshold findings → **proceed to `/precommit`**. They owe no fix pass and no re-review — see `@rules/auto-loop.md § Sub-Threshold Findings` for what counts as sub-threshold at each tier.
@@ -480,10 +489,10 @@ A late secondary result goes through the same normalization and field-level merg
 
 ```
 Input: /codex-review-fast
-Action: git diff → Codex → findings + Gate
+Action: staged + unstaged diff → Codex → findings + Gate
 
 Input: /codex-review --focus "auth"
-Action: lint:fix → build → git diff → Codex (focus: auth) → findings + Gate
+Action: lint:fix → build → staged + unstaged diff → Codex (focus: auth) → findings + Gate
 
 Input: /codex-review-branch origin/develop
 Action: branch diff + history → Codex → Rating table + Findings + Gate

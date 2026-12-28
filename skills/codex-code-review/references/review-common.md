@@ -54,8 +54,8 @@ Codex **must** perform its own research, not rely only on provided diff/context:
 ### Git Exploration (Priority)
 
 1. Check change status: `git status`
-2. Check changed files — the **union**, because `git diff` never lists an untracked file and this change's adapter, transport reference and their tests arrived untracked: `git diff --name-only HEAD` **and** `git ls-files --others --exclude-standard`
-3. Check full changes for specific file: `git diff HEAD -- <file-path>`
+2. Check changed files, staged, unstaged and untracked: `git status --porcelain=v1 -z --untracked-files=all --no-renames`
+3. Read the uncommitted change in both parts: `git diff --cached` (staged) and `git diff` (not staged); add `-- <file-path>` for one file. A file in both is two texts, and `git commit` records the staged one (`git show :<file-path>`): judge that text too, even when the work tree looks right, and say which text a finding is in. A change that is simply not staged yet is no finding for that
 4. Read changed files to the end: `cat <changed file>` (chunk with `sed -n '1,200p'`, `sed -n '201,400p'`, … when long — `head -200` truncates)
 
 ### Project Research
@@ -142,6 +142,9 @@ ${LOCAL_CHECKS}
 ```diff
 ${GIT_DIFF}
 ```
+
+The staged part (`git diff --cached`) and the unstaged part (`git diff`) are labelled apart; read untracked files yourself. Where a file
+is in both, judge the staged text too.
 
 ## Scope Baseline (frozen — unchanged for this task, do NOT recompute)
 

@@ -29,8 +29,8 @@ frozen list; no path may recompute it.
 
 | Variant | Baseline set |
 |---------|-------------|
-| `/codex-review-fast`, `/codex-review` | `git diff --name-only HEAD` ∪ untracked (`git ls-files --others --exclude-standard`) |
-| `/codex-review-branch` (incl. `--dual`) | `git diff --name-only $MERGE_BASE` ∪ the same uncommitted + untracked set — the id `codex-code-review` § Resolving the Branch base resolves once |
+| `/codex-review-fast`, `/codex-review` | The uncommitted paths, as `codex-code-review` § Step 1 collects them: staged, unstaged and untracked |
+| `/codex-review-branch` (incl. `--dual`) | `git diff --name-only --no-renames $MERGE_BASE HEAD` ∪ the same uncommitted paths — the id `codex-code-review` § Resolving the Branch base resolves once |
 
 `${BASE_BRANCH}` resolution: explicit argument first; else `git symbolic-ref --short
 refs/remotes/origin/HEAD`; else `origin/main` — each candidate verified with `git rev-parse

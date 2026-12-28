@@ -33,7 +33,7 @@ Determine scope → Collect changes → Codex OWASP review → Findings + Gate �
 
 ### Step 1: Determine Scope
 
-Parse `--scope` from arguments, default to `src/`.
+Parse `--scope` from arguments, default to the whole repository (`.`).
 
 ### Step 2: Collect Change **Metadata**
 
@@ -42,8 +42,8 @@ reads the diffs itself from the sandbox (`@rules/codex-invocation.md` § Require
 `| head -1500` excerpt was the old shape, and it decided for the reviewer which 1500 lines of a
 security review mattered.
 
-1. `CHANGED_FILES`: `git diff --name-only HEAD -- <scope>` ∪ `git ls-files --others --exclude-standard -- <scope>`
-2. `DIFF_STAT`: `git diff --stat HEAD -- <scope>`
+1. `CHANGED_FILES`: `git status --porcelain=v1 -z --untracked-files=all --no-renames -- <scope>`: staged, unstaged and untracked paths, both sides of a rename. A status that fails is not an empty set: stop and report it
+2. `DIFF_STAT`: `git diff --cached --stat -- <scope>` and `git diff --stat -- <scope>`
 3. `SCOPE`: the resolved scope argument, plus the security-relevant paths a
    `Glob("**/*{auth,login,password,token,secret,key,credential}*")` surfaces — named as places to
    look, never pasted

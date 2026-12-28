@@ -35,7 +35,7 @@ what keeps eight prompt files from each getting it wrong differently.
 
 ## Standard Research Block (Code Review)
 
-Include this block verbatim in code review prompts (fast, full, branch):
+Every code review prompt (fast, full, branch) carries this block; a variant may add to it or fit it to its range, never drop a step:
 
 ```
 ## ⚠️ Important: You must independently research the project ⚠️
@@ -44,9 +44,8 @@ The changed files and diff stats are listed above. You **must** read the actual 
 
 ### Git Exploration (Priority)
 1. Check change status: `git status`
-2. Read the full diff: `git diff HEAD`
-3. For each changed file, read the full diff: `git diff HEAD -- <file-path>`
-4. Read changed files for context: `cat <changed file>` — read it to the end, in numbered chunks (`sed -n '1,200p'`, `sed -n '201,400p'`, …) when it is long. `head -200` would truncate: files here run past 400 lines and the changed material is routinely below line 200
+2. Read the uncommitted change in both parts: `git diff --cached` (staged) and `git diff` (not staged); add `-- <file-path>` for one file. A file in both is two texts, and `git commit` records the staged one (`git show :<file-path>`): judge that text too, even when the work tree looks right, and say which text a finding is in. A change that is simply not staged yet is no finding for that
+3. Read changed files for context: `cat <changed file>` — read it to the end, in numbered chunks (`sed -n '1,200p'`, `sed -n '201,400p'`, …) when it is long. `head -200` would truncate: files here run past 400 lines and the changed material is routinely below line 200
 
 ### Project Research
 - Search called functions: `grep -r "functionName" . -l --include="*.ts" --include="*.js" --include="*.md" | head -10`
@@ -59,11 +58,11 @@ The changed files and diff stats are listed above. You **must** read the actual 
 ```
 ## ⚠️ Important: You must independently read and research the project ⚠️
 
-The document path is provided above. You **must** read the document content and research the project yourself using your sandbox access. Do NOT expect pre-provided file content — you are responsible for reading the document and verifying its accuracy.
+The documents are listed above. You **must** read their content and research the project yourself using your sandbox access. Do NOT expect pre-provided file content — you are responsible for reading what your scope covers and verifying its accuracy.
 
 ### Document Reading (Priority)
-1. Read the full document: `cat ${FILE_PATH}`
-2. If the document is long: `cat ${FILE_PATH} | head -300` then `cat ${FILE_PATH} | tail -200`
+The steps are the template's own (`skills/doc-review/references/codex-prompt-doc.md` § Document Reading): the depth follows
+each file's profile, a whole-file read goes to the end in chunks, and a staged text that differs is read too.
 
 ### Code-Documentation Consistency Research
 1. Check the project structure by discovering it: `ls` at the repository root, then list the directories it actually shows — do not assume a `src/` or `test/unit/` layout; many repositories, this one included, have neither

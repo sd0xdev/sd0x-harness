@@ -48,9 +48,8 @@ The changed files and diff stats are listed above. You **must** read the actual 
 ### Git Exploration (Priority)
 
 1. Check change status: `git status`
-2. Read the full diff: `git diff HEAD`
-3. For each changed file, read the full diff: `git diff HEAD -- <file-path>`
-4. Read changed files for context: `cat <changed file>` — read it to the end, in numbered chunks (`sed -n '1,200p'`, `sed -n '201,400p'`, …) when it is long. `head -200` would truncate: files here run past 400 lines and the changed material is routinely below line 200
+2. Read the uncommitted change in both parts: `git diff --cached` (staged) and `git diff` (not staged); add `-- <file-path>` for one file. A file in both is two texts, and `git commit` records the staged one (`git show :<file-path>`): judge that text too, even when the work tree looks right, and say which text a finding is in. A change that is simply not staged yet is no finding for that
+3. Read changed files for context: `cat <changed file>` — read it to the end, in numbered chunks (`sed -n '1,200p'`, `sed -n '201,400p'`, …) when it is long. `head -200` would truncate: files here run past 400 lines and the changed material is routinely below line 200
 
 ### Project Research
 

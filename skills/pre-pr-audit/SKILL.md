@@ -82,8 +82,9 @@ sequenceDiagram
 | A2 | **Foreground** (blocking) | Run the `/risk-assess` analyzer for `<base>` | `bash "${CLAUDE_PLUGIN_ROOT}/scripts/run-skill.sh" risk-assess risk-analyze.js --json --mode fast --base <base>`, run from the audited repository (the runner is the plugin's, so its path is never repo-relative) — the JSON itself, not the skill's report, which omits fields needed here: `base`, `risk_level`, `overall_score`, `dimensions.blast_radius.top_affected`. Exit 1 (High) and 2 (Critical) are results, not failures. No parseable JSON, or a `base` other than `<base>` → `/risk-assess` is unavailable (Module Selection step 5) |
 | A3 | Background Agent | Map the change inventory to test files | Inventory → match against `test/` patterns |
 
-**Change inventory** = `git diff --name-only <base>` ∪ `git ls-files --others --exclude-standard`. An
-untracked module is part of the change; a plain `git diff` never lists it.
+**Change inventory** = `git diff --name-only --no-renames <base> HEAD` ∪ every path
+`git status --porcelain=v1 -z --untracked-files=all --no-renames` reports. An untracked module is part of the
+change, and so is a staged edit the work tree has since undone; `git diff <base>` lists neither.
 
 `<base>` is the `--base` ref, resolved once at the start (default `HEAD`) and used everywhere the
 change is measured — A2, A3, Module Selection's supplement and its fallback. Measuring one of them
@@ -107,8 +108,11 @@ the consumer and output paths § Key Evidence is about.
 1. Source: A2's JSON `dimensions.blast_radius.top_affected` array (each: `file` + `dependent_count`)
 2. Sort: `dependent_count` descending, tie-break `file` ascending (stable sort)
 3. Select: N=3 (`fast`) or N=10 (`deep`)
-4. Deep supplement: change-inventory files beyond the top_affected cap
-5. Fallback: if `/risk-assess` is unavailable, the change inventory sorted by lines changed, descending — `git diff --numstat <base>` (added + deleted), and for an untracked file its whole line count
+4. Deep supplement: change-inventory files beyond the top_affected cap. Both modes, whatever the cap: every path in
+   `git diff --cached --name-only --no-renames` that is also in `git diff --name-only --no-renames` or in
+   `git ls-files --others --exclude-standard` (staged for deletion, file kept). The analyzer read only the work tree, so
+   tell the reviewer to judge what is staged as well (`git diff --cached -- <path>`)
+5. Fallback: if `/risk-assess` is unavailable, the change inventory sorted by lines changed, descending — `git diff --numstat --no-renames` for `<base> HEAD`, for `--cached` and with neither (added + deleted, summed), and for an untracked file its whole line count
 
 ### Phase C: Aggregate
 
@@ -143,7 +147,7 @@ The user-facing summary is what most readers see. It never reads better than the
 
 | Key evidence | Missing when |
 |--------------|--------------|
-| Test execution | No test run data for the current tree (Execution Integrity has nothing to read) |
+| Test execution | No test run data for the current tree (Execution Integrity has nothing to read), or a path is staged in one version and left in another: tests and `/risk-assess` read only the work tree, so name the path |
 | Consumer paths | A changed function, export, schema or CLI flag has callers or readers, and no test exercises the change through one of them |
 | Output paths | The change alters something the system emits — a file, report, API response, event, exit code — and no test asserts on that output |
 | Risk input | Module Selection used its line-count fallback: `/risk-assess` did not run, failed, or returned a different `base` |
