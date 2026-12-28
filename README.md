@@ -151,24 +151,24 @@ withdraw it at any time.
 
 ### Compared with no plugin
 
-**On these three small jobs, the 5.6 candidate never needed an extra reply. All 36 pages did their main task, with or without the plugin. The plugin adds an independent review and takes more than twice as long.**
+**On these three small jobs, 5.6.0 never needed an extra reply. 11 of its 12 pages passed every check, and all 12 left browser tests you can run again. All 36 pages did their main task, with or without the plugin. The plugin adds an independent review and takes more than twice as long.**
 
 | Setup | Every check right | Replies the user had to give | Browser tests you can re-run | Minutes per delivery |
 |---|---:|---:|---:|---:|
 | Direct · no plugin | 6/6 | 0 | 0/6 | 3.1 |
 | Direct · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Direct · 5.6 candidate | 6/6 | 0 | 6/6 | 6.7 |
+| Direct · 5.6.0 | 6/6 | 0 | 6/6 | 6.7 |
 | With a PM · no plugin | 6/6 | 0 | 0/6 | 3.5 |
 | With a PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| With a PM · 5.6 candidate | 5/6 | 0 | 6/6 | 8.0 |
+| With a PM · 5.6.0 | 5/6 | 0 | 6/6 | 8.0 |
 
 "Direct" means you give Claude the request; "with a PM" means a coordinating Codex handles questions and accepts the work. A reply is counted only when the work could not go on without it. Progress updates and optional offers are information: they need nothing from you.
 
-- **Replies.** The two extra ones with 5.5.0 answered a menu about committing, after the work was done. When a needed fact was missing, every setup needed one reply; what changed was when. In a separate job, nobody had said which file format a simulated shop accepts. Both candidate runs asked first, and the file imported. With a PM, no plugin and 5.5.0 did not ask; the import failed and the work had to be redone.
-- **Quality.** The one page that missed a check, from the candidate with a PM, did not say which unit its times are in. For how pleasant the pages are to use, Fable 5.2 rated the candidate about 6 points out of 100 above 5.5.0 working directly, and about 6 below it with a PM. Making the same version again moved the ratings about as much, so this proves neither a gain nor a cause.
-- **Cost.** The extra time includes the review, which sent 8 of the candidate's 12 deliveries back for fixes before they were handed over. How many bugs that avoided was not measured.
+- **Replies.** The two extra ones with 5.5.0 answered a menu about committing, after the work was done. When a needed fact was missing, every setup needed one reply; what changed was when. In a separate job, nobody had said which file format a simulated shop accepts. Both 5.6.0 runs asked first, and the file imported. With a PM, no plugin and 5.5.0 did not ask; the import failed and the work had to be redone.
+- **Quality.** The one page that missed a check, from 5.6.0 with a PM, did not say which unit its times are in. For how pleasant the pages are to use, Fable 5.2 rated 5.6.0 about 6 points out of 100 above 5.5.0 working directly, and about 6 below it with a PM. Making the same version again moved the ratings about as much, so this proves neither a gain nor a cause.
+- **Cost.** The extra time includes the review, which sent 8 of the 12 deliveries from 5.6.0 back for fixes before they were handed over. How many bugs that avoided was not measured.
 
-Three page features, two runs each, 6 deliveries per row, all by Claude Opus 5.6. The 5.6 candidate is `4f34699`; it is not released, and the release is on hold. Its 14 deliveries, shop job included, are new; the 28 they are compared with come from an earlier batch. It is a small internal test: an operator played the user from a fixed script, and no real person's time was measured, and the ratings are one model's opinion, so your results may differ. [Every delivery, ratings, messages, method and limits](docs/benchmark-v5-6.md).
+Three page features, two runs each, 6 deliveries per row, all by Claude Opus 5.6. 5.6.0 was measured at commit `4f34699`. Its 14 deliveries, shop job included, are new; the 28 they are compared with come from an earlier batch. It is a small internal test: an operator played the user from a fixed script, and no real person's time was measured, and the ratings are one model's opinion, so your results may differ. [Every delivery, ratings, messages, method and limits](docs/benchmark-v5-6.md).
 
 **Earlier rounds**, never pooled with this one: [one-sentence requests, 5.5.0](docs/benchmark-one-line.md) · [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md) · [the first round, 5.4.0](docs/benchmark-v5.md).
 
@@ -415,7 +415,7 @@ Gate: `✅ Ready` or `⛔ Blocked` — behaviour-layer signals the model acts on
 
 ### Minimal Context Footprint
 
-The plugin-managed launch core of a rendered fresh install measures **49,922 characters / 591 lines** at 5.5.0, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600 — [Why v5](#why-v5) describes what is in it. Path-scoped rules, contracts, skill bodies and agents load only when they are used.
+The plugin-managed launch core of a rendered fresh install measures **43,075 characters / 510 lines** at 5.6.0, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600 — [Why v5](#why-v5) describes what is in it. Path-scoped rules, contracts, skill bodies and agents load only when they are used.
 
 To measure your own project — your `CLAUDE.md`, your overrides and the plugin's share together — run `/claude-health --scope budget`. It reproduces Claude Code's launch accounting (measured on 2.1.281) in characters; the limits it compares against are model-dependent estimates, not a live token count.
 

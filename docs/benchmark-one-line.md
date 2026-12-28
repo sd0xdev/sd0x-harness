@@ -4,7 +4,7 @@
 > deliveries test a missing requirement, and eight pilot runs are listed apart. It describes these deliveries. It does
 > not show cause, it supports no statistical claim, and it is not a promise about your project. Short version:
 > [README § Compared with no plugin](../README.md#compared-with-no-plugin), under earlier rounds. Newer round, counted
-> separately: [with the 5.6 candidate](benchmark-v5-6.md). Earlier rounds, on a different scale:
+> separately: [with 5.6.0](benchmark-v5-6.md). Earlier rounds, on a different scale:
 > [v5.5.0, v5.4.0 and no plugin](benchmark-v5-5.md) and [v5.4.0 and no plugin](benchmark-v5.md).
 
 ## Short Answers

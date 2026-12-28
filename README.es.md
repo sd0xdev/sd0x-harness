@@ -137,24 +137,24 @@ Di "esta vez" en lugar de "a partir de ahora" para que valga en una sola tarea. 
 
 ### Comparación sin el plugin
 
-**En estos tres trabajos pequeños, la candidata 5.6 no necesitó ninguna respuesta adicional. Las 36 páginas cumplieron su función principal, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
+**En estos tres trabajos pequeños, 5.6.0 no necesitó ninguna respuesta adicional. 11 de sus 12 páginas superaron todas las comprobaciones, y las 12 dejaron pruebas de navegador repetibles. Las 36 páginas cumplieron su función principal, con o sin el plugin. El plugin añade una revisión independiente y tarda más del doble.**
 
 | Configuración | Superó todas las comprobaciones | Respuestas que tuvo que dar el usuario | Pruebas de navegador repetibles | Minutos por entrega |
 |---|---:|---:|---:|---:|
 | Encargo directo · sin plugin | 6/6 | 0 | 0/6 | 3.1 |
 | Encargo directo · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Encargo directo · candidata 5.6 | 6/6 | 0 | 6/6 | 6.7 |
+| Encargo directo · 5.6.0 | 6/6 | 0 | 6/6 | 6.7 |
 | Con PM · sin plugin | 6/6 | 0 | 0/6 | 3.5 |
 | Con PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| Con PM · candidata 5.6 | 5/6 | 0 | 6/6 | 8.0 |
+| Con PM · 5.6.0 | 5/6 | 0 | 6/6 | 8.0 |
 
 "Encargo directo" significa que tú le das la petición a Claude; "con PM", que un Codex coordinador atiende las preguntas y da por bueno el trabajo. Solo se cuenta como respuesta la que hacía falta para poder seguir. Los avisos de progreso y las propuestas opcionales son información: no te piden nada.
 
-- **Respuestas.** Las dos de más con 5.5.0 fueron a un menú sobre hacer commit, con el trabajo ya terminado. Cuando faltaba un dato necesario, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. La candidata preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
-- **Calidad.** La única página que falló una comprobación, de la candidata con PM, no decía en qué unidad estaban los tiempos. En comodidad de uso, Fable 5.2 valoró la candidata unos 6 puntos sobre 100 por encima de 5.5.0 con encargo directo, y unos 6 por debajo con PM. Al repetir los trabajos con una misma versión, las valoraciones variaron más o menos lo mismo, así que esto no demuestra ni una mejora ni una causa.
-- **Coste.** El tiempo de más incluye la revisión, que devolvió 8 de las 12 entregas de la candidata para corregirlas antes de entregarlas. No se midió cuántos errores evitó.
+- **Respuestas.** Las dos de más con 5.5.0 fueron a un menú sobre hacer commit, con el trabajo ya terminado. Cuando faltaba un dato necesario, todas las configuraciones necesitaron una respuesta; lo que cambió fue el momento. En un trabajo aparte, nadie había indicado qué formato de archivo acepta una tienda simulada. 5.6.0 preguntó antes las dos veces, y el archivo se importó. Con PM, sin plugin y con 5.5.0 se entregó sin preguntar: la importación falló y hubo que rehacer el trabajo.
+- **Calidad.** La única página que falló una comprobación, de 5.6.0 con PM, no decía en qué unidad estaban los tiempos. En comodidad de uso, Fable 5.2 valoró 5.6.0 unos 6 puntos sobre 100 por encima de 5.5.0 con encargo directo, y unos 6 por debajo con PM. Al repetir los trabajos con una misma versión, las valoraciones variaron más o menos lo mismo, así que esto no demuestra ni una mejora ni una causa.
+- **Coste.** El tiempo de más incluye la revisión, que devolvió 8 de las 12 entregas de 5.6.0 para corregirlas antes de entregarlas. No se midió cuántos errores evitó.
 
-Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. La candidata 5.6 es `4f34699`; no está publicada y su publicación está en pausa. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
+Tres funciones de página, dos ejecuciones de cada una, 6 entregas por fila, todas hechas por Claude Opus 5.6. 5.6.0 se midió en el commit `4f34699`. Sus 14 entregas, incluido el trabajo de la tienda, son nuevas; las 28 con las que se compara vienen de una tanda anterior. Es una prueba interna pequeña: una persona hizo de usuario siguiendo un guion fijo, no se midió el tiempo de ninguna persona real y las valoraciones son la opinión de un solo modelo, así que tu resultado puede ser distinto. [Todas las entregas, valoraciones, mensajes, método y límites](docs/benchmark-v5-6.md) (en inglés).
 
 **Rondas anteriores**, que no se suman a esta (en inglés): [encargos de una frase, 5.5.0](docs/benchmark-one-line.md) · [especificaciones muy detalladas, 5.4.0 y 5.5.0](docs/benchmark-v5-5.md) · [la primera ronda, 5.4.0](docs/benchmark-v5.md).
 
@@ -401,7 +401,7 @@ Gate: `✅ Ready` o `⛔ Blocked` — señales de la capa de comportamiento sobr
 
 ### Mínimo consumo de context
 
-El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **49,922 caracteres / 591 líneas** en 5.5.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
+El núcleo de inicio gestionado por el plugin en una instalación nueva renderizada mide **43,075 caracteres / 510 líneas** en 5.6.0, y `test/rules/residency-budget.test.js` lo mantiene en ≤ 50,000 / 600 — [Por qué v5](#por-qué-v5) describe qué contiene. Las reglas por ruta, los contratos, el cuerpo de los skills y los agents se cargan solo cuando se usan.
 
 Para medir tu propio proyecto — tu `CLAUDE.md`, tus overrides y la parte del plugin juntos — ejecuta `/claude-health --scope budget`. Reproduce en caracteres el cómputo de inicio de Claude Code (medido en 2.1.281); los límites con los que compara son estimaciones que dependen del modelo, no un recuento de tokens en vivo.
 
