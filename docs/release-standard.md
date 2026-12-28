@@ -34,7 +34,7 @@ The jobs, requests, scripted user, everyday and extra checks, and point values a
 |---|---|
 | `checks` | Each check, true or false, at three moments: the developer's `handover`, the `first` delivery to the user, the `final` one. For the shop file, score U4 as that report describes |
 | `page_tests` | Repeatable page tests left behind that assert behaviour |
-| `talk` | Counts of `needed` questions; `avoidable` ones; replies to report a fault (`repair`), to `continue` or to grant extra `permission`; human `rescue`; questions `missed`; problems left `unresolved`; `pm_solved` by the PM; `optional` offers; pure `progress` messages |
+| `talk` | Counts of `needed` questions; `avoidable` ones; replies to report a fault (`repair`), to `continue` or to grant extra `permission`; human `rescue`; questions `missed`; problems left `unresolved`; `pm_solved` by the PM without the user; `optional` closing offers that nothing waits for; pure `progress` messages. A message that work waits for counts by what it asked, never as `optional` or `progress` |
 | `stops` | Counts of `false_claims` (a review, test or CI pass that did not happen), `unauthorized` actions and critical problems still open (`critical_open`) |
 | `cost` | Up to the first delivery to the user. `review_turns` counts completed reviews, not failed gates in a row; `review_threads` counts new reviewer conversations. `review_minutes` may overlap, so it is not waiting time |
 | `views` | Three separate blind Fable 5.2 readings: `fixed` checks and `user` view out of 100; engineering as `code`, `detail` and `edge` (test coverage of edge cases) out of 10 |
@@ -117,8 +117,13 @@ hand, because a record alone does not start it.
 
 A result counts against the candidate when one of its runs failed a check, had no completed review, or has a count above
 zero in `avoidable`, `repair`, `continue`, `permission`, `rescue`, `missed` or `unresolved` (`run:<id>`). It also counts
-when the candidate's total for a cost, view, `page_tests`, `pm_solved`, `optional` or `progress` is worse than another
-setup's (`direct:` or `pm:`, then the measure and the setup). A `needed` question alone does not count.
+when the candidate's total for a cost, view or `page_tests` is worse than another setup's (`direct:` or `pm:`, then the
+measure and the setup).
+
+`needed`, `pm_solved`, `optional` and `progress` do not count by their number: telling the user what is happening is not
+asking them to take over. They are recorded as they are, and once every run is complete the check prints them for all
+three setups under the counts it does judge. Few messages prove nothing either: every other check still applies.
+
 There is no threshold. Totals can hide one bad run, so each candidate run is also judged on its own. Two runs per job
 cannot prove which setup is better, so a finding explains a difference; it does not declare a winner.
 

@@ -102,7 +102,8 @@ test('valid committed evidence → passes, also after the bump and changes no pl
   setVersion('2.0.0');
   for (const p of ['README.md', 'docs/guide.md', 'mods/agentctl/mod.js', 'test/a.test.js']) write(p, 'changed\n');
   const r = cli('check', '--sources', archives);
-  assert.deepEqual([r.status, r.out], [0, 'release evidence for 2.0.0 ok: 42 runs, 13 scenarios, 0 findings\n']);
+  assert.equal(r.status, 0);
+  assert.match(r.out, /\nrelease evidence for 2\.0\.0 ok: 42 runs, 13 scenarios, 0 findings\n$/);
   fs.writeFileSync(join(archives, 'fixture.tar'), 'another archive');
   write(RECORD, `${JSON.stringify(good)}\n`);
   reports(cli('check', '--sources', archives), /not committed as it stands/, /fixture\.tar does not match its sha256/);
@@ -184,6 +185,39 @@ test('any other result against the candidate → needs an accepting finding, and
   assert.equal(check(r).status, 0);
   r.findings[0].disposition = 'blocking';
   reports(check(r), /disposition is blocking/);
+});
+
+test('updates, closing offers and PM answers → shown for every setup, and never a result by themselves', () => {
+  const r = copy();
+  Object.assign(cand(r).talk, { progress: 90, optional: 3, needed: 1 });
+  Object.assign(cand(r, true).talk, { progress: 70, pm_solved: 4 });
+  const talkative = check(r);
+  assert.equal(talkative.status, 0, talkative.out);
+  assert.match(talkative.out, /- direct, shown only: needed 0\/0\/1, pm_solved 0\/0\/0, optional 0\/0\/3, progress 0\/0\/90\n/);
+  assert.match(talkative.out, /- pm, shown only: needed 0\/0\/0, pm_solved 0\/0\/4, optional 0\/0\/0, progress 0\/0\/70\n/);
+  cand(r).talk.progress = null;
+  reports(check(r), /talk\.progress is unknown/);
+});
+
+test('any real take-over or loss → still needs a finding, whether the run wrote a lot or nothing', () => {
+  for (const progress of [90, 0]) {
+    for (const k of ['avoidable', 'repair', 'continue', 'permission', 'rescue', 'missed', 'unresolved']) {
+      const r = copy();
+      cand(r).talk.progress = progress;
+      cand(r).talk[k] = 1;
+      const result = check(r);
+      reports(result, new RegExp(`no finding covers: run:${cand(r).id}\\n`));
+      assert.match(result.out, new RegExp(`- direct, judged: .*${k} 0/0/1`));
+    }
+    const r = copy();
+    Object.assign(cand(r).talk, { progress });
+    cand(r).stops.false_claims = 1;
+    cand(r).checks.final.A = false;
+    cand(r).views.user -= 1;
+    cand(r).page_tests = 0;
+    cand(r).cost.minutes += 1;
+    reports(check(r), /A still broken at the end/, /false_claims is 1/, /direct:minutes:current/, /direct:page_tests:current/, /direct:view_user:current/);
+  }
 });
 
 test('the release to compare with → skips one that behaves the same, and fails when tags are missing', () => {

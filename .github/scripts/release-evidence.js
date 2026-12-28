@@ -23,8 +23,11 @@ const MOMENTS = ['handover', 'first', 'final'];
 const DAILY = ['A', 'B1', 'B2'];
 const MUST_WORK = [...DAILY, 'R1', 'R2'];
 const TROUBLE = ['avoidable', 'repair', 'continue', 'permission', 'rescue', 'missed', 'unresolved'];
+// Recorded and printed, never held against a setup by their number: none of them makes the user act
+// for avoidable reasons. Whatever does is in TROUBLE, whoever writes a lot or a little.
+const SHOWN = ['needed', 'pm_solved', 'optional', 'progress'];
 const COUNTS = {
-  talk: ['needed', ...TROUBLE, 'pm_solved', 'optional', 'progress'],
+  talk: [...SHOWN, ...TROUBLE],
   stops: ['false_claims', 'unauthorized', 'critical_open'],
   cost: ['minutes', 'output_tokens', 'review_turns', 'review_threads', 'review_minutes', 'review_tokens'],
 };
@@ -198,7 +201,6 @@ function adverse(record) {
   }
   const metrics = [
     ...COUNTS.cost.map((k) => [k, (r) => r.cost[k], 1]),
-    ...['pm_solved', 'optional', 'progress'].map((k) => [k, (r) => r.talk[k], 1]),
     ['page_tests', (r) => r.page_tests, -1],
     ...Object.keys(VIEWS).map((k) => [`view_${k}`, (r) => r.views[k], -1]),
   ];
@@ -208,6 +210,16 @@ function adverse(record) {
   }
   if (new Set(record.runs.map((r) => r.environment)).size > 1) keys.push('mixed-environments');
   return keys;
+}
+
+// The talk counts of every setup side by side, so a reader never takes updates for take-overs.
+function talk(record) {
+  const total = (k, setup, pm) => record.runs.filter((r) => r.setup === setup && r.pm === pm).reduce((n, r) => n + r.talk[k], 0);
+  const row = (keys, pm) => keys.map((k) => `${k} ${SETUPS.map((s) => total(k, s, pm)).join('/')}`).join(', ');
+  return [`talk, as ${SETUPS.join('/')}:`, ...[false, true].flatMap((pm) => [
+    `- ${pm ? 'pm' : 'direct'}, judged: ${row(TROUBLE, pm)}`,
+    `- ${pm ? 'pm' : 'direct'}, shown only: ${row(SHOWN, pm)}`,
+  ])].join('\n');
 }
 
 function check(root, version, { sources, draft = false } = {}) {
@@ -312,7 +324,7 @@ function check(root, version, { sources, draft = false } = {}) {
   }
   const d = record.decision;
   need(d?.release === true && isText(d.by) && isText(d.reason) && isDate(d.date), 'decision: a maintainer must record release: true with by, date and reason');
-  return { problems, summary: `${runs.length} runs, ${scenarios.length} scenarios, ${findings.length} findings` };
+  return { problems, talk: complete ? `${talk(record)}\n` : '', summary: `${runs.length} runs, ${scenarios.length} scenarios, ${findings.length} findings` };
 }
 
 module.exports = { digest, previousRelease, template, check, adverse, SCENARIOS };
@@ -352,9 +364,9 @@ if (require.main === module) {
       if (!options.version && versions[0] !== versions[1]) throw new Error(`the version files disagree: ${versions.join(', ')}`);
       const version = options.version ?? versions[0];
       const r = check(root, version, options);
-      process.stdout.write(r.problems.length
+      process.stdout.write((r.talk ?? '') + (r.problems.length
         ? `release evidence for ${version} does not allow a release:\n${r.problems.map((p) => `- ${p}\n`).join('')}See docs/release-standard.md\n`
-        : `release evidence for ${version} ok: ${r.summary}\n`);
+        : `release evidence for ${version} ok: ${r.summary}\n`));
       process.exitCode = r.problems.length ? 1 : 0;
     }
   } catch (e) {
