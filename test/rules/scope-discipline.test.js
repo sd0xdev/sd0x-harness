@@ -252,7 +252,7 @@ test('human exits when enumerated → exactly E1 and E2, and the closed list nam
     assert.ok(sentence, `${f} must still carry the human-exit closed-list sentence`);
     assert.ok(sentence.includes('@rules/auto-loop.md'), `${f} closed-list sentence must name auto-loop.md`);
     assert.ok(sentence.includes('@rules/scope-discipline.md'), `${f} closed-list sentence must name scope-discipline.md`);
-    assert.match(text, /what it must satisfy is not\.[^\n]*something only the user can say, ask early, once/, `${f} must let what only the user can say be asked for`);
+    assert.match(text, /not what it must do\.[^\n]*only the user can say, ask for all of it early, once[^\n]*guess does not finish it/, `${f} must let what only the user can say be asked for, and not guessed`);
   }
 });
 

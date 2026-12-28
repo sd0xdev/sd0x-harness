@@ -18,7 +18,7 @@ const read = (p) => readFileSync(resolve(root, p), 'utf8');
 
 const PINS = {
   "CLAUDE.template.md": {
-    "(preamble)": "3f334a8466693dcb37589e0d55620222541fd470b584561522da724f5ea9077b",
+    "(preamble)": "ca7ea396b53955dbd359a2cee785c0e62d1b4e088e78157a4fc5a4a21b7df127",
     "Required Checks (Stop Hook reminded)": "ae25cdbf686b8fa3e2ba9bb4b9d0f583879193176598e2f10b652b473d04383f",
     "Auto-Loop": "f69a110de91c432ce4527af50eee4473a24a2f56bae5e96850d32a4eac874016",
     "Contract Triggers": "f568ed041e590f54aa00579ea9fe097cb620c88964e00acb7343cf7a8bf8140d",
