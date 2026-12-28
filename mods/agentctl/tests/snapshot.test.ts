@@ -26,8 +26,8 @@ test('snapshot: another commit, another branch, no task, old, contradictory or m
   for (const [over, delivery, ci] of [
     [{ gate: reading({ ...pass, head: OLD }) }, 'another-commit', 'another-commit'],
     [{ fingerprint: null }, 'tree-not-fully-read', 'commit-not-read'],
-    [{ gate: reading({ head: HEAD, task: 'other-branch', ci: null }) }, 'task-on-another-branch', 'none-recorded-for-this-commit'],
-    [{ gate: reading({ head: HEAD, task: 'none', ci: null }) }, 'no-running-task', 'none-recorded-for-this-commit'],
+    [{ gate: reading({ head: HEAD, task: 'other-branch', ci: 'pass' }) }, 'task-on-another-branch', 'task-on-another-branch'],
+    [{ gate: reading({ head: HEAD, task: 'none', ci: 'pass' }) }, 'no-running-task', 'no-running-task'],
     [{ gate: reading({ ...pass, missing: ['ci'] }) }, 'not-readable', undefined],
     [{ gate: reading({ ...pass, endpoint: '/Users/x', ci: 'rm -rf' }) }, 'not-readable', 'not-readable'],
     [{ gate: reading(undefined) }, 'not-available', 'not-available'],
@@ -36,8 +36,9 @@ test('snapshot: another commit, another branch, no task, old, contradictory or m
     [{ now: 60000, gate: reading(pass) }, 'too-old', 'too-old'],
     [{ fingerprint: { ...tree, value: 'w', head: OLD }, gate: reading(pass) }, 'tree-changed', 'another-commit'],
     [{ fingerprint: { ...tree, coverage: 'partial' }, gate: reading(pass) }, 'tree-not-fully-read', undefined],
-    [{ branch: 'refs/heads/y', gate: reading(pass) }, 'branch-changed', undefined],
-    [{ branch: null, gate: reading(pass) }, 'branch-not-read', undefined],
+    [{ branch: 'refs/heads/y', gate: reading(pass) }, 'branch-changed', 'branch-changed'],
+    [{ branch: null, gate: reading(pass) }, 'branch-not-read', 'branch-not-read'],
+    [{ branch: 'HEAD', gate: { ...reading(pass), branch: 'HEAD' } }, 'no-branch', 'no-branch'],
   ] as const) {
     const s = snap(over)
     expect(s.delivery).toEqual({ state: 'unknown', reason: delivery })
@@ -51,7 +52,7 @@ test('snapshot: another commit, another branch, no task, old, contradictory or m
     expect([s.gates.reason, s.delivery.reason, s.ci.reason]).toEqual(Array(3).fill('older-than-last-tool'))
   }
   expect(snap({ state: end(start(800), 900), gate: reading(pass) }).delivery.state).toBe('complete')
-  // An edit on the same commit, by anyone, voids the gates and the delivery; CI stays with its commit.
+  // An edit on the same commit, by anyone, voids the gates and the delivery; CI stays with its task, branch and commit.
   const edited = snap({ fingerprint: { ...tree, value: 'w', changedCount: 1 }, gate: reading(pass) })
   expect([edited.gates.reason, edited.delivery.reason, edited.ci.state, edited.uncommitted]).toEqual(['tree-changed', 'tree-changed', 'pass', 1])
   for (const code of [null, { passed: 'false' }, { ...passed, owed: true }, { ...passed, verdict: 'fail' }]) expect(snap({ gate: reading(pass, code) }).gates.code_review).toBe('unknown')

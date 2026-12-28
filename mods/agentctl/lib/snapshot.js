@@ -34,23 +34,26 @@ function otherTree(gate, tree) {
 // A delivery task belongs to one branch, and another branch can hold the very same files.
 function otherBranch(gate, branch) {
   if (!gate.branch || !branch) return 'branch-not-read'
+  if (branch === 'HEAD') return 'no-branch' // detached: no branch to tie the task to
   return gate.branch === branch ? null : 'branch-changed'
 }
 
-function deliveryOf(d, head) {
-  if (!d || typeof d !== 'object') return unknown('not-available')
-  if (!head) return unknown('commit-not-read')
-  if (d.head !== head) return unknown('another-commit')
-  if (d.task !== 'active') return unknown(d.task === 'other-branch' ? 'task-on-another-branch' : 'no-running-task')
+// Why the recorded facts are not about the running task at this commit, or null.
+function otherTask(d, head) {
+  if (!d || typeof d !== 'object') return 'not-available'
+  if (!head) return 'commit-not-read'
+  if (d.head !== head) return 'another-commit'
+  if (d.task === 'active') return null
+  return d.task === 'other-branch' ? 'task-on-another-branch' : 'no-running-task'
+}
+
+function deliveryOf(d) {
   const valid = ENDPOINTS.includes(d.endpoint) && Array.isArray(d.missing) && d.missing.every((x) => MISSING.includes(x)) && d.reached === (d.missing.length === 0)
   if (!valid) return unknown('not-readable')
   return { state: d.reached ? 'complete' : 'incomplete', endpoint: d.endpoint, missing: d.missing }
 }
 
-function ciOf(d, head) {
-  if (!d || typeof d !== 'object') return unknown('not-available')
-  if (!head) return unknown('commit-not-read')
-  if (d.head !== head) return unknown('another-commit')
+function ciOf(d) {
   if (d.ci === null || d.ci === undefined) return unknown('none-recorded-for-this-commit')
   if (!CI.includes(d.ci) || d.ci === 'unknown') return unknown('not-readable')
   return { state: d.ci }
@@ -61,7 +64,8 @@ export function snapshot({ now, task, state, contextAt, evidence, fingerprint, b
   const head = OID.test(fingerprint?.head ?? '') ? fingerprint.head : null
   const old = unusable(gate, state, now)
   const why = old ?? otherTree(gate, fingerprint)
-  const whyDelivery = why ?? otherBranch(gate, branch)
+  const whyTask = old ?? otherTask(gate.delivery, head) ?? otherBranch(gate, branch)
+  const whyDelivery = why ?? whyTask
   const p = checkProgress(task, evidence, fingerprint)
   const age = (at) => Math.max(0, Math.round((now - at) / 1000))
   return {
@@ -74,8 +78,9 @@ export function snapshot({ now, task, state, contextAt, evidence, fingerprint, b
     uncommitted: fingerprint && !fingerprint.reasons?.some((r) => r.startsWith('status')) ? fingerprint.changedCount : null,
     checks: !task || task.recordMissing ? unknown('no-task-bound') : { state: !p.declared ? 'none-declared' : p.pending.length ? 'incomplete' : 'current', declared: p.declared, current: p.declared - p.pending.length },
     gates: why ? unknown(why) : { state: 'read', ...gate.planes, age_s: age(gate.at) },
-    delivery: whyDelivery ? unknown(whyDelivery) : deliveryOf(gate.delivery, head),
-    // Bound to a commit, so a later edit does not void it; `uncommitted` says what it does not cover.
-    ci: old ? unknown(old) : ciOf(gate.delivery, head),
+    delivery: whyDelivery ? unknown(whyDelivery) : deliveryOf(gate.delivery),
+    // Bound to the task, its branch and the commit, not to the files: an uncommitted edit does not void
+    // it, and `uncommitted` says what it does not cover.
+    ci: whyTask ? unknown(whyTask) : ciOf(gate.delivery),
   }
 }

@@ -86,7 +86,7 @@ parse from the first `{`.
 | `checks` | The bound task's declared checks and how many are current on this tree |
 | `gates` | Each review gate: `passed`, `failed`, `owed`, `not-owed` or `unknown`, with the reading's age |
 | `delivery` | `complete`, or `incomplete` with what is `missing` for the endpoint you chose |
-| `ci` | The CI result recorded for exactly `commit`; later edits are not covered |
+| `ci` | The CI result the running delivery task recorded, on its own branch, for exactly `commit`; uncommitted edits are not covered |
 
 What cannot be read or safely tied to the current work is `{"state":"unknown","reason":…}`, never a pass:
 
@@ -94,8 +94,11 @@ What cannot be read or safely tied to the current work is `{"state":"unknown","r
 |---|---|
 | All three | The reading is older than 35 s, or a tool has run since it or is running: wait for the band's next reading (every 30 s) and ask again |
 | `gates` | Any file or the commit has changed since the reading, or Git could not read the tree in full |
-| `delivery` | Any of those; the branch has changed or could not be read; no delivery task is running, or it belongs to another branch |
-| `ci` | No result was recorded for exactly `commit`. An edit made outside this session does not void it |
+| `delivery` | Any of those; the branch has changed or could not be read, or none is checked out; no delivery task is running, or it belongs to another branch |
+| `ci` | The branch has changed or could not be read, or none is checked out; no delivery task is running, or it belongs to another branch; or no result was recorded for exactly `commit`. An edit made outside this session does not void it |
+
+One case cannot be told apart: a delivery task started with no branch checked out (detached HEAD) records none, so
+its facts still show on a branch switched to later at the same commit.
 
 Each field stands alone: `delivery` can be `complete` while background items are unverified.
 
