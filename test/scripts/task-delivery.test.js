@@ -268,6 +268,8 @@ test('simulated delivery → CI failure, fix, stale evidence, restart and comple
   const h2 = publish();
   assert.equal(hub.creates, 1, 'the same PR is updated');
   assert.equal(json(f, 'task', 'show').task.publish.ci, undefined, 'the old read does not carry to the new commit');
+  const beside = () => json(f, 'check', '--format=json').delivery;
+  assert.deepEqual(beside(), { head: h2, task: 'active', ci: null, endpoint: 'draft-pr', reached: false, missing: ['ci'] });
   assert.deepEqual(readCi(h2, 'success'), ['pending', 'pass']);
   for (const v of ['pending', 'unknown', 'none', 'stale', 'skipped']) {
     json(f, 'task', 'record', '--ci', v);
@@ -276,10 +278,15 @@ test('simulated delivery → CI failure, fix, stale evidence, restart and comple
   assert.match(run(f, 'task', 'end', 'completed').stderr, /still missing for draft-pr: ci/);
   json(f, 'task', 'record', '--ci', 'pass', '--delivery', 'ci-pass');
   assert.equal(json(f, 'task', 'status').reached, true);
+  assert.deepEqual([beside().reached, beside().ci], [true, 'pass']);
+  git(f.repo, 'checkout', '-q', '--detach', h1);
+  assert.deepEqual(beside(), { head: h1, task: 'other-branch', ci: null }, 'neither the task nor its CI speaks for another checkout');
+  git(f.repo, 'checkout', '-q', 'fix/bug');
   edit(f, 'const a = 4;\n');
   assert.deepEqual(json(f, 'task', 'status').missing, ['gates', 'commit'], 'an edit after CI reopens the task');
   git(f.repo, 'checkout', '-q', '--', 'a.js');
   assert.equal(run(f, 'task', 'end', 'completed').status, 0);
+  assert.deepEqual(beside(), { head: h2, task: 'none', ci: 'pass' }, 'a finished task judges no later work; its CI stays with the commit');
 });
 
 // --- review-loop history ------------------------------------------------------------------------

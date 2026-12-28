@@ -476,7 +476,7 @@ function readFacts(tree) {
 function check(format) {
   const { planes, dirtyPaths, root, tree } = computeCheck();
   if (format === 'json') {
-    process.stdout.write(`${JSON.stringify(planes)}\n`);
+    process.stdout.write(`${JSON.stringify({ ...planes, delivery: deliveryFacts(root, planes) })}\n`);
     return;
   }
   const { change, unverified } = readFacts(tree);
@@ -1033,9 +1033,7 @@ function taskResume() {
 
 // Read back from git and the recorded evidence every time, so a restarted session continues from
 // what is true rather than from what it remembers.
-function taskStatus(root, t) {
-  const { planes } = computeCheck();
-  const entries = statusEntries(root);
+function taskStatus(root, t, planes = computeCheck().planes, entries = statusEntries(root)) {
   if (entries === null) die('git status failed');
   // A path dirty before the task is the user's, unless the task declared it as well.
   const before = new Set(((t.baseline && t.baseline.entries) || []).map((e) => e.path).filter((x) => !t.owned.includes(x)));
@@ -1045,6 +1043,28 @@ function taskStatus(root, t) {
     task: t, endpoint: TA.effectiveDelivery(t, currentPolicy(root)).endpoint, head: branchHead ? branchHead.trim() : null,
     openGates: Object.keys(planes).filter((p) => planes[p].owed), dirty: entries.map((e) => e.path).filter((x) => !before.has(x)),
   });
+}
+
+// The same answer beside the gates in `check --format=json`, for a reader that must tie it to a commit:
+// `head` is the commit it was read at. A record that is over, or belongs to a branch that is not checked
+// out, says nothing about the work here. CI is reported only when it was recorded for exactly `head`.
+// Never fails the check: null = could not be read.
+function deliveryFacts(root, planes) {
+  if (!fs.existsSync(path.join(__dirname, 'lib', 'task-autonomy.js'))) return null;
+  try {
+    const t = loadTask(root);
+    const head = headOid(root);
+    const p = (t && t.publish) || {};
+    const facts = { head, task: 'none', ci: head && p.ci && p['ci-for'] === head ? p.ci : null };
+    if (!t || t.status !== 'active') return facts;
+    if (t.branch && currentBranch(root) !== t.branch) return { ...facts, task: 'other-branch' };
+    const entries = statusEntries(root);
+    if (entries === null) return null;
+    const { endpoint, reached, missing } = taskStatus(root, t, planes, entries);
+    return { ...facts, task: 'active', endpoint, reached, missing };
+  } catch {
+    return null;
+  }
 }
 
 // The task's own declaration of the paths it changed. Repo-relative, inside the work tree only.
