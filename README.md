@@ -151,28 +151,29 @@ withdraw it at any time.
 
 ### Compared with no plugin
 
-**On these three small jobs, 5.6.0 never needed an extra reply. 11 of its 12 pages passed every check, and all 12 left browser tests you can run again. All 36 pages did their main task, with or without the plugin. The plugin adds an independent review and takes more than twice as long.**
+**On these three small jobs, every page passed every check the first time, with or without the plugin, and none needed a reply from you. The plugin adds an independent review and browser tests you can run again. 5.6.1 takes about 2.4 times as long as no plugin.**
 
-| Setup | Every check right | Replies the user had to give | Browser tests you can re-run | Minutes per delivery |
-|---|---:|---:|---:|---:|
-| Direct · no plugin | 6/6 | 0 | 0/6 | 3.1 |
-| Direct · 5.5.0 | 6/6 | 2 | 0/6 | 7.3 |
-| Direct · 5.6.0 | 6/6 | 0 | 6/6 | 6.7 |
-| With a PM · no plugin | 6/6 | 0 | 0/6 | 3.5 |
-| With a PM · 5.5.0 | 6/6 | 0 | 0/6 | 7.2 |
-| With a PM · 5.6.0 | 5/6 | 0 | 6/6 | 8.0 |
+| Setup | Every check right | Browser tests you can re-run | User view /100 | Engineering /10: code · detail · edge cases | Minutes per delivery |
+|---|---:|---:|---:|---:|---:|
+| Direct · no plugin | 6/6 | 0/6 | 79.8 | 7.5 · 6.5 · 6.3 | 3.5 |
+| Direct · 5.6.0 | 6/6 | 6/6 | 82.8 | 8.7 · 8.3 · 8.3 | 8.6 |
+| Direct · 5.6.1 | 6/6 | 6/6 | 79.2 | 8.5 · 8.0 · 8.5 | 8.5 |
+| With a PM · no plugin | 6/6 | 0/6 | 81.3 | 7.7 · 6.7 · 6.2 | 3.7 |
+| With a PM · 5.6.0 | 6/6 | 6/6 | 78.0 | 8.7 · 8.0 · 8.7 | 6.8 |
+| With a PM · 5.6.1 | 6/6 | 6/6 | 80.7 | 8.8 · 8.5 · 9.0 | 8.8 |
 
-"Direct" means you give Claude the request; "with a PM" means a coordinating Codex handles questions and accepts the work. A reply is counted only when the work could not go on without it. Progress updates and optional offers are information: they need nothing from you.
+"Direct" means you give Claude the request; "with a PM" means a coordinating Codex tries the result and accepts it. The two ratings are Fable 5.2's opinion, given without knowing the setup. Progress updates and optional offers still came, but needed nothing from you.
 
-- **Replies.** The two extra ones with 5.5.0 answered a menu about committing, after the work was done. When a needed fact was missing, every setup needed one reply; what changed was when. In a separate job, nobody had said which file format a simulated shop accepts. Both 5.6.0 runs asked first, and the file imported. With a PM, no plugin and 5.5.0 did not ask; the import failed and the work had to be redone.
-- **Quality.** The one page that missed a check, from 5.6.0 with a PM, did not say which unit its times are in. For how pleasant the pages are to use, Fable 5.2 rated 5.6.0 about 6 points out of 100 above 5.5.0 working directly, and about 6 below it with a PM. Making the same version again moved the ratings about as much, so this proves neither a gain nor a cause.
-- **Cost.** The extra time includes the review, which sent 8 of the 12 deliveries from 5.6.0 back for fixes before they were handed over. How many bugs that avoided was not measured.
+- **5.6.1 or 5.6.0?** With a PM, 5.6.1 had the highest engineering ratings of the six, but took 2 minutes longer per delivery than 5.6.0 and used 15% more output tokens. Working directly, its user view was lower than 5.6.0's. The differences are small and prove no gain.
+- **When only you know something.** In a separate job, nobody had said which file format a simulated shop accepts. Both 5.6.1 runs asked once before delivering, and the file imported. Without the plugin, the run with a PM guessed; the import failed and the work had to be redone.
+- **What the checks missed.** If you pick two timetable files quickly and the first loads last, the page should keep the second. In a check added after scoring, 5.6.1 did so on 3 of 4 pages (directly 1 of 2, with a PM 2 of 2), 5.6.0 on 4 of 4, and no plugin on 0 of 4. Reviews had pointed to this case, so it is not a fair sample.
+- **Why this version.** A later version, not released, also fixes an installation gap and was measured separately. The maintainer chose this one for its engineering ratings with a PM, although the later one did better on the user view with a PM and on the file check. The gap can be [closed by hand](#upgrading).
 
-Three page features, two runs each, 6 deliveries per row, all by Claude Opus 5.6. 5.6.0 was measured at commit `4f34699`. Its 14 deliveries, shop job included, are new; the 28 they are compared with come from an earlier batch. It is a small internal test: an operator played the user from a fixed script, and no real person's time was measured, and the ratings are one model's opinion, so your results may differ. [Every delivery, ratings, messages, method and limits](docs/benchmark-v5-6.md).
+Three page features, two runs each, 6 deliveries per row, all new and by Claude Opus 5.6; the shop job is counted apart. 5.6.1 was measured at commit `8cea9b1`. It is a small internal test with a scripted user, so your results may differ. [Every delivery, method and limits](docs/benchmark-v5-6-1.md).
 
-**Earlier rounds**, never pooled with this one: [one-sentence requests, 5.5.0](docs/benchmark-one-line.md) · [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md) · [the first round, 5.4.0](docs/benchmark-v5.md).
+**Earlier rounds**, never pooled with this one: [5.6.0 and 5.5.0](docs/benchmark-v5-6.md) · [one-sentence requests, 5.5.0](docs/benchmark-one-line.md) · [very detailed specs, 5.4.0 and 5.5.0](docs/benchmark-v5-5.md) · [the first round, 5.4.0](docs/benchmark-v5.md).
 
-The PM here was Codex on the test machine, not the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split; it is optional and was not measured ([details](#optional-codex-dev-team)).
+The PM here was Codex with one fixed handover, not a person or the public [Codex Dev Team](https://github.com/sd0xdev/codex-dev-team) skill. We suggest that skill if you want to try a similar split; it is optional and was not measured ([details](#optional-codex-dev-team)).
 
 ## Why v5
 
@@ -208,7 +209,7 @@ Everything loaded at launch competes with your task for Claude's attention. So o
 
 ## Upgrading
 
-**Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [CHANGELOG.md](CHANGELOG.md#560--ordinary-tasks-deliver-themselves).
+**Upgrading from an earlier 5.x**: update the plugin and run `/install-rules --all`. Rules you have not edited are upgraded, rules only you edited are kept, a rule changed on both sides is asked about, and your `*-project.md` files are never rewritten. Details: [5.6.1](CHANGELOG.md#561--results-go-back-to-whoever-takes-them-in) and [5.6.0](CHANGELOG.md#560--ordinary-tasks-deliver-themselves).
 
 **If your project has copies of the scripts or hooks** in `.claude/scripts/` or `.claude/hooks/`, `/install-rules` does not update them. Preview first (this writes nothing), back up, then overwrite only what you have decided to replace:
 
@@ -218,6 +219,8 @@ Everything loaded at launch competes with your task for Claude's attention. So o
 ```
 
 **Before a real run**: `--force` replaces a differing script without merging your edits. With or without it, both installers also clean up retired files and remove their settings entries, even for a hook you edited.
+
+**If your project has its own `.claude/scripts/review-state.js` from 5.6.0 or 5.6.1**, check that `validate-family-sentinel.js` is beside it. Without it, a finished review may not be recorded and has to run again. In one test delivery only 6 of 10 finished reviews were recorded; the file was missing there, though it may not explain the whole gap. Preview with `/install-scripts validate-family-sentinel.js --dry-run`, then run it without `--dry-run` or `--force`, and repeat any review that was not recorded. 5.6.1 does not add this file by itself, not even in a new project. [Steps and how to check](CHANGELOG.md#add-the-file-that-reads-review-results).
 
 **Only if you want tasks to commit on their own**: a commit needs four scripts in the project, normally in `.claude/scripts/`. A full `/project-setup` from 5.6 includes them. If any are missing, for example because the project was set up earlier or has only the plugin, preview with `/install-scripts --skill smart-commit --dry-run`, then run it without `--dry-run`. Scripts that differ are kept and listed: settle each one, without a blanket `--force`, and commit the result on its own. This installs no git hook. If your tasks stay uncommitted, skip this.
 
@@ -415,7 +418,7 @@ Gate: `✅ Ready` or `⛔ Blocked` — behaviour-layer signals the model acts on
 
 ### Minimal Context Footprint
 
-The plugin-managed launch core of a rendered fresh install measures **43,075 characters / 510 lines** at 5.6.0, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600 — [Why v5](#why-v5) describes what is in it. Path-scoped rules, contracts, skill bodies and agents load only when they are used.
+The plugin-managed launch core of a rendered fresh install measures **43,075 characters / 510 lines** at 5.6.1, and `test/rules/residency-budget.test.js` holds it at ≤ 50,000 / 600 — [Why v5](#why-v5) describes what is in it. Path-scoped rules, contracts, skill bodies and agents load only when they are used.
 
 To measure your own project — your `CLAUDE.md`, your overrides and the plugin's share together — run `/claude-health --scope budget`. It reproduces Claude Code's launch accounting (measured on 2.1.281) in characters; the limits it compares against are model-dependent estimates, not a live token count.
 

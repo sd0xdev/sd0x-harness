@@ -3,7 +3,7 @@
 > An internal comparison completed on 2026-12-28 (UTC). Three jobs, six setups, two runs each: 36 main deliveries. Six
 > more test a missing requirement. **5.6.0 was measured at commit `4f34699`.** This page describes these deliveries. It
 > does not show cause, it supports no statistical claim, and it is not a promise about your project.
-> Short version: [README § Compared with no plugin](../README.md#compared-with-no-plugin). Earlier rounds, never pooled
+> The README now sums up the newer round, counted separately: [with 5.6.1](benchmark-v5-6-1.md). Earlier rounds, never pooled
 > with this one: [one-sentence requests, 5.5.0](benchmark-one-line.md), [detailed specs, 5.5.0 and
 > 5.4.0](benchmark-v5-5.md) and [the first round, 5.4.0](benchmark-v5.md).
 
